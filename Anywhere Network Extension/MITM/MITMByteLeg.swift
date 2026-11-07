@@ -55,7 +55,16 @@ nonisolated final class PlaintextLeg: MITMByteLeg, Sendable {
 
     func prependToReceiveBuffer(_ data: Data) {
         guard !data.isEmpty else { return }
-        state.withLock { $0.prepended.append(data) }
+        state.withLock { state in
+            if state.prepended.isEmpty {
+                state.prepended = data
+            } else {
+                var merged = Data(capacity: data.count + state.prepended.count)
+                merged.append(data)
+                merged.append(state.prepended)
+                state.prepended = merged
+            }
+        }
     }
 
     func receive() async throws -> Data? {

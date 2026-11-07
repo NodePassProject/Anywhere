@@ -200,7 +200,17 @@ nonisolated final class TLSRecordConnection: Sendable {
     }
     
     func prependToReceiveBuffer(_ data: Data) {
-        receiveState.withLock { $0.buffer.append(data) }
+        guard !data.isEmpty else { return }
+        receiveState.withLock { state in
+            if state.buffer.isEmpty {
+                state.buffer = data
+            } else {
+                var merged = Data(capacity: data.count + state.buffer.count)
+                merged.append(data)
+                merged.append(state.buffer)
+                state.buffer = merged
+            }
+        }
     }
 
     // MARK: - Send / Receive (Raw, Unencrypted)
