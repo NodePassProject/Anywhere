@@ -8,6 +8,8 @@
 import AppIntents
 import Foundation
 import NetworkExtension
+import AnywhereCore
+import AnywhereData
 
 // MARK: - Errors
 

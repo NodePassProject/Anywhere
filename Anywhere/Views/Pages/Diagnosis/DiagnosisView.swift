@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 struct DiagnosisView: View {
     var body: some View {

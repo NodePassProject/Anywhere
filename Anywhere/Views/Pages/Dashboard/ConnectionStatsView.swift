@@ -7,6 +7,8 @@
 
 import SwiftUI
 import Charts
+import AnywhereCore
+import AnywhereData
 
 struct ConnectionStatsView: View {
     @Environment(ConnectionStats.self) private var connectionStats

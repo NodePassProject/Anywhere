@@ -7,6 +7,8 @@
 
 import AppIntents
 import Foundation
+import AnywhereCore
+import AnywhereData
 
 /// A proxy subscription as Shortcuts and Siri see it; rule set and module subscriptions are only refreshed in bulk.
 struct SubscriptionEntity: AppEntity {

@@ -6,6 +6,8 @@
 //
 
 import Foundation
+import AnywhereCore
+import AnywhereData
 
 enum TunneledHTTP1Client {
     static func get(

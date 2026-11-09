@@ -7,6 +7,8 @@
 
 import SwiftUI
 import UIKit
+import AnywhereCore
+import AnywhereData
 
 struct AppIconOption: Identifiable {
     let alternateName: String?

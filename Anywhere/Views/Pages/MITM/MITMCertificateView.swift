@@ -9,6 +9,8 @@ import SwiftUI
 import Observation
 import UIKit
 import UniformTypeIdentifiers
+import AnywhereCore
+import AnywhereData
 
 @MainActor
 @Observable
@@ -28,7 +30,7 @@ final class MITMCertificateController {
         guard exists != hasCA || trustedNow != isTrusted else { return }
         hasCA = exists
         isTrusted = trustedNow
-        AWNotificationCenter.notifyMITMChanged()
+        AWNotificationCenter.post(.mitm)
     }
 
     func ensureCA() throws {

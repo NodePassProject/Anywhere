@@ -6,6 +6,8 @@
 //
 
 import UIKit
+import AnywhereCore
+import AnywhereData
 
 class TVSubscriptionHeaderView: UITableViewHeaderFooterView {
     static let reuseIdentifier = "TVSubscriptionHeaderView"

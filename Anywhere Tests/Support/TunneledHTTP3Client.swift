@@ -8,6 +8,8 @@
 import Foundation
 import Synchronization
 @testable import Anywhere
+import AnywhereCore
+import AnywhereData
 
 enum TunneledHTTP3Client {
     static func get(

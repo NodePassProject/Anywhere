@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 struct ModuleIconView: View {
     @Environment(\.colorScheme) private var colorScheme

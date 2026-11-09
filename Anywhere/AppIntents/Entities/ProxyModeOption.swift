@@ -7,6 +7,8 @@
 
 import AppIntents
 import Foundation
+import AnywhereCore
+import AnywhereData
 
 nonisolated enum ProxyModeOption: String, AppEnum {
     case rule

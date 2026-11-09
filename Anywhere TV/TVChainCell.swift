@@ -6,6 +6,8 @@
 //
 
 import UIKit
+import AnywhereCore
+import AnywhereData
 
 /// Pre-creates all subviews once; `configure(…)` updates text/visibility without rebuilding the hierarchy.
 class TVChainCell: UITableViewCell {

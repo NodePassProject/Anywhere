@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 struct JoinBetaView: View {
     @Environment(VoyagerStore.self) private var voyagerStore

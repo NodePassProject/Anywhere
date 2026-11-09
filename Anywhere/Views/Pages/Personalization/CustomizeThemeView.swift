@@ -7,6 +7,8 @@
 
 import SwiftUI
 import UIKit
+import AnywhereCore
+import AnywhereData
 
 struct CustomizeThemeView: View {
     @Environment(VoyagerStore.self) private var voyagerStore

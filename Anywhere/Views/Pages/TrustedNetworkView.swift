@@ -7,6 +7,8 @@
 
 import SwiftUI
 import NetworkExtension
+import AnywhereCore
+import AnywhereData
 
 private struct TrustedSSIDDraft: Identifiable, Equatable {
     let id = UUID()

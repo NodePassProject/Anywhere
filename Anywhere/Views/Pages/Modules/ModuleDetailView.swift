@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 struct ModuleDetailView: View {
     @Environment(Operations.self) private var operations

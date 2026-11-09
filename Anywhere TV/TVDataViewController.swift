@@ -6,6 +6,8 @@
 //
 
 import UIKit
+import AnywhereCore
+import AnywhereData
 
 class TVDataViewController: TVSettingsPageViewController {
     private let iCloudSyncRow = TVToggleRow(title: String(localized: "iCloud Sync"))

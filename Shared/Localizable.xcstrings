@@ -127,6 +127,7 @@
       }
     },
     "%@ %lld" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -475,6 +476,7 @@
       }
     },
     "%@/s" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -591,6 +593,7 @@
       }
     },
     "%lld byte(s)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "variations" : {
@@ -757,6 +760,7 @@
       }
     },
     "%lld ms" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -1427,12 +1431,6 @@
           }
         }
       }
-    },
-    "7-bit Random" : {
-      "shouldTranslate" : false
-    },
-    "8-bit Random" : {
-      "shouldTranslate" : false
     },
     "302 Redirect" : {
       "localizations" : {
@@ -3900,6 +3898,7 @@
       }
     },
     "Automatic" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -4605,6 +4604,7 @@
       }
     },
     "Blocked" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -4721,6 +4721,7 @@
       }
     },
     "Body JSON" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -5714,6 +5715,7 @@
       }
     },
     "Connecting" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -6994,6 +6996,7 @@
       }
     },
     "Diagnostics" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -7458,6 +7461,7 @@
       }
     },
     "Disconnecting" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -7574,9 +7578,6 @@
       }
     },
     "DNS" : {
-      "shouldTranslate" : false
-    },
-    "DoH" : {
       "shouldTranslate" : false
     },
     "Domain Keyword" : {
@@ -9468,9 +9469,6 @@
         }
       }
     },
-    "Fading Random" : {
-      "shouldTranslate" : false
-    },
     "Failed to export certificate." : {
       "localizations" : {
         "ar" : {
@@ -10879,9 +10877,6 @@
         }
       }
     },
-    "HTTP" : {
-      "shouldTranslate" : false
-    },
     "HTTP Mask" : {
       "comment" : "HTTP Mask for Sudoku protocol",
       "shouldTranslate" : false
@@ -11885,6 +11880,7 @@
       }
     },
     "Invalid subscription URL." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -13354,6 +13350,7 @@
       }
     },
     "Module contains no rule sets." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -13470,6 +13467,7 @@
       }
     },
     "Module is too large." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -13528,6 +13526,7 @@
       }
     },
     "Module was removed." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -14001,6 +14000,7 @@
       }
     },
     "Network error: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -15103,6 +15103,7 @@
       }
     },
     "No valid configurations found in subscription." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -15219,6 +15220,7 @@
       }
     },
     "Not Configured" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -17561,6 +17563,7 @@
       "shouldTranslate" : false
     },
     "Reconnecting" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -19653,6 +19656,7 @@
       }
     },
     "Rule set was removed." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -19943,6 +19947,7 @@
       }
     },
     "Script" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -21243,6 +21248,7 @@
       "shouldTranslate" : false
     },
     "Stream Script" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -24104,6 +24110,7 @@
       }
     },
     "Unblocked" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {

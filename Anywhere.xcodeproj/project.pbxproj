@@ -7,23 +7,21 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		382A1871306A04490032C2BF /* AnywhereIP in Frameworks */ = {isa = PBXBuildFile; productRef = 382A1870306A04490032C2BF /* AnywhereIP */; };
-		3853793F30753251000675B7 /* AnywhereQUIC in Frameworks */ = {isa = PBXBuildFile; productRef = 3853793E30753251000675B7 /* AnywhereQUIC */; };
-		3853794130753258000675B7 /* AnywhereQUIC in Frameworks */ = {isa = PBXBuildFile; productRef = 3853794030753258000675B7 /* AnywhereQUIC */; };
-		385379433075325D000675B7 /* AnywhereQUIC in Frameworks */ = {isa = PBXBuildFile; productRef = 385379423075325D000675B7 /* AnywhereQUIC */; };
-		38B2C4186D241EF7A2278F02 /* BLAKE in Frameworks */ = {isa = PBXBuildFile; productRef = 38B2C49B7761D5E2B8BE528B /* BLAKE */; };
-		38B2C41E20D0A1397B879414 /* BLAKE in Frameworks */ = {isa = PBXBuildFile; productRef = 38B2C410032BCA6342DED63E /* BLAKE */; };
-		38B2C426234A7168B56E86CC /* BLAKE in Frameworks */ = {isa = PBXBuildFile; productRef = 38B2C4CE1CDB7A0B75D898C9 /* BLAKE */; };
-		38B2C4A5307A1F0100D4E6F1 /* YAML in Frameworks */ = {isa = PBXBuildFile; productRef = 38B2C4A3307A1F0100D4E6F1 /* YAML */; };
-		38B2C4A6307A1F0100D4E6F1 /* YAML in Frameworks */ = {isa = PBXBuildFile; productRef = 38B2C4A4307A1F0100D4E6F1 /* YAML */; };
+		A1A1C0DE0000000000000111 /* AnywhereCore in Frameworks */ = {isa = PBXBuildFile; productRef = A1A1C0DE0000000000000011 /* AnywhereCore */; };
+		A1A1C0DE0000000000000112 /* AnywhereData in Frameworks */ = {isa = PBXBuildFile; productRef = A1A1C0DE0000000000000012 /* AnywhereData */; };
+		A1A1C0DE0000000000000113 /* AnywhereCore in Frameworks */ = {isa = PBXBuildFile; productRef = A1A1C0DE0000000000000013 /* AnywhereCore */; };
+		A1A1C0DE0000000000000114 /* AnywhereData in Frameworks */ = {isa = PBXBuildFile; productRef = A1A1C0DE0000000000000014 /* AnywhereData */; };
+		A1A1C0DE0000000000000115 /* AnywhereCore in Frameworks */ = {isa = PBXBuildFile; productRef = A1A1C0DE0000000000000015 /* AnywhereCore */; };
+		A1A1C0DE0000000000000116 /* AnywhereEngine in Frameworks */ = {isa = PBXBuildFile; productRef = A1A1C0DE0000000000000016 /* AnywhereEngine */; };
+		A1A1C0DE0000000000000117 /* AnywhereCore in Frameworks */ = {isa = PBXBuildFile; productRef = A1A1C0DE0000000000000017 /* AnywhereCore */; };
+		A1A1C0DE0000000000000118 /* AnywhereCore in Frameworks */ = {isa = PBXBuildFile; productRef = A1A1C0DE0000000000000018 /* AnywhereCore */; };
+		A1A1C0DE0000000000000119 /* AnywhereData in Frameworks */ = {isa = PBXBuildFile; productRef = A1A1C0DE0000000000000019 /* AnywhereData */; };
 		CB1C107A2F23B82F00B74CD8 /* NetworkExtension.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CB1C10792F23B82F00B74CD8 /* NetworkExtension.framework */; };
 		CB1C10822F23B82F00B74CD8 /* Anywhere Network Extension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CB1C10772F23B82F00B74CD8 /* Anywhere Network Extension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		CB2B54B22F6C3E2800F24AC2 /* Anywhere Network Extension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CB1C10772F23B82F00B74CD8 /* Anywhere Network Extension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		CB71CDC52F837D11002B9E1D /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CB71CDC42F837D11002B9E1D /* WidgetKit.framework */; };
 		CB71CDC72F837D11002B9E1D /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CB71CDC62F837D11002B9E1D /* SwiftUI.framework */; };
 		CB71CDD42F837D11002B9E1D /* Anywhere Widget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CB71CDC32F837D11002B9E1D /* Anywhere Widget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		CBFA0DE000000000000000C1 /* AnywhereRules in Frameworks */ = {isa = PBXBuildFile; productRef = CBFA0DE000000000000000B1 /* AnywhereRules */; };
-		CBFA0DE000000000000000C2 /* AnywhereRules in Frameworks */ = {isa = PBXBuildFile; productRef = CBFA0DE000000000000000B2 /* AnywhereRules */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -102,257 +100,6 @@
 			);
 			target = CB1C10762F23B82F00B74CD8 /* Anywhere Network Extension */;
 		};
-		CB65476A2F65715600C85E4A /* Exceptions for "Shared" folder in "Anywhere Network Extension" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				AWCore.swift,
-				AWNotificationCenter.swift,
-				DataStore/FailableDecodable.swift,
-				DataStore/SyncStore.swift,
-				MITM/MITMCertificateStore.swift,
-				MITM/X509Builder.swift,
-				Models/DNSMode.swift,
-				Models/HostMapping.swift,
-				Models/LatencyResult.swift,
-				Models/MITMRule.swift,
-				Models/ProxyMode.swift,
-				Models/QUICPolicy.swift,
-				Models/RouteTarget.swift,
-				Models/RoutingRule.swift,
-				Models/TunnelMessage.swift,
-				Networking/ConnectionMetrics.swift,
-				Networking/DNS/DNSAddressFamily.swift,
-				Networking/DNS/DNSHosts.swift,
-				Networking/DNS/DNSLookupCache.swift,
-				Networking/DNS/DNSMessage.swift,
-				Networking/DNS/DNSName.swift,
-				Networking/DNS/DNSResolver.swift,
-				Networking/DNS/DNSUpstreamClient.swift,
-				Networking/DNS/ECHResolver.swift,
-				Networking/IPRoute.swift,
-				Networking/LatencyTester.swift,
-				Networking/Protocols/AnyTLS/AnyTLSConfiguration.swift,
-				Networking/Protocols/AnyTLS/AnyTLSMultiplexer.swift,
-				Networking/Protocols/AnyTLS/AnyTLSMultiplexerPool.swift,
-				Networking/Protocols/AnyTLS/AnyTLSMultiplexerRegistry.swift,
-				Networking/Protocols/AnyTLS/AnyTLSPaddingScheme.swift,
-				Networking/Protocols/AnyTLS/AnyTLSProtocol.swift,
-				Networking/Protocols/AnyTLS/AnyTLSStream.swift,
-				Networking/Protocols/AnyTLS/AnyTLSUDPConnection.swift,
-				"Networking/Protocols/AnyTLS/ProxyClient+AnyTLS.swift",
-				Networking/Protocols/Core/AsyncInbox.swift,
-				Networking/Protocols/Core/CertificatePolicy.swift,
-				Networking/Protocols/Core/H2FlowGate.swift,
-				Networking/Protocols/Core/HPACKEncoder.swift,
-				Networking/Protocols/Core/HTTP2Framer.swift,
-				Networking/Protocols/Core/Multiplexer.swift,
-				Networking/Protocols/Core/MultiplexerPool.swift,
-				"Networking/Protocols/Core/Outbound+Codable.swift",
-				Networking/Protocols/Core/PhaseTransition.swift,
-				Networking/Protocols/Core/ProxyClient.swift,
-				Networking/Protocols/Core/ProxyConfiguration.swift,
-				"Networking/Protocols/Core/ProxyConfiguration+URLExport.swift",
-				"Networking/Protocols/Core/ProxyConfiguration+URLParsing.swift",
-				Networking/Protocols/Core/ProxyConnection.swift,
-				Networking/Protocols/Core/ProxyRequest.swift,
-				Networking/Protocols/Core/ProxyUserAgent.swift,
-				Networking/Protocols/Core/SerialSender.swift,
-				Networking/Protocols/Core/TerminationLatch.swift,
-				Networking/Protocols/Core/TransportPool.swift,
-				Networking/Protocols/Core/TransportReclaim.swift,
-				Networking/Protocols/Core/TunneledTransport.swift,
-				Networking/Protocols/Core/UDPFraming.swift,
-				Networking/Protocols/Direct/DirectConfiguration.swift,
-				Networking/Protocols/Direct/DirectProxyConnection.swift,
-				Networking/Protocols/Direct/DirectUDPProxyConnection.swift,
-				"Networking/Protocols/Direct/ProxyClient+Direct.swift",
-				Networking/Protocols/HTTP3/HTTP3Framer.swift,
-				Networking/Protocols/HTTP3/HTTP3Multiplexer.swift,
-				Networking/Protocols/HTTP3/QPACKEncoder.swift,
-				Networking/Protocols/Hysteria/HysteriaClient.swift,
-				Networking/Protocols/Hysteria/HysteriaConfiguration.swift,
-				Networking/Protocols/Hysteria/HysteriaCongestionControl.swift,
-				Networking/Protocols/Hysteria/HysteriaConnection.swift,
-				Networking/Protocols/Hysteria/HysteriaHTTP3Codec.swift,
-				Networking/Protocols/Hysteria/HysteriaObfuscation.swift,
-				Networking/Protocols/Hysteria/HysteriaObfuscator.swift,
-				Networking/Protocols/Hysteria/HysteriaProtocol.swift,
-				Networking/Protocols/Hysteria/HysteriaSession.swift,
-				Networking/Protocols/Hysteria/HysteriaUDPConnection.swift,
-				"Networking/Protocols/Hysteria/ProxyClient+Hysteria.swift",
-				Networking/Protocols/Nowhere/NowhereClient.swift,
-				Networking/Protocols/Nowhere/NowhereConfiguration.swift,
-				Networking/Protocols/Nowhere/NowhereConnection.swift,
-				Networking/Protocols/Nowhere/NowhereMorph.swift,
-				Networking/Protocols/Nowhere/NowhereMorphCrypto.swift,
-				Networking/Protocols/Nowhere/NowhereProtocol.swift,
-				Networking/Protocols/Nowhere/NowhereSession.swift,
-				Networking/Protocols/Nowhere/NowhereTCPConnection.swift,
-				Networking/Protocols/Nowhere/NowhereUDPConnection.swift,
-				"Networking/Protocols/Nowhere/ProxyClient+Nowhere.swift",
-				Networking/Protocols/QUIC/GQUICClientHello.swift,
-				Networking/Protocols/QUIC/QUICClientHelloSniffer.swift,
-				Networking/Protocols/QUIC/QUICConnection.swift,
-				"Networking/Protocols/QUIC/QUICConnection+Close.swift",
-				"Networking/Protocols/QUIC/QUICConnection+Connect.swift",
-				"Networking/Protocols/QUIC/QUICConnection+Events.swift",
-				"Networking/Protocols/QUIC/QUICConnection+IO.swift",
-				"Networking/Protocols/QUIC/QUICConnection+Migration.swift",
-				"Networking/Protocols/QUIC/QUICConnection+Streams.swift",
-				Networking/Protocols/QUIC/QUICConnectionCore.swift,
-				Networking/Protocols/QUIC/QUICDatagramTransport.swift,
-				Networking/Protocols/QUIC/QUICState.swift,
-				Networking/Protocols/QUIC/QUICTLSHandler.swift,
-				Networking/Protocols/QUIC/QUICTuning.swift,
-				Networking/Protocols/QUIC/QUICVarInt.swift,
-				"Networking/Protocols/RFC/ProxyClient+RFC.swift",
-				Networking/Protocols/RFC/RFCConfiguration.swift,
-				Networking/Protocols/RFC/RFCHTTP2Multiplexer.swift,
-				Networking/Protocols/RFC/RFCHTTP2Stream.swift,
-				Networking/Protocols/RFC/RFCHTTP11Tunnel.swift,
-				Networking/Protocols/RFC/RFCMultiplexerPool.swift,
-				Networking/Protocols/RFC/RFCMultiplexerRegistry.swift,
-				Networking/Protocols/RFC/RFCProtocol.swift,
-				"Networking/Protocols/Shadowsocks/ProxyClient+Shadowsocks.swift",
-				Networking/Protocols/Shadowsocks/Shadowsocks2022.swift,
-				Networking/Protocols/Shadowsocks/ShadowsocksAEAD.swift,
-				Networking/Protocols/Shadowsocks/ShadowsocksCipher.swift,
-				Networking/Protocols/Shadowsocks/ShadowsocksConfiguration.swift,
-				Networking/Protocols/Shadowsocks/ShadowsocksConnection.swift,
-				Networking/Protocols/Shadowsocks/ShadowsocksProtocol.swift,
-				Networking/Protocols/Shadowsocks/ShadowsocksUDPSession.swift,
-				"Networking/Protocols/SOCKS5/ProxyClient+SOCKS5.swift",
-				Networking/Protocols/SOCKS5/SOCKS5Configuration.swift,
-				Networking/Protocols/SOCKS5/SOCKS5Connection.swift,
-				Networking/Protocols/Sudoku/BlockingProxyStream.swift,
-				"Networking/Protocols/Sudoku/ProxyClient+Sudoku.swift",
-				Networking/Protocols/Sudoku/SudokuBuffers.swift,
-				Networking/Protocols/Sudoku/SudokuConfiguration.swift,
-				Networking/Protocols/Sudoku/SudokuConnectionFactory.swift,
-				Networking/Protocols/Sudoku/SudokuHTTPMask.swift,
-				Networking/Protocols/Sudoku/SudokuKeyRecovery.swift,
-				Networking/Protocols/Sudoku/SudokuMultiplexerPool.swift,
-				Networking/Protocols/Sudoku/SudokuMux.swift,
-				Networking/Protocols/Sudoku/SudokuNativeClient.swift,
-				Networking/Protocols/Sudoku/SudokuNativeConfig.swift,
-				Networking/Protocols/Sudoku/SudokuNativeCore.swift,
-				Networking/Protocols/Sudoku/SudokuNativeCrypto.swift,
-				Networking/Protocols/Sudoku/SudokuProxyConnection.swift,
-				Networking/Protocols/Sudoku/SudokuRecordLayer.swift,
-				Networking/Protocols/Sudoku/SudokuSupport.swift,
-				Networking/Protocols/TLS/ECH/ECHConfig.swift,
-				Networking/Protocols/TLS/ECH/ECHConfigResolver.swift,
-				Networking/Protocols/TLS/ECH/ECHEncryption.swift,
-				"Networking/Protocols/TLS/TLS 1.2/TLS12HandshakeKeys.swift",
-				"Networking/Protocols/TLS/TLS 1.2/TLS12KeyDerivation.swift",
-				"Networking/Protocols/TLS/TLS 1.2/TLS12ServerHandshakeState.swift",
-				"Networking/Protocols/TLS/TLS 1.2/TLSClient+TLS12.swift",
-				"Networking/Protocols/TLS/TLS 1.2/TLSRecordConnection+TLS12.swift",
-				"Networking/Protocols/TLS/TLS 1.2/TLSServer+TLS12.swift",
-				"Networking/Protocols/TLS/TLS 1.3/TLS13ApplicationKeys.swift",
-				"Networking/Protocols/TLS/TLS 1.3/TLS13HandshakeKeys.swift",
-				"Networking/Protocols/TLS/TLS 1.3/TLS13HandshakeState.swift",
-				"Networking/Protocols/TLS/TLS 1.3/TLS13KeyDerivation.swift",
-				"Networking/Protocols/TLS/TLS 1.3/TLS13ServerHandshakeState.swift",
-				"Networking/Protocols/TLS/TLS 1.3/TLSClient+TLS13.swift",
-				"Networking/Protocols/TLS/TLS 1.3/TLSRecordConnection+TLS13.swift",
-				Networking/Protocols/TLS/TLSAlertDescription.swift,
-				Networking/Protocols/TLS/TLSAlertLevel.swift,
-				Networking/Protocols/TLS/TLSCipherSuite.swift,
-				Networking/Protocols/TLS/TLSClient.swift,
-				Networking/Protocols/TLS/TLSClientHelloBuilder.swift,
-				Networking/Protocols/TLS/TLSClientHelloParser.swift,
-				Networking/Protocols/TLS/TLSConfiguration.swift,
-				Networking/Protocols/TLS/TLSContentType.swift,
-				Networking/Protocols/TLS/TLSExtensionType.swift,
-				Networking/Protocols/TLS/TLSHandshakeType.swift,
-				Networking/Protocols/TLS/TLSNamedGroup.swift,
-				Networking/Protocols/TLS/TLSProxyConnection.swift,
-				Networking/Protocols/TLS/TLSRandom.swift,
-				Networking/Protocols/TLS/TLSRecordConnection.swift,
-				Networking/Protocols/TLS/TLSRecordCrypto.swift,
-				Networking/Protocols/TLS/TLSServer.swift,
-				Networking/Protocols/TLS/TLSServerHelloBuilder.swift,
-				Networking/Protocols/TLS/TLSSignatureScheme.swift,
-				Networking/Protocols/TLS/TLSStreamTransport.swift,
-				"Networking/Protocols/Trojan/ProxyClient+Trojan.swift",
-				Networking/Protocols/Trojan/TrojanConfiguration.swift,
-				Networking/Protocols/Trojan/TrojanConnection.swift,
-				Networking/Protocols/Trojan/TrojanProtocol.swift,
-				Networking/Protocols/Trojan/TrojanUDPConnection.swift,
-				Networking/Protocols/VLESS/GRPC/GRPCConfiguration.swift,
-				Networking/Protocols/VLESS/GRPC/GRPCConnection.swift,
-				Networking/Protocols/VLESS/GRPC/GRPCProxyConnection.swift,
-				Networking/Protocols/VLESS/HTTPUpgrade/HTTPUpgradeConfiguration.swift,
-				Networking/Protocols/VLESS/HTTPUpgrade/HTTPUpgradeConnection.swift,
-				Networking/Protocols/VLESS/HTTPUpgrade/HTTPUpgradeProxyConnection.swift,
-				"Networking/Protocols/VLESS/ProxyClient+VLESS.swift",
-				"Networking/Protocols/VLESS/ProxyClient+VLESSTransport.swift",
-				Networking/Protocols/VLESS/Reality/RealityClient.swift,
-				Networking/Protocols/VLESS/Reality/RealityConfiguration.swift,
-				Networking/Protocols/VLESS/Reality/RealityProxyConnection.swift,
-				Networking/Protocols/VLESS/VLESSConfiguration.swift,
-				Networking/Protocols/VLESS/VLESSConnection.swift,
-				Networking/Protocols/VLESS/VLESSEncryption.swift,
-				Networking/Protocols/VLESS/VLESSEncryption0RTTCache.swift,
-				Networking/Protocols/VLESS/VLESSEncryptionClient.swift,
-				Networking/Protocols/VLESS/VLESSEncryptionCTR.swift,
-				Networking/Protocols/VLESS/VLESSProtocol.swift,
-				Networking/Protocols/VLESS/VLESSUDPConnection.swift,
-				Networking/Protocols/VLESS/VLESSVision.swift,
-				Networking/Protocols/VLESS/VLESSVisionUDP/VLESSVisionUDPFrame.swift,
-				Networking/Protocols/VLESS/VLESSVisionUDP/VLESSVisionUDPGlobalID.swift,
-				Networking/Protocols/VLESS/VLESSVisionUDP/VLESSVisionUDPMultiplexer.swift,
-				Networking/Protocols/VLESS/VLESSVisionUDP/VLESSVisionUDPMultiplexerPool.swift,
-				Networking/Protocols/VLESS/VLESSVisionUDP/VLESSVisionUDPStream.swift,
-				Networking/Protocols/VLESS/VLESSXORConnection.swift,
-				Networking/Protocols/VLESS/WebSocket/WebSocketConfiguration.swift,
-				Networking/Protocols/VLESS/WebSocket/WebSocketConnection.swift,
-				Networking/Protocols/VLESS/WebSocket/WebSocketProxyConnection.swift,
-				"Networking/Protocols/VLESS/XHTTP/ProxyClient+XHTTP.swift",
-				Networking/Protocols/VLESS/XHTTP/XHTTPChunkedTransfer.swift,
-				Networking/Protocols/VLESS/XHTTP/XHTTPConfiguration.swift,
-				Networking/Protocols/VLESS/XHTTP/XHTTPConnection.swift,
-				"Networking/Protocols/VLESS/XHTTP/XHTTPConnection+H2.swift",
-				"Networking/Protocols/VLESS/XHTTP/XHTTPConnection+H2Transport.swift",
-				"Networking/Protocols/VLESS/XHTTP/XHTTPConnection+H3.swift",
-				"Networking/Protocols/VLESS/XHTTP/XHTTPConnection+HTTP11.swift",
-				Networking/Protocols/VLESS/XHTTP/XHTTPH2Framing.swift,
-				Networking/Protocols/VLESS/XHTTP/XHTTPH3RequestStream.swift,
-				Networking/Protocols/VLESS/XHTTP/XHTTPProxyConnection.swift,
-				Networking/Routing/FlatLabelTrie.swift,
-				Networking/Routing/TieredRouteMatcher.swift,
-				Networking/Transport/ByteTransport.swift,
-				Networking/Transport/ByteTransportAdapters.swift,
-				Networking/Transport/DialDeadline.swift,
-				Networking/Transport/FlowGauge.swift,
-				Networking/Transport/FlowSlot.swift,
-				Networking/Transport/NWTransportHelpers.swift,
-				Networking/Transport/QUICDatagramCarrier.swift,
-				Networking/Transport/TCPTransport.swift,
-				Networking/Transport/UDPTransport.swift,
-				Networking/TunnelAddress.swift,
-				Networking/TunnelLimits.swift,
-				Protocols/SoftDeletable.swift,
-				Utilities/AnywhereError.swift,
-				Utilities/AnywhereLogger.swift,
-				Utilities/Bridges/BridgeContext.swift,
-				Utilities/Bridges/BridgeExecutor.swift,
-				Utilities/Bridges/DNSSyscallConcurrencyBridge.swift,
-				Utilities/Bridges/SwiftRegexConcurrencyBridge.swift,
-				"Utilities/Data+appendCompacting.swift",
-				"Utilities/Data+init.swift",
-				Utilities/DeviceCensorship.swift,
-				Utilities/MonotonicClock.swift,
-				"Utilities/String+init.swift",
-				Utilities/Timing/Deadline.swift,
-				Utilities/Timing/TickScheduler.swift,
-				Utilities/Timing/TimerPrecision.swift,
-				"Utilities/UUID+VLESSString.swift",
-				Utilities/VPNStatus.swift,
-			);
-			target = CB1C10762F23B82F00B74CD8 /* Anywhere Network Extension */;
-		};
 		CB71CDD82F837D11002B9E1D /* Exceptions for "Anywhere Widget" folder in "Anywhere Widget" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -363,18 +110,7 @@
 		CB71D2EE2F838FF3002B9E1D /* Exceptions for "Shared" folder in "Anywhere Widget" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				AWCore.swift,
-				AWNotificationCenter.swift,
 				Localizable.xcstrings,
-				Models/DNSMode.swift,
-				Models/ProxyMode.swift,
-				Models/QUICPolicy.swift,
-				Utilities/AnywhereError.swift,
-				Utilities/AnywhereLogger.swift,
-				Utilities/Bridges/SwiftRegexConcurrencyBridge.swift,
-				Utilities/MonotonicClock.swift,
-				Utilities/Timing/Deadline.swift,
-				Utilities/Timing/TimerPrecision.swift,
 			);
 			target = CB71CDC22F837D11002B9E1D /* Anywhere Widget */;
 		};
@@ -382,9 +118,6 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				DeepLinkManager.swift,
-				Views/Pages/MITM/MITMRuleSetParser.swift,
-				Views/Pages/Modules/ModuleParser.swift,
-				Views/Pages/Routing/RoutingRuleParser.swift,
 			);
 			target = CB2B549B2F6C3E2700F24AC2 /* Anywhere TV */;
 		};
@@ -446,7 +179,6 @@
 		CB7A00022F65700100C85E4A /* Shared */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				CB65476A2F65715600C85E4A /* Exceptions for "Shared" folder in "Anywhere Network Extension" target */,
 				CB71D2EE2F838FF3002B9E1D /* Exceptions for "Shared" folder in "Anywhere Widget" target */,
 			);
 			path = Shared;
@@ -459,6 +191,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1A1C0DE0000000000000118 /* AnywhereCore in Frameworks */,
+				A1A1C0DE0000000000000119 /* AnywhereData in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -466,10 +200,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				CBFA0DE000000000000000C1 /* AnywhereRules in Frameworks */,
-				3853794130753258000675B7 /* AnywhereQUIC in Frameworks */,
-				38B2C4A5307A1F0100D4E6F1 /* YAML in Frameworks */,
-				38B2C4186D241EF7A2278F02 /* BLAKE in Frameworks */,
+				A1A1C0DE0000000000000111 /* AnywhereCore in Frameworks */,
+				A1A1C0DE0000000000000112 /* AnywhereData in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -478,9 +210,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				CB1C107A2F23B82F00B74CD8 /* NetworkExtension.framework in Frameworks */,
-				382A1871306A04490032C2BF /* AnywhereIP in Frameworks */,
-				3853793F30753251000675B7 /* AnywhereQUIC in Frameworks */,
-				38B2C426234A7168B56E86CC /* BLAKE in Frameworks */,
+				A1A1C0DE0000000000000115 /* AnywhereCore in Frameworks */,
+				A1A1C0DE0000000000000116 /* AnywhereEngine in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -488,10 +219,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				CBFA0DE000000000000000C2 /* AnywhereRules in Frameworks */,
-				385379433075325D000675B7 /* AnywhereQUIC in Frameworks */,
-				38B2C4A6307A1F0100D4E6F1 /* YAML in Frameworks */,
-				38B2C41E20D0A1397B879414 /* BLAKE in Frameworks */,
+				A1A1C0DE0000000000000113 /* AnywhereCore in Frameworks */,
+				A1A1C0DE0000000000000114 /* AnywhereData in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -501,6 +230,7 @@
 			files = (
 				CB71CDC72F837D11002B9E1D /* SwiftUI.framework in Frameworks */,
 				CB71CDC52F837D11002B9E1D /* WidgetKit.framework in Frameworks */,
+				A1A1C0DE0000000000000117 /* AnywhereCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -564,6 +294,8 @@
 			);
 			name = "Anywhere Tests";
 			packageProductDependencies = (
+				A1A1C0DE0000000000000018 /* AnywhereCore */,
+				A1A1C0DE0000000000000019 /* AnywhereData */,
 			);
 			productName = "Anywhere Tests";
 			productReference = 78B6DF9A2FE7B70D0084897A /* Anywhere Tests.xctest */;
@@ -590,10 +322,8 @@
 			);
 			name = Anywhere;
 			packageProductDependencies = (
-				CBFA0DE000000000000000B1 /* AnywhereRules */,
-				3853794030753258000675B7 /* AnywhereQUIC */,
-				38B2C4A3307A1F0100D4E6F1 /* YAML */,
-				38B2C49B7761D5E2B8BE528B /* BLAKE */,
+				A1A1C0DE0000000000000011 /* AnywhereCore */,
+				A1A1C0DE0000000000000012 /* AnywhereData */,
 			);
 			productName = Anywhere;
 			productReference = CB1C10652F23B81500B74CD8 /* Anywhere.app */;
@@ -616,9 +346,8 @@
 			);
 			name = "Anywhere Network Extension";
 			packageProductDependencies = (
-				382A1870306A04490032C2BF /* AnywhereIP */,
-				3853793E30753251000675B7 /* AnywhereQUIC */,
-				38B2C4CE1CDB7A0B75D898C9 /* BLAKE */,
+				A1A1C0DE0000000000000015 /* AnywhereCore */,
+				A1A1C0DE0000000000000016 /* AnywhereEngine */,
 			);
 			productName = "Network Extension";
 			productReference = CB1C10772F23B82F00B74CD8 /* Anywhere Network Extension.appex */;
@@ -644,10 +373,8 @@
 			);
 			name = "Anywhere TV";
 			packageProductDependencies = (
-				CBFA0DE000000000000000B2 /* AnywhereRules */,
-				385379423075325D000675B7 /* AnywhereQUIC */,
-				38B2C4A4307A1F0100D4E6F1 /* YAML */,
-				38B2C410032BCA6342DED63E /* BLAKE */,
+				A1A1C0DE0000000000000013 /* AnywhereCore */,
+				A1A1C0DE0000000000000014 /* AnywhereData */,
 			);
 			productName = Anywhere;
 			productReference = CB2B549C2F6C3E2700F24AC2 /* Anywhere TV.app */;
@@ -670,6 +397,7 @@
 			);
 			name = "Anywhere Widget";
 			packageProductDependencies = (
+				A1A1C0DE0000000000000017 /* AnywhereCore */,
 			);
 			productName = WidgetExtension;
 			productReference = CB71CDC32F837D11002B9E1D /* Anywhere Widget.appex */;
@@ -721,11 +449,7 @@
 			mainGroup = CB1C105C2F23B81500B74CD8;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				CBFA0DE000000000000000A1 /* XCRemoteSwiftPackageReference "AnywhereRules" */,
-				38B2C4A0307A1F0100D4E6F1 /* XCLocalSwiftPackageReference "Packages/AnywhereIP" */,
-				38B2C4A1307A1F0100D4E6F1 /* XCLocalSwiftPackageReference "Packages/AnywhereQUIC" */,
-				38B2C4A2307A1F0100D4E6F1 /* XCLocalSwiftPackageReference "Packages/YAML" */,
-				38B2C44881FD8FEA5EEA4D6E /* XCLocalSwiftPackageReference "Packages/BLAKE" */,
+				A1A1C0DE0000000000000001 /* XCLocalSwiftPackageReference "Packages/AnywhereKit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = CB1C10662F23B81500B74CD8 /* Products */;
@@ -860,6 +584,7 @@
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_PACKAGE_NAME = anywherekit;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -886,6 +611,7 @@
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_PACKAGE_NAME = anywherekit;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -957,6 +683,7 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_PACKAGE_NAME = anywherekit;
 				SWIFT_VERSION = 6.0;
 			};
 			name = Debug;
@@ -1017,6 +744,7 @@
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_PACKAGE_NAME = anywherekit;
 				SWIFT_VERSION = 6.0;
 				VALIDATE_PRODUCT = YES;
 			};
@@ -1057,6 +785,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_PACKAGE_NAME = anywherekit;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -1098,6 +827,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_PACKAGE_NAME = anywherekit;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -1132,6 +862,7 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) NETWORK_EXTENSION";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_PACKAGE_NAME = anywherekit;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2,3";
@@ -1167,6 +898,7 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) NETWORK_EXTENSION";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_PACKAGE_NAME = anywherekit;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2,3";
@@ -1202,6 +934,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_PACKAGE_NAME = anywherekit;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 3;
@@ -1237,6 +970,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_PACKAGE_NAME = anywherekit;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 3;
@@ -1270,6 +1004,7 @@
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_PACKAGE_NAME = anywherekit;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -1302,6 +1037,7 @@
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_PACKAGE_NAME = anywherekit;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -1368,81 +1104,48 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		38B2C44881FD8FEA5EEA4D6E /* XCLocalSwiftPackageReference "Packages/BLAKE" */ = {
+		A1A1C0DE0000000000000001 /* XCLocalSwiftPackageReference "Packages/AnywhereKit" */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = Packages/BLAKE;
-		};
-		38B2C4A0307A1F0100D4E6F1 /* XCLocalSwiftPackageReference "Packages/AnywhereIP" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = Packages/AnywhereIP;
-		};
-		38B2C4A1307A1F0100D4E6F1 /* XCLocalSwiftPackageReference "Packages/AnywhereQUIC" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = Packages/AnywhereQUIC;
-		};
-		38B2C4A2307A1F0100D4E6F1 /* XCLocalSwiftPackageReference "Packages/YAML" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = Packages/YAML;
+			relativePath = Packages/AnywhereKit;
 		};
 /* End XCLocalSwiftPackageReference section */
 
-/* Begin XCRemoteSwiftPackageReference section */
-		CBFA0DE000000000000000A1 /* XCRemoteSwiftPackageReference "AnywhereRules" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/hiDandelion/AnywhereRules.git";
-			requirement = {
-				branch = main;
-				kind = branch;
-			};
-		};
-/* End XCRemoteSwiftPackageReference section */
-
 /* Begin XCSwiftPackageProductDependency section */
-		382A1870306A04490032C2BF /* AnywhereIP */ = {
+		A1A1C0DE0000000000000011 /* AnywhereCore */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = AnywhereIP;
+			productName = AnywhereCore;
 		};
-		3853793E30753251000675B7 /* AnywhereQUIC */ = {
+		A1A1C0DE0000000000000012 /* AnywhereData */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = AnywhereQUIC;
+			productName = AnywhereData;
 		};
-		3853794030753258000675B7 /* AnywhereQUIC */ = {
+		A1A1C0DE0000000000000013 /* AnywhereCore */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = AnywhereQUIC;
+			productName = AnywhereCore;
 		};
-		385379423075325D000675B7 /* AnywhereQUIC */ = {
+		A1A1C0DE0000000000000014 /* AnywhereData */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = AnywhereQUIC;
+			productName = AnywhereData;
 		};
-		38B2C410032BCA6342DED63E /* BLAKE */ = {
+		A1A1C0DE0000000000000015 /* AnywhereCore */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = BLAKE;
+			productName = AnywhereCore;
 		};
-		38B2C49B7761D5E2B8BE528B /* BLAKE */ = {
+		A1A1C0DE0000000000000016 /* AnywhereEngine */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = BLAKE;
+			productName = AnywhereEngine;
 		};
-		38B2C4A3307A1F0100D4E6F1 /* YAML */ = {
+		A1A1C0DE0000000000000017 /* AnywhereCore */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = YAML;
+			productName = AnywhereCore;
 		};
-		38B2C4A4307A1F0100D4E6F1 /* YAML */ = {
+		A1A1C0DE0000000000000018 /* AnywhereCore */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = YAML;
+			productName = AnywhereCore;
 		};
-		38B2C4CE1CDB7A0B75D898C9 /* BLAKE */ = {
+		A1A1C0DE0000000000000019 /* AnywhereData */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = BLAKE;
-		};
-		CBFA0DE000000000000000B1 /* AnywhereRules */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = CBFA0DE000000000000000A1 /* XCRemoteSwiftPackageReference "AnywhereRules" */;
-			productName = AnywhereRules;
-		};
-		CBFA0DE000000000000000B2 /* AnywhereRules */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = CBFA0DE000000000000000A1 /* XCRemoteSwiftPackageReference "AnywhereRules" */;
-			productName = AnywhereRules;
+			productName = AnywhereData;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

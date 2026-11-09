@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 private struct DomainSuffixDraft: Identifiable, Equatable {
     let id = UUID()

@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 struct URLText: UIViewRepresentable {
     let urlString: String

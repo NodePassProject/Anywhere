@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 struct TextWithColorfulIcon<F, B>: View where F : ShapeStyle, B : ShapeStyle {
     let title: String.LocalizationValue

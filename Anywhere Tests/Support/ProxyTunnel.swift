@@ -7,6 +7,8 @@
 
 import Foundation
 @testable import Anywhere
+import AnywhereCore
+import AnywhereData
 
 // MARK: - Byte stream abstraction
 

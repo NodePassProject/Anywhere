@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 struct ProxyEditorView: View {
     @Environment(\.dismiss) private var dismiss

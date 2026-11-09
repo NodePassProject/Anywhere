@@ -7,6 +7,8 @@
 
 import Foundation
 @testable import Anywhere
+import AnywhereCore
+import AnywhereData
 
 enum TunneledHTTP2Client {
     private static let connectionPreface = Data("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n".utf8)

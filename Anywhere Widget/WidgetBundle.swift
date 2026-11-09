@@ -7,6 +7,7 @@
 
 import WidgetKit
 import SwiftUI
+import AnywhereCore
 
 @main
 struct AnywhereWidgetBundle: WidgetBundle {

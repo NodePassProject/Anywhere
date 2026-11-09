@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 struct ActivityListView: View {
     private let `protocol`: TunnelActivityProtocol

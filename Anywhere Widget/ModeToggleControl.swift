@@ -8,6 +8,7 @@
 import AppIntents
 import SwiftUI
 import WidgetKit
+import AnywhereCore
 
 struct ModeToggleControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
@@ -48,7 +49,7 @@ struct SwitchModeIntent: SetValueIntent {
 
     func perform() async throws -> some IntentResult {
         AWCore.setProxyMode(value ? .global : .rule)
-        AWNotificationCenter.notifyTunnelSettingsChanged()
+        AWNotificationCenter.post(.tunnelSettings)
         return .result()
     }
 }

@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 struct PersonalizationView: View {
     @Environment(AppSettings.self) private var settings

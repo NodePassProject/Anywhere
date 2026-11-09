@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 struct TrustedCertificatesView: View {
     @Environment(AppSettings.self) private var appSettings

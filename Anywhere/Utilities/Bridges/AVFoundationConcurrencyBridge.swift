@@ -6,5 +6,7 @@
 //
 
 import AVFoundation
+import AnywhereCore
+import AnywhereData
 
 extension AVCaptureSession: @unchecked @retroactive Sendable { }

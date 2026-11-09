@@ -9,6 +9,7 @@ import AppIntents
 import NetworkExtension
 import SwiftUI
 import WidgetKit
+import AnywhereCore
 
 struct VPNToggleControl: ControlWidget {
     var body: some ControlWidgetConfiguration {

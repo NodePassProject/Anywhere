@@ -7,6 +7,8 @@
 
 import Foundation
 import Observation
+import AnywhereCore
+import AnywhereData
 
 @MainActor
 @Observable
@@ -57,21 +59,21 @@ final class AppSettings {
     var subscriptionDNSMode: DNSMode {
         didSet {
             AWCore.setSubscriptionDNSMode(subscriptionDNSMode)
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
 
     var subscriptionDNSUDPServer: String {
         didSet {
             AWCore.setSubscriptionDNSUDPServer(subscriptionDNSUDPServer)
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
 
     var subscriptionDNSDoHURL: String {
         didSet {
             AWCore.setSubscriptionDNSDoHURL(subscriptionDNSDoHURL)
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
 
@@ -84,7 +86,7 @@ final class AppSettings {
     var proxyMode: ProxyMode {
         didSet {
             AWCore.setProxyMode(proxyMode)
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
     
@@ -96,49 +98,49 @@ final class AppSettings {
     var tunnelExcludedRoutes: [String] {
         didSet {
             AWCore.setTunnelExcludedRoutes(tunnelExcludedRoutes)
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
 
     var tunnelIncludedRoutes: [String] {
         didSet {
             AWCore.setTunnelIncludedRoutes(tunnelIncludedRoutes)
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
 
     var syntheticAddressExcludedDomainSuffixes: [String] {
         didSet {
             AWCore.setSyntheticAddressExcludedDomainSuffixes(syntheticAddressExcludedDomainSuffixes)
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
     
     var blockUDP: Bool {
         didSet {
             AWCore.setBlockUDP(blockUDP)
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
     
     var quicPolicy: QUICPolicy {
         didSet {
             AWCore.setQUICPolicy(quicPolicy)
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
 
     var blockWebRTC: Bool {
         didSet {
             AWCore.setBlockWebRTC(blockWebRTC)
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
     
     var preventDNSLeak: Bool {
         didSet {
             AWCore.setPreventDNSLeak(preventDNSLeak)
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
     
@@ -148,7 +150,7 @@ final class AppSettings {
             if alwaysTrustCellular, alwaysUntrustCellular {
                 alwaysUntrustCellular = false
             }
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
     
@@ -158,28 +160,28 @@ final class AppSettings {
             if alwaysUntrustCellular, alwaysTrustCellular {
                 alwaysTrustCellular = false
             }
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
     
     var trustedSSIDs: [String] {
         didSet {
             AWCore.setTrustedSSIDs(trustedSSIDs)
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
     
     var hideVPNIcon: Bool {
         didSet {
             AWCore.setHideVPNIcon(hideVPNIcon)
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
 
     var reflectionEnabled: Bool {
         didSet {
             AWCore.setReflectionEnabled(reflectionEnabled)
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
     
@@ -187,63 +189,63 @@ final class AppSettings {
         didSet {
             HostMapping.store(hostMappings)
             DNSHosts.shared.invalidate()
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
     
     var proxyDNSMode: DNSMode {
         didSet {
             AWCore.setProxyDNSMode(proxyDNSMode)
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
 
     var proxyDNSUDPServer: String {
         didSet {
             AWCore.setProxyDNSUDPServer(proxyDNSUDPServer)
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
 
     var proxyDNSDoHURL: String {
         didSet {
             AWCore.setProxyDNSDoHURL(proxyDNSDoHURL)
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
 
     var echDNSMode: DNSMode {
         didSet {
             AWCore.setECHDNSMode(echDNSMode)
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
 
     var echDNSUDPServer: String {
         didSet {
             AWCore.setECHDNSUDPServer(echDNSUDPServer)
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
 
     var echDNSDoHURL: String {
         didSet {
             AWCore.setECHDNSDoHURL(echDNSDoHURL)
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
 
     var fallbackDNSMode: FallbackDNSMode {
         didSet {
             AWCore.setFallbackDNSMode(fallbackDNSMode)
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
 
     var fallbackDNSServer: String {
         didSet {
             AWCore.setFallbackDNSServer(fallbackDNSServer)
-            AWNotificationCenter.notifyTunnelSettingsChanged()
+            AWNotificationCenter.post(.tunnelSettings)
         }
     }
     
@@ -252,7 +254,7 @@ final class AppSettings {
     var allowInsecure: Bool {
         didSet {
             AWCore.setAllowInsecure(allowInsecure)
-            AWNotificationCenter.notifyCertificatePolicyChanged()
+            AWNotificationCenter.post(.certificatePolicy)
         }
     }
 

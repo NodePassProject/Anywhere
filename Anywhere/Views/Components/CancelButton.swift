@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 struct CancelButton: View {
     let titleKey: LocalizedStringKey

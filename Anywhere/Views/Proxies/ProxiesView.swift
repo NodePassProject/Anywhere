@@ -7,6 +7,8 @@
 
 import SwiftUI
 import NetworkExtension
+import AnywhereCore
+import AnywhereData
 
 private enum ProxyType: String {
     case servers, chains

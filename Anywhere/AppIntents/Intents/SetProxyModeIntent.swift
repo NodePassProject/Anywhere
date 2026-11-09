@@ -7,6 +7,8 @@
 
 import AppIntents
 import Foundation
+import AnywhereCore
+import AnywhereData
 
 struct SetProxyModeIntent: AppIntent {
     static let title: LocalizedStringResource = "Set Mode"

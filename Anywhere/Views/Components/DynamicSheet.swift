@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 struct DynamicSheet<Content: View>: View {
     var animation: Animation

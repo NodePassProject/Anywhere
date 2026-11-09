@@ -7,6 +7,8 @@
 
 import SwiftUI
 import NetworkExtension
+import AnywhereCore
+import AnywhereData
 
 struct DashboardView: View {
     @Environment(TunnelController.self) private var tunnelController

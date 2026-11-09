@@ -8,6 +8,8 @@
 import Foundation
 import Observation
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 struct ImportRuleSetView: View {
     @Environment(\.dismiss) private var dismiss

@@ -8,6 +8,8 @@
 import Testing
 import Foundation
 @testable import Anywhere
+import AnywhereCore
+import AnywhereData
 
 @Suite(.enabled(if: TestEnvironment.isConfigured), .serialized)
 struct ConfigurationConnectivityTests {

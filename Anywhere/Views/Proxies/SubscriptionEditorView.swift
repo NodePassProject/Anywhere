@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 struct SubscriptionEditorView: View {
     @Environment(\.dismiss) private var dismiss

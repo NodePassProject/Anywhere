@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 struct PurifyView: View {
     @Environment(AppSettings.self) private var appSettings

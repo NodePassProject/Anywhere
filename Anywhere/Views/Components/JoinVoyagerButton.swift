@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 struct JoinVoyagerButton: View {
     let action: () -> Void

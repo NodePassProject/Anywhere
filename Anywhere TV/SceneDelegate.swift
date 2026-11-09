@@ -7,6 +7,8 @@
 
 import UIKit
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?

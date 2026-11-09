@@ -6,15 +6,15 @@
 //
 
 import UIKit
+import AnywhereCore
+import AnywhereData
 
 class TVProxyCell: UITableViewCell {
-
     static let reuseIdentifier = "TVProxyCell"
 
     private let nameLabel = UILabel()
     private let checkmarkView = UIImageView()
 
-    // Tags: protocol, transport, security, vision
     private let tagsRow = UIStackView()
 
     private var tagContainers: [(container: UIView, label: UILabel)] = []

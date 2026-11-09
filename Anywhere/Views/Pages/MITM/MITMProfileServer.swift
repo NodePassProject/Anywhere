@@ -8,6 +8,8 @@
 import Foundation
 import Network
 import Synchronization
+import AnywhereCore
+import AnywhereData
 
 nonisolated private let logger = AnywhereLogger(category: "MITMProfileServer")
 

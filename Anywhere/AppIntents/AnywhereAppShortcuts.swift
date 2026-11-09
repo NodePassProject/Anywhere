@@ -7,6 +7,8 @@
 
 import AppIntents
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 struct AnywhereAppShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {

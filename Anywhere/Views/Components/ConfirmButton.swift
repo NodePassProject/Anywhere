@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 struct ConfirmButton: View {
     let titleKey: LocalizedStringKey

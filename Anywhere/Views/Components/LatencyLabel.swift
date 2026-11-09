@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 struct LatencyLabel: View {
     let latency: LatencyResult?

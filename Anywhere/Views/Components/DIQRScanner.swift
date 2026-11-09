@@ -7,6 +7,8 @@
 
 import SwiftUI
 import AVFoundation
+import AnywhereCore
+import AnywhereData
 
 nonisolated private let logger = AnywhereLogger(category: "DIQRScanner")
 

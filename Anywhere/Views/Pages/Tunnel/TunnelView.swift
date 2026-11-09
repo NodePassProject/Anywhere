@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 struct TunnelView: View {
     @Environment(AppSettings.self) private var appSettings

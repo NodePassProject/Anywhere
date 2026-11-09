@@ -7,6 +7,8 @@
 
 import Foundation
 import Observation
+import AnywhereCore
+import AnywhereData
 
 @MainActor
 @Observable

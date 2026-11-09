@@ -6,6 +6,8 @@
 //
 
 import UIKit
+import AnywhereCore
+import AnywhereData
 
 class TVTunnelViewController: TVSettingsPageViewController {
     private lazy var operations = Operations(container: container)

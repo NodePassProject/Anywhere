@@ -7,6 +7,8 @@
 
 import SwiftUI
 import UniformTypeIdentifiers
+import AnywhereCore
+import AnywhereData
 
 struct MITMView: View {
     @Environment(MITMCertificateController.self) private var certificateController

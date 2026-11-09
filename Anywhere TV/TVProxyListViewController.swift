@@ -6,6 +6,8 @@
 //
 
 import UIKit
+import AnywhereCore
+import AnywhereData
 
 private nonisolated enum ProxySectionID: Hashable {
     case standalone

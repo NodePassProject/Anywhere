@@ -8,6 +8,8 @@
 import AppIntents
 import Foundation
 import NetworkExtension
+import AnywhereCore
+import AnywhereData
 
 struct ConnectIntent: AppIntent {
     static let title: LocalizedStringResource = "Connect"

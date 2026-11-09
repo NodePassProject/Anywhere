@@ -6,6 +6,8 @@
 //
 
 import UIKit
+import AnywhereCore
+import AnywhereData
 
 class TVTrustedCertificatesViewController: TVSettingsPageViewController {
     private let insecureRow = TVToggleRow(title: String(localized: "Allow Insecure"), onColor: .systemRed)
@@ -41,7 +43,7 @@ class TVTrustedCertificatesViewController: TVSettingsPageViewController {
 
     private func setAllowInsecure(_ value: Bool) {
         AWCore.setAllowInsecure(value)
-        AWNotificationCenter.notifyCertificatePolicyChanged()
+        AWNotificationCenter.post(.certificatePolicy)
         insecureRow.setOn(value)
     }
 }

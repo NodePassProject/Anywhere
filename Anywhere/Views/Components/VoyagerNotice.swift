@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 struct VoyagerNotice: View {
     let description: LocalizedStringKey

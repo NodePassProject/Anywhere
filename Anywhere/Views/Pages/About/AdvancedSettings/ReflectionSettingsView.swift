@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 struct ReflectionSettingsView: View {
     @Environment(AppSettings.self) private var settings

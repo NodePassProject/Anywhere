@@ -7,6 +7,8 @@
 
 import UIKit
 import NetworkExtension
+import AnywhereCore
+import AnywhereData
 
 class TVLaunchpadViewController: UIViewController {
 

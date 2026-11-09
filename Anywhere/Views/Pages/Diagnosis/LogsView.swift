@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 struct LogsView: View {
     @State private var logsModel = LogsModel()

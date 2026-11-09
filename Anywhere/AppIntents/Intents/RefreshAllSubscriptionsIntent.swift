@@ -7,6 +7,8 @@
 
 import AppIntents
 import Foundation
+import AnywhereCore
+import AnywhereData
 
 struct RefreshAllSubscriptionsIntent: AppIntent {
     static let title: LocalizedStringResource = "Update All Subscriptions"

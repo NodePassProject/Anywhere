@@ -7,6 +7,8 @@
 
 import Foundation
 @testable import Anywhere
+import AnywhereCore
+import AnywhereData
 
 enum TestConfigError: Error, CustomStringConvertible {
     case missing(String)

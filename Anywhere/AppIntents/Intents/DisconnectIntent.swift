@@ -8,6 +8,8 @@
 import AppIntents
 import Foundation
 import NetworkExtension
+import AnywhereCore
+import AnywhereData
 
 struct DisconnectIntent: AppIntent {
     static let title: LocalizedStringResource = "Disconnect"

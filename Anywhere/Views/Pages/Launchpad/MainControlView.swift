@@ -7,6 +7,8 @@
 
 import SwiftUI
 import NetworkExtension
+import AnywhereCore
+import AnywhereData
 
 struct MainControlView: View {
     @Environment(Operations.self) private var operations

@@ -7,6 +7,8 @@
 
 import SwiftUI
 import AppIntents
+import AnywhereCore
+import AnywhereData
 
 @main
 struct AnywhereApp: App {

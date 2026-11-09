@@ -7,6 +7,8 @@
 
 import SwiftUI
 import NetworkExtension
+import AnywhereCore
+import AnywhereData
 
 struct HomeView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass

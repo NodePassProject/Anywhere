@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import AnywhereCore
+import AnywhereData
 
 private struct OpenSourceLibrary: Identifiable {
     let id = UUID()

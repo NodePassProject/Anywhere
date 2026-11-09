@@ -7,6 +7,8 @@
 
 import Testing
 import Foundation
+import AnywhereCore
+import AnywhereData
 
 struct DeterministicBytesTests {
     @Test func matchesGoBackendKnownAnswer() {
