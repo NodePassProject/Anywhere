@@ -213,6 +213,19 @@ package nonisolated struct TLSClientHelloBuilder {
     /// 0x754F (30031) — Fake Channel ID (old extension ID).
     private static func fakeChannelIDOldExt() -> Data { ext(0x754F) }
 
+    /// 0xCA34 — Trust anchor IDs (draft-ietf-tls-trust-anchor-ids).
+    private static func trustAnchorsExt(_ ids: [[UInt8]]) -> Data {
+        var list = Data()
+        for id in ids {
+            list.append(UInt8(id.count))
+            list.append(contentsOf: id)
+        }
+        var payload = Data()
+        appendU16(&payload, UInt16(list.count))
+        payload.append(list)
+        return ext(0xCA34, payload)
+    }
+
     /// 0xFE0D — GREASE Encrypted Client Hello.
     private static func greaseECHExt(random: Data, kdfId: UInt16, aeadId: UInt16, payloadLen: Int) -> Data {
         let enc = derivePseudoRandomBytes(from: random, label: "ech-enc", length: 32)
@@ -238,6 +251,9 @@ package nonisolated struct TLSClientHelloBuilder {
 
     /// GREASE extension (random type, empty data).
     private static func greaseExt(_ value: UInt16) -> Data { ext(value) }
+
+    /// Trailing GREASE extension as BoringSSL writes it: a single 0x00 byte of data.
+    private static func trailingGreaseExt(_ value: UInt16) -> Data { ext(value, Data([0x00])) }
 
     // MARK: - Cipher Suite Serialization
 
@@ -403,6 +419,7 @@ package nonisolated struct TLSClientHelloBuilder {
             : fingerprint
 
         switch fingerprint {
+        case .chrome155:  return buildChrome155(random: random, serverName: serverName, publicKey: publicKey, alpn: alpn, omitPQKeyShares: omitPQKeyShares, mlkemEncapsulationKey: mlkemEncapsulationKey)
         case .chrome133:  return buildChrome133(random: random, serverName: serverName, publicKey: publicKey, alpn: alpn, omitPQKeyShares: omitPQKeyShares, mlkemEncapsulationKey: mlkemEncapsulationKey)
         case .chrome120:  return buildChrome120(random: random, serverName: serverName, publicKey: publicKey, alpn: alpn)
         case .chrome106:  return buildChrome106(random: random, serverName: serverName, publicKey: publicKey, alpn: alpn)
@@ -446,6 +463,112 @@ package nonisolated struct TLSClientHelloBuilder {
             pskKeyExchangeModesExt(),
             supportedVersionsExt([0x0304, 0x0303]),
         ]
+
+        var extensionsData = Data()
+        for e in exts { extensionsData.append(e) }
+
+        return (suites, extensionsData, false)
+    }
+
+    // MARK: - Chrome 155
+
+    private static let chrome155TrustAnchorIDs: [[UInt8]] = [
+        [0x82, 0xDF, 0x13, 0x02, 0x01],
+        [0x82, 0xDF, 0x13, 0x02, 0x06],
+        [0x82, 0xDF, 0x13, 0x02, 0x0D],
+        [0x82, 0xDF, 0x13, 0x02, 0x0E],
+        [0x82, 0xDF, 0x13, 0x02, 0x0F],
+        [0x82, 0xDF, 0x13, 0x02, 0x12],
+        [0x82, 0xDF, 0x13, 0x02, 0x13],
+        [0x82, 0xDF, 0x13, 0x02, 0x14],
+        [0x83, 0x9A, 0x64, 0x8C, 0x9B, 0x2D, 0x01, 0x07],
+        [0x83, 0x9A, 0x64, 0x8C, 0x9B, 0x2D, 0x01, 0x08],
+        [0x83, 0x9A, 0x64, 0x8C, 0x9B, 0x2D, 0x01, 0x09],
+        [0x83, 0x9A, 0x64, 0x8C, 0x9B, 0x2D, 0x01, 0x0A],
+        [0x83, 0x9A, 0x64, 0x8C, 0x9B, 0x2D, 0x01, 0x0B],
+        [0x83, 0x9A, 0x64, 0x8C, 0x9B, 0x2D, 0x01, 0x0C],
+        [0x83, 0x9A, 0x64, 0x8C, 0x9B, 0x2D, 0x01, 0x0D],
+        [0x83, 0x9A, 0x64, 0x8C, 0x9B, 0x2D, 0x01, 0x12],
+        [0x83, 0x9A, 0x64, 0x8C, 0x9B, 0x2D, 0x01, 0x13],
+        [0xD6, 0x79, 0x09, 0x01],
+        [0xD6, 0x79, 0x09, 0x04],
+        [0xD6, 0x79, 0x09, 0x05],
+        [0xD6, 0x79, 0x09, 0x06],
+        [0xD6, 0x79, 0x09, 0x07],
+        [0xD6, 0x79, 0x09, 0x08],
+        [0xD6, 0x79, 0x09, 0x0A],
+        [0xD6, 0x79, 0x09, 0x0B],
+        [0xD6, 0x79, 0x09, 0x0C],
+        [0xD6, 0x79, 0x09, 0x0D],
+        [0xD6, 0x79, 0x09, 0x0F],
+    ]
+
+    private static func buildChrome155(
+        random: Data, serverName: String, publicKey: Data, alpn: [String]?, omitPQKeyShares: Bool = false, mlkemEncapsulationKey: Data? = nil
+    ) -> (Data, Data, Bool) {
+        let gCipher  = grease(random[24])
+        let gExt1    = grease(random[25])
+        let gGroup   = grease(random[26])
+        let gSigAlg  = grease(random[27])
+        let gVersion = grease(random[28])
+        var gExt2    = grease(random[29])
+        if gExt2 == gExt1 { gExt2 = grease(random[29] &+ 1) }
+
+        let suites = cipherSuitesData([
+            gCipher,
+            0x1301, 0x1302, 0x1303,                         // TLS 1.3
+            0xC02B, 0xC02F, 0xC02C, 0xC030,                 // ECDHE AES-GCM
+            0xCCA9, 0xCCA8,                                   // ECDHE ChaCha20
+            0xC013, 0xC014,                                   // ECDHE AES-CBC
+            0x009C, 0x009D,                                   // RSA AES-GCM
+            0x002F, 0x0035                                    // RSA AES-CBC
+        ])
+
+        let protocols = alpn ?? ["h2", "http/1.1"]
+
+        let supportedGroups: [UInt16]
+        var keyShares: [(group: UInt16, keyData: Data)] = [
+            (group: gGroup, keyData: Data([0x00])),           // GREASE key share
+        ]
+
+        if !omitPQKeyShares, let encapsulationKey = mlkemEncapsulationKey {
+            let hybrid = mlkem768HybridKeyShare(mlkemEncapsulationKey: encapsulationKey, publicKey: publicKey)
+            supportedGroups = [gGroup, 0x11EC, 0x001D, 0x0017, 0x0018]
+            keyShares.append((group: 0x11EC, keyData: hybrid))
+        } else {
+            supportedGroups = [gGroup, 0x001D, 0x0017, 0x0018]
+        }
+        keyShares.append((group: 0x001D, keyData: publicKey))
+
+        var exts: [Data] = [
+            greaseExt(gExt1),
+            buildSNIExtension(serverName: serverName),
+            extendedMasterSecretExt(),
+            renegotiationInfoExt(),
+            supportedGroupsExt(supportedGroups),
+            ecPointFormatsExt(),
+            sessionTicketExt(),
+            alpnExt(protocols),
+            statusRequestExt(),
+            signatureAlgorithmsExt([
+                gSigAlg,
+                0x0904, 0x0905, 0x0906,  // ML-DSA-44, ML-DSA-65, ML-DSA-87
+                0x0403, 0x0804, 0x0401,  // ECDSA-P256-SHA256, PSS-SHA256, PKCS1-SHA256
+                0x0503, 0x0805, 0x0501,  // ECDSA-P384-SHA384, PSS-SHA384, PKCS1-SHA384
+                0x0806, 0x0601           // PSS-SHA512, PKCS1-SHA512
+            ]),
+            sctExt(),
+            keyShareExt(keyShares),
+            pskKeyExchangeModesExt(),
+            supportedVersionsExt([gVersion, 0x0304, 0x0303]),
+            compressCertExt([0x0002]),                        // Brotli
+            applicationSettingsNewExt(["h2"]),
+            trustAnchorsExt(chrome155TrustAnchorIDs),
+            boringGREASEECH(random: random),
+            trailingGreaseExt(gExt2),
+        ]
+
+        shuffleChromeExtensions(&exts, random: random)
 
         var extensionsData = Data()
         for e in exts { extensionsData.append(e) }
@@ -513,7 +636,7 @@ package nonisolated struct TLSClientHelloBuilder {
             compressCertExt([0x0002]),                        // Brotli
             applicationSettingsNewExt(["h2"]),
             boringGREASEECH(random: random),
-            greaseExt(gExt2),
+            trailingGreaseExt(gExt2),
         ]
 
         shuffleChromeExtensions(&exts, random: random)
@@ -576,7 +699,7 @@ package nonisolated struct TLSClientHelloBuilder {
             compressCertExt([0x0002]),
             applicationSettingsExt(["h2"]),
             greaseECHExt(random: random, kdfId: 0x0001, aeadId: 0x0001, payloadLen: echPayloadLen),
-            greaseExt(gExt2),
+            trailingGreaseExt(gExt2),
         ]
 
         shuffleChromeExtensions(&exts, random: random)
@@ -587,7 +710,7 @@ package nonisolated struct TLSClientHelloBuilder {
         return (suites, extensionsData, true)
     }
 
-    // MARK: - Chrome 106 (HelloChrome_106_Shuffle — Chrome 120 without ECH)
+    // MARK: - Chrome 106 (legacy, Chrome 120 without ECH)
 
     private static func buildChrome106(
         random: Data, serverName: String, publicKey: Data, alpn: [String]?
@@ -635,7 +758,7 @@ package nonisolated struct TLSClientHelloBuilder {
             supportedVersionsExt([gVersion, 0x0304, 0x0303]),
             compressCertExt([0x0002]),                        // Brotli
             applicationSettingsExt(["h2"]),
-            greaseExt(gExt2),
+            trailingGreaseExt(gExt2),
         ]
 
         shuffleChromeExtensions(&exts, random: random)
@@ -824,7 +947,7 @@ package nonisolated struct TLSClientHelloBuilder {
             pskKeyExchangeModesExt(),
             supportedVersionsExt([gVersion, 0x0304, 0x0303]),
             compressCertExt([0x0001]),                        // Zlib
-            greaseExt(gExt2),
+            trailingGreaseExt(gExt2),
         ]
 
         var extensionsData = Data()
@@ -881,7 +1004,7 @@ package nonisolated struct TLSClientHelloBuilder {
             supportedVersionsExt([gVersion, 0x0304, 0x0303]),
             compressCertExt([0x0002]),
             applicationSettingsExt(["h2"]),
-            greaseExt(gExt2),
+            trailingGreaseExt(gExt2),
         ]
 
         var extensionsData = Data()
@@ -898,11 +1021,6 @@ package nonisolated struct TLSClientHelloBuilder {
         0x0806, 0x0601,          // PSS-SHA512, PKCS1-SHA512
     ]
 
-    /// TLS 1.3-only inner hello carrying the real SNI and the ECH inner marker
-    /// (extension 0xFE0D = [0x01]). TLS 1.2-only extensions (ec_point_formats,
-    /// session_ticket, renegotiation_info, extended_master_secret) are omitted.
-    /// `sessionId` is empty for the encoded (encrypted) form, the outer's
-    /// session_id for the transcript form.
     private static func buildECHInnerHello(
         random: Data, sessionId: Data, serverName: String, publicKey: Data, alpn: [String]?
     ) -> Data {
@@ -911,13 +1029,13 @@ package nonisolated struct TLSClientHelloBuilder {
 
         var exts = Data()
         exts.append(buildSNIExtension(serverName: serverName))
-        exts.append(supportedGroupsExt([0x001D, 0x0017, 0x0018]))   // X25519, secp256r1, secp384r1
+        exts.append(supportedGroupsExt([0x001D, 0x0017, 0x0018]))
         exts.append(signatureAlgorithmsExt(echSignatureAlgorithms))
         exts.append(alpnExt(protocols))
-        exts.append(keyShareExt([(group: 0x001D, keyData: publicKey)]))   // X25519 (shared with outer)
+        exts.append(keyShareExt([(group: 0x001D, keyData: publicKey)]))
         exts.append(pskKeyExchangeModesExt())
-        exts.append(supportedVersionsExt([0x0304]))                  // TLS 1.3 only
-        exts.append(ext(0xFE0D, Data([0x01])))                       // encrypted_client_hello: inner
+        exts.append(supportedVersionsExt([0x0304]))
+        exts.append(ext(0xFE0D, Data([0x01])))
 
         return assembleClientHello(
             random: random,
@@ -928,10 +1046,6 @@ package nonisolated struct TLSClientHelloBuilder {
         )
     }
 
-    /// Chrome-120-style camouflage outer hello: cover `publicName` as SNI plus a
-    /// real outer encrypted_client_hello carrying the sealed inner. Its X25519
-    /// key share matches the inner's, so the ECDHE result is identical whether or
-    /// not the server accepts ECH.
     private static func buildECHOuterHello(
         random: Data, sessionId: Data, publicName: String, publicKey: Data, alpn: [String]?, echExtData: Data
     ) -> Data {
@@ -974,8 +1088,8 @@ package nonisolated struct TLSClientHelloBuilder {
             supportedVersionsExt([gVersion, 0x0304, 0x0303]),
             compressCertExt([0x0002]),
             applicationSettingsExt(["h2"]),
-            ext(0xFE0D, echExtData),                                 // encrypted_client_hello: outer
-            greaseExt(gExt2),
+            ext(0xFE0D, echExtData),
+            trailingGreaseExt(gExt2),
         ]
 
         shuffleChromeExtensions(&exts, random: random)
@@ -992,15 +1106,6 @@ package nonisolated struct TLSClientHelloBuilder {
         )
     }
 
-    /// Assemble the ECH ClientHelloOuter and matching inner state, performing the
-    /// HPKE seal. Returns the outer wire message and an `ECHClientContext` with
-    /// the inner transcript material needed to detect acceptance.
-    ///
-    /// Two-pass to resolve the seal's AAD chicken-and-egg: the AAD is the
-    /// serialized outer with a zero-filled payload of the eventual ciphertext
-    /// length, so we build the outer with zeros, seal against it, then rebuild
-    /// with the real ciphertext (same length → identical layout, which the
-    /// server zeroes and re-derives).
     package static func buildECHClientHello(
         outerRandom: Data,
         innerRandom: Data,
@@ -1013,7 +1118,6 @@ package nonisolated struct TLSClientHelloBuilder {
     ) throws -> (outerMessage: Data, context: ECHClientContext) {
         let context = try ECHClientContext(config: config, cipherSuite: cipherSuite)
 
-        // Encoded inner: empty session_id, then header-stripped and padded.
         let innerEncodedMessage = buildECHInnerHello(
             random: innerRandom, sessionId: Data(), serverName: innerServerName, publicKey: publicKey, alpn: alpn
         )
@@ -1022,7 +1126,6 @@ package nonisolated struct TLSClientHelloBuilder {
         )
         let ciphertextLength = encodedInner.count + ECHEncryption.aeadTagLength
 
-        // Pass 1 — outer with a zero-filled payload, used as the seal's AAD.
         let zeroExtData = ECHEncryption.outerExtensionData(
             configID: config.configID, kdfID: cipherSuite.kdfID, aeadID: cipherSuite.aeadID,
             enc: context.encapsulatedKey, payload: Data(count: ciphertextLength)
@@ -1031,10 +1134,9 @@ package nonisolated struct TLSClientHelloBuilder {
             random: outerRandom, sessionId: sessionId, publicName: config.publicName,
             publicKey: publicKey, alpn: alpn, echExtData: zeroExtData
         )
-        let aad = Data(outerForAAD.dropFirst(4))   // strip the 4-byte handshake header
+        let aad = Data(outerForAAD.dropFirst(4))
         let ciphertext = try context.seal(plaintext: encodedInner, aad: aad)
 
-        // Pass 2 — outer with the real ciphertext (identical length → identical layout).
         let realExtData = ECHEncryption.outerExtensionData(
             configID: config.configID, kdfID: cipherSuite.kdfID, aeadID: cipherSuite.aeadID,
             enc: context.encapsulatedKey, payload: ciphertext
@@ -1044,8 +1146,6 @@ package nonisolated struct TLSClientHelloBuilder {
             publicKey: publicKey, alpn: alpn, echExtData: realExtData
         )
 
-        // Transcript inner: identical to the encoded inner but with the outer's
-        // session_id, matching what the server reconstructs and feeds its keys.
         context.innerTranscriptMessage = buildECHInnerHello(
             random: innerRandom, sessionId: sessionId, serverName: innerServerName, publicKey: publicKey, alpn: alpn
         )
@@ -1120,7 +1220,7 @@ package nonisolated struct TLSClientHelloBuilder {
         let bytes = [UInt8](clientHello)
         guard bytes.count >= 4, bytes[0] == 0x01 else { return clientHello }
 
-        var position = 4 + 2 + 32                                          // hs header + legacy_version + random
+        var position = 4 + 2 + 32
         guard position < bytes.count else { return clientHello }
         let sidLen = Int(bytes[position]); position += 1 + sidLen
         guard position + 2 <= bytes.count else { return clientHello }

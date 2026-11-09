@@ -95,6 +95,7 @@ nonisolated extension RealityConfiguration: Equatable, Hashable {
 }
 
 package nonisolated enum TLSFingerprint: String, Codable, CaseIterable {
+    case chrome155 = "chrome_155"
     case chrome133 = "chrome_133"
     case chrome120 = "chrome_120"
     case chrome106 = "chrome_106"
@@ -115,6 +116,7 @@ package nonisolated enum TLSFingerprint: String, Codable, CaseIterable {
 
     package var displayName: String {
         switch self {
+        case .chrome155:  return "Chrome 155"
         case .chrome133:  return "Chrome 133"
         case .chrome120:  return "Chrome 120"
         case .chrome106:  return "Chrome 106"
@@ -126,7 +128,7 @@ package nonisolated enum TLSFingerprint: String, Codable, CaseIterable {
         }
     }
     
-    package static var `default`: TLSFingerprint { TLSFingerprint.chrome133.supportedOnThisOS }
+    package static var `default`: TLSFingerprint { TLSFingerprint.chrome155.supportedOnThisOS }
 
     package init(linkValue: String?) {
         guard let linkValue, !linkValue.isEmpty else {
@@ -142,7 +144,7 @@ package nonisolated enum TLSFingerprint: String, Codable, CaseIterable {
             return
         }
         switch importValue.lowercased() {
-        case "chrome":  self = TLSFingerprint.chrome133.supportedOnThisOS
+        case "chrome":  self = TLSFingerprint.chrome155.supportedOnThisOS
         case "firefox": self = TLSFingerprint.firefox148.supportedOnThisOS
         case "safari":  self = TLSFingerprint.safari26.supportedOnThisOS
         case "edge":    self = TLSFingerprint.edge106.supportedOnThisOS
@@ -160,6 +162,7 @@ package nonisolated enum TLSFingerprint: String, Codable, CaseIterable {
 
     package var withoutPostQuantum: TLSFingerprint {
         switch self {
+        case .chrome155:  return .chrome120
         case .chrome133:  return .chrome120
         case .firefox148: return .firefox120
         case .safari26:   return .chrome120
