@@ -35,6 +35,7 @@ package nonisolated final class QUICConnection: Sendable {
         datagramsEnabled: Bool = false,
         tuning: QUICTuning,
         obfuscator: QUICPacketObfuscator? = nil,
+        serverKeyPin: QUICServerKeyPin? = nil,
         directMaxUDPPayload: Int = QUICConnection.maxUDPPayload,
         transport: QUICDatagramTransport? = nil
     ) {
@@ -52,6 +53,7 @@ package nonisolated final class QUICConnection: Sendable {
                 datagramsEnabled: datagramsEnabled,
                 tuning: tuning,
                 obfuscator: obfuscator,
+                serverKeyPin: serverKeyPin,
                 directMaxUDPPayload: directMaxUDPPayload,
                 transport: transport,
                 handlers: handlers,

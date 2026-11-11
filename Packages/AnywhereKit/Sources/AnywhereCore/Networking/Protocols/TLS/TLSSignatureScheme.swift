@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import CryptoKit
 import Security
 
 package nonisolated enum TLSSignatureScheme {
@@ -20,8 +21,8 @@ package nonisolated enum TLSSignatureScheme {
     package static let rsa_pss_rsae_sha256: UInt16 = 0x0804
     package static let rsa_pss_rsae_sha384: UInt16 = 0x0805
     package static let rsa_pss_rsae_sha512: UInt16 = 0x0806
+    package static let ed25519: UInt16 = 0x0807
 
-    /// Signature schemes permitted in a TLS 1.3 `CertificateVerify` (RFC 8446 §4.2.3).
     package static let tls13HandshakeSignatureAlgorithms: Set<UInt16> = [
         ecdsa_secp256r1_sha256,
         ecdsa_secp384r1_sha384,
@@ -31,7 +32,6 @@ package nonisolated enum TLSSignatureScheme {
         rsa_pss_rsae_sha512,
     ]
 
-    /// Maps a TLS signature scheme to the `SecKeyAlgorithm` used to verify it.
     package static func secKeyAlgorithm(for scheme: UInt16) -> SecKeyAlgorithm {
         switch scheme {
         case ecdsa_secp256r1_sha256: return .ecdsaSignatureMessageX962SHA256
@@ -62,15 +62,12 @@ package nonisolated enum TLS13CertificateVerifier {
             return AnywhereError.tls(.handshakeFailed(detail: "Missing key derivation"))
         }
 
-        // Mandatory in a full handshake: the CertificateVerify (transcript + signature)
-        // and a certificate to verify it against.
         guard let transcript = transcriptBeforeCertVerify,
               let signature,
               let serverCert = serverCertificates.first else {
             return AnywhereError.tls(.certificateValidationFailed(detail: "Full handshake missing CertificateVerify"))
         }
 
-        // Legal for a TLS 1.3 handshake signature (RFC 8446 §4.2.3).
         guard TLSSignatureScheme.tls13HandshakeSignatureAlgorithms.contains(algorithm) else {
             return AnywhereError.tls(.certificateValidationFailed(detail: "CertificateVerify algorithm not permitted"))
         }
@@ -79,13 +76,7 @@ package nonisolated enum TLS13CertificateVerifier {
             return AnywhereError.tls(.certificateValidationFailed(detail: "Failed to extract public key from certificate"))
         }
 
-        let transcriptHash = keyDerivation.transcriptHash(transcript)
-
-        // RFC 8446 §4.4.3: 64 spaces, context string, a single 0x00, then the transcript hash.
-        var content = Data(repeating: 0x20, count: 64)
-        content.append("TLS 1.3, server CertificateVerify".data(using: .ascii)!)
-        content.append(0x00)
-        content.append(transcriptHash)
+        let content = signedContent(transcriptHash: keyDerivation.transcriptHash(transcript))
 
         var error: Unmanaged<CFError>?
         let isValid = SecKeyVerifySignature(
@@ -102,5 +93,52 @@ package nonisolated enum TLS13CertificateVerifier {
         }
 
         return nil
+    }
+
+    package static func verify(
+        transcriptBeforeCertVerify: Data?,
+        algorithm: UInt16,
+        signature: Data?,
+        pinnedPublicKey: Data?,
+        keyDerivation: TLS13KeyDerivation?
+    ) -> Error? {
+        guard let keyDerivation else {
+            return AnywhereError.tls(.handshakeFailed(detail: "Missing key derivation"))
+        }
+
+        guard let transcript = transcriptBeforeCertVerify, let signature else {
+            return AnywhereError.tls(.handshakeFailed(detail: "Full handshake missing CertificateVerify"))
+        }
+
+        guard let pinnedPublicKey else {
+            return AnywhereError.tls(.handshakeFailed(detail: "Pinned server key unavailable"))
+        }
+
+        let content = signedContent(transcriptHash: keyDerivation.transcriptHash(transcript))
+
+        let isValid: Bool
+        switch algorithm {
+        case TLSSignatureScheme.ed25519:
+            guard let key = try? Curve25519.Signing.PublicKey(rawRepresentation: pinnedPublicKey) else {
+                return AnywhereError.tls(.handshakeFailed(detail: "Pinned server key is not an Ed25519 key"))
+            }
+            isValid = key.isValidSignature(signature, for: content)
+        default:
+            return AnywhereError.tls(.handshakeFailed(detail: "CertificateVerify algorithm not supported with a pinned key"))
+        }
+
+        guard isValid else {
+            return AnywhereError.tls(.handshakeFailed(detail: "CertificateVerify does not match the pinned server key"))
+        }
+
+        return nil
+    }
+
+    private static func signedContent(transcriptHash: Data) -> Data {
+        var content = Data(repeating: 0x20, count: 64)
+        content.append("TLS 1.3, server CertificateVerify".data(using: .ascii)!)
+        content.append(0x00)
+        content.append(transcriptHash)
+        return content
     }
 }

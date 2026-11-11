@@ -71,6 +71,8 @@ package nonisolated final class QUICConnectionCore: QUICPublishingState {
 
     package let obfuscator: QUICPacketObfuscator?
 
+    package let serverKeyPin: QUICServerKeyPin?
+
     package let executor: BridgeExecutor
 
     package private(set) var phase: Phase = .idle
@@ -295,6 +297,7 @@ package nonisolated final class QUICConnectionCore: QUICPublishingState {
         datagramsEnabled: Bool = false,
         tuning: QUICTuning,
         obfuscator: QUICPacketObfuscator? = nil,
+        serverKeyPin: QUICServerKeyPin? = nil,
         directMaxUDPPayload: Int = QUICConnectionCore.maxUDPPayload,
         transport: QUICDatagramTransport? = nil,
         handlers: QUICHandlerStore,
@@ -309,6 +312,7 @@ package nonisolated final class QUICConnectionCore: QUICPublishingState {
         self.datagramsEnabled = datagramsEnabled
         self.tuning = tuning
         self.obfuscator = obfuscator
+        self.serverKeyPin = serverKeyPin
         self.directMaxUDPPayload = directMaxUDPPayload
         self.transport = transport
     }

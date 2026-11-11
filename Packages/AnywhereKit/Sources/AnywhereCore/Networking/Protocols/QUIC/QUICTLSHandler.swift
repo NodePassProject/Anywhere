@@ -69,6 +69,15 @@ package nonisolated enum QUICTLSResult {
     case error
 }
 
+package nonisolated struct QUICServerKeyPin: Sendable {
+    package let signatureAlgorithm: UInt16
+    package let publicKey: @Sendable () -> Data?
+
+    package static func ed25519(publicKey: @escaping @Sendable () -> Data?) -> QUICServerKeyPin {
+        QUICServerKeyPin(signatureAlgorithm: TLSSignatureScheme.ed25519, publicKey: publicKey)
+    }
+}
+
 package nonisolated final class QUICTLSHandler: QUICTLSProvider {
 
     // MARK: - State
@@ -95,6 +104,7 @@ package nonisolated final class QUICTLSHandler: QUICTLSProvider {
 
     private let serverName: String
     private let alpn: [String]
+    private let serverKeyPin: QUICServerKeyPin?
     private var phase: Phase = .initial
 
     @discardableResult
@@ -145,11 +155,16 @@ package nonisolated final class QUICTLSHandler: QUICTLSProvider {
 
     package private(set) var handshakeError: Error?
 
+    private var signatureAlgorithms: [UInt16] {
+        serverKeyPin.map { [$0.signatureAlgorithm] } ?? TLSClientHelloBuilder.quicSignatureAlgorithms
+    }
+
     // MARK: - Initialization
 
-    package init(serverName: String, alpn: [String]) {
+    package init(serverName: String, alpn: [String], serverKeyPin: QUICServerKeyPin? = nil) {
         self.serverName = serverName
         self.alpn = alpn
+        self.serverKeyPin = serverKeyPin
 
         privateKeyP256 = P256.KeyAgreement.PrivateKey()
         privateKeyX25519 = Curve25519.KeyAgreement.PrivateKey()
@@ -198,7 +213,7 @@ package nonisolated final class QUICTLSHandler: QUICTLSProvider {
         var candidatePSK: Data?
         var candidateCipherSuite: UInt16 = TLSCipherSuite.TLS_AES_128_GCM_SHA256
 
-        let cachedTicket = QUICSessionTicketCache.lookup(serverName: serverName, alpn: alpn)
+        let cachedTicket = serverKeyPin == nil ? QUICSessionTicketCache.lookup(serverName: serverName, alpn: alpn) : nil
 
         if let ticket = cachedTicket,
            CFAbsoluteTimeGetCurrent() - ticket.issued < Double(ticket.lifetime),
@@ -217,7 +232,8 @@ package nonisolated final class QUICTLSHandler: QUICTLSProvider {
             alpn: alpn,
             keyShares: keyShares,
             quicTransportParams: transportParams,
-            pskExtension: pskExtData
+            pskExtension: pskExtData,
+            signatureAlgorithms: signatureAlgorithms
         )
 
         if let psk = candidatePSK, pskBinderLength > 0 {
@@ -304,8 +320,7 @@ package nonisolated final class QUICTLSHandler: QUICTLSProvider {
             transcript.append(message)
 
             let body = message.count > 4 ? Data(message[4...]) : Data()
-            let result = processHandshakeMessage(msgType: msgType, body: body,
-                                                  fullMessage: message, level: level)
+            let result = processHandshakeMessage(msgType: msgType, body: body, fullMessage: message, level: level)
             if case .error = result {
                 return result
             }
@@ -577,7 +592,18 @@ package nonisolated final class QUICTLSHandler: QUICTLSProvider {
         let allowInsecure = CertificatePolicy.allowInsecure
         authenticatedInsecurely = pskAccepted ? offeredTicketInsecure : allowInsecure
 
-        if !pskAccepted, !allowInsecure {
+        if let serverKeyPin {
+            if let error = TLS13CertificateVerifier.verify(
+                transcriptBeforeCertVerify: transcriptBeforeCertVerify,
+                algorithm: certificateVerifyAlgorithm,
+                signature: certificateVerifySignature,
+                pinnedPublicKey: serverKeyPin.publicKey(),
+                keyDerivation: keyDerivation
+            ) {
+                handshakeError = error
+                return .error
+            }
+        } else if !pskAccepted, !allowInsecure {
             if let error = TLS13CertificateVerifier.verify(
                 transcriptBeforeCertVerify: transcriptBeforeCertVerify,
                 algorithm: certificateVerifyAlgorithm,
@@ -601,7 +627,7 @@ package nonisolated final class QUICTLSHandler: QUICTLSProvider {
             return fail("server Finished verification failed (transcript mismatch)")
         }
 
-        guard pskAccepted || allowInsecure else {
+        guard pskAccepted || allowInsecure || serverKeyPin != nil else {
             isAwaitingPeerVerification = true
             actions.append(.verifyPeer(certificates: serverCertificateData))
             return .success
@@ -668,7 +694,7 @@ package nonisolated final class QUICTLSHandler: QUICTLSProvider {
     // MARK: - Session Tickets
 
     private func processNewSessionTicket(_ body: Data) -> QUICTLSResult {
-        guard body.count >= 11 else { return .success }
+        guard serverKeyPin == nil, body.count >= 11 else { return .success }
 
         var offset = 0
         let rawLifetime = UInt32(body[0]) << 24 | UInt32(body[1]) << 16
@@ -831,7 +857,7 @@ package nonisolated final class QUICTLSHandler: QUICTLSProvider {
         }
         certificateVerifyAlgorithm = UInt16(body[0]) << 8 | UInt16(body[1])
         
-        guard TLSClientHelloBuilder.quicSignatureAlgorithms.contains(certificateVerifyAlgorithm) else {
+        guard signatureAlgorithms.contains(certificateVerifyAlgorithm) else {
             return fail(String(format: "CertificateVerify uses signature algorithm 0x%04x", certificateVerifyAlgorithm))
         }
 

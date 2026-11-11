@@ -1175,7 +1175,8 @@ package nonisolated struct TLSClientHelloBuilder {
         alpn: [String],
         keyShares: [(group: UInt16, keyData: Data)],
         quicTransportParams: Data,
-        pskExtension: Data? = nil
+        pskExtension: Data? = nil,
+        signatureAlgorithms: [UInt16] = quicSignatureAlgorithms
     ) -> Data {
         let suites = cipherSuitesData([
             TLSCipherSuite.TLS_AES_128_GCM_SHA256,
@@ -1186,7 +1187,7 @@ package nonisolated struct TLSClientHelloBuilder {
         var extsData = Data()
         extsData.append(buildSNIExtension(serverName: serverName))
         extsData.append(supportedGroupsExt([TLSNamedGroup.x25519, TLSNamedGroup.secp256]))
-        extsData.append(signatureAlgorithmsExt(quicSignatureAlgorithms))
+        extsData.append(signatureAlgorithmsExt(signatureAlgorithms))
         extsData.append(alpnExt(alpn))
         extsData.append(supportedVersionsExt([0x0304]))
         extsData.append(pskKeyExchangeModesExt())
