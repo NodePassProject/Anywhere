@@ -119,6 +119,18 @@ package nonisolated final class SudokuConnectionFactory: Sendable {
         return BlockingProxyStream(connection: connection, owner: self)
     }
 
+    package func openConnection() async throws -> ProxyConnection {
+        if stateLock.withLock({ $0.phase == .closed }) { throw AnywhereError.proxy(.sudoku, .connectionClosed(detail: nil)) }
+        let connection = try await openProxyConnection(
+            host: configuration.serverAddress, port: configuration.serverPort, useTLS: false, serverName: nil
+        )
+        guard retainConnection(connection) else {
+            connection.cancel()
+            throw AnywhereError.proxy(.sudoku, .connectionClosed(detail: nil))
+        }
+        return connection
+    }
+
     package func prepare(host: String, port: UInt16, useTLS: Bool, serverName: String?, count: Int) {
         guard count > 0, preparedConnectionsEnabled else {
             return

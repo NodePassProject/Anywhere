@@ -179,6 +179,7 @@ extension ProxyConfiguration {
     
     private func toSudokuURLString() -> String {
         guard case .sudoku(let configuration) = outbound else { return "sudoku://" }
+        if configuration.tsumux { return toTsudokuURLString(configuration) }
         var payload: [String: Any] = [
             "h": serverAddress,
             "p": Int(serverPort),

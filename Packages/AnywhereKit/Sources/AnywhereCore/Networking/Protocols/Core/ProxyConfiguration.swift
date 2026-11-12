@@ -284,6 +284,7 @@ package nonisolated struct ProxyConfiguration: Identifiable, Hashable, Codable, 
 
     package func upstreamNetwork(for downstream: ProxyNetwork) -> ProxyNetwork? {
         if isXHTTPOverHTTP3 { return .udp }
+        if sudokuTsumux { return .tcp }
         if outboundProtocol == .nowhere {
             return nowhereNetwork == .udp ? .udp : .tcp
         }
