@@ -380,9 +380,16 @@ open nonisolated class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked 
                 }
             }
             group.addTask {
-                for await path in self.pathMonitorBridge.paths() {
-                    guard path.status == .satisfied else { continue }
-                    await self.resolveAndUpdateNetworkContext(path)
+                for await event in self.pathMonitorBridge.events() {
+                    switch event {
+                    case .path(let path):
+                        guard path.status == .satisfied else { continue }
+                        await self.resolveAndUpdateNetworkContext(path)
+#if os(macOS)
+                    case .wifiSSID(let ssid):
+                        await self.tunnelStack.updateWiFiSSID(ssid)
+#endif
+                    }
                 }
             }
         }
@@ -397,7 +404,7 @@ open nonisolated class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked 
         let primaryType = path.availableInterfaces.first?.type
         let isWiFi = primaryType == .wifi
         let isCellular = primaryType == .cellular
-#if os(iOS)
+#if os(iOS) || os(macOS)
         if isWiFi {
             let ssid = await pathMonitorBridge.currentWiFiSSID()
             await tunnelStack.updateNetworkContext(
@@ -414,6 +421,12 @@ open nonisolated class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked 
             )
         )
     }
+
+#if os(macOS)
+    package func reportWiFiSSID(_ ssid: String?) {
+        pathMonitorBridge.reportWiFiSSID(ssid)
+    }
+#endif
 
     private func logTunnelStop(reason: NEProviderStopReason) {
         let failure: String

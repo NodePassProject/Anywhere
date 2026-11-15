@@ -35,11 +35,18 @@ package nonisolated enum AWCore {
         package var settings: any SettingsStore
         package var dataDirectory: URL
         package var changes: any ChangeChannel
+        package var certificateStorage: (any MITMCertificateStorage)?
 
-        package init(settings: any SettingsStore, dataDirectory: URL, changes: any ChangeChannel) {
+        package init(
+            settings: any SettingsStore,
+            dataDirectory: URL,
+            changes: any ChangeChannel,
+            certificateStorage: (any MITMCertificateStorage)? = nil
+        ) {
             self.settings = settings
             self.dataDirectory = dataDirectory
             self.changes = changes
+            self.certificateStorage = certificateStorage
         }
 
         package static let appGroup = Environment(

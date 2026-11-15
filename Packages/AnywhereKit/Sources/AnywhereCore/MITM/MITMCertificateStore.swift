@@ -31,6 +31,8 @@ package nonisolated final class MITMCertificateStore: Sendable {
 
     private let cachedCA = Mutex<CA?>(nil)
 
+    private var storage: (any MITMCertificateStorage)? { AWCore.environment.certificateStorage }
+
     // MARK: - CA Lifecycle
 
     package func loadOrCreateCA() throws -> CA {
@@ -84,6 +86,9 @@ package nonisolated final class MITMCertificateStore: Sendable {
     package func isCATrusted() -> Bool {
         guard let (caPrivateKey, caCertificateDER) = loadCA() else {
             return false
+        }
+        if let isTrusted = storage?.isTrusted {
+            return isTrusted
         }
 
         let testHost = "anywhere-mitm-trust-check.invalid"
@@ -263,6 +268,9 @@ package nonisolated final class MITMCertificateStore: Sendable {
     // MARK: - Private — Keychain (Private Key)
 
     private func generatePrivateKey() throws -> SecKey {
+        if let storage {
+            return try storage.generatePrivateKey()
+        }
         if let key = tryGenerateSecureEnclaveKey() {
             return key
         }
@@ -322,6 +330,9 @@ package nonisolated final class MITMCertificateStore: Sendable {
     }
 
     private func readPrivateKeyUnlocked() throws -> SecKey {
+        if let storage {
+            return try storage.readPrivateKey()
+        }
         let query: [String: Any] = [
             kSecClass as String: kSecClassKey,
             kSecAttrApplicationTag as String: Self.privateKeyTag,
@@ -338,6 +349,10 @@ package nonisolated final class MITMCertificateStore: Sendable {
     }
 
     private func deletePrivateKey() {
+        if let storage {
+            storage.deletePrivateKey()
+            return
+        }
         let query: [String: Any] = [
             kSecClass as String: kSecClassKey,
             kSecAttrApplicationTag as String: Self.privateKeyTag,
@@ -349,6 +364,10 @@ package nonisolated final class MITMCertificateStore: Sendable {
     // MARK: - Private — Keychain (Certificate)
 
     private func writeCertificateUnlocked(_ data: Data) throws {
+        if let storage {
+            try storage.writeCertificate(data)
+            return
+        }
         deleteCertificate()
         let attributes: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -365,6 +384,9 @@ package nonisolated final class MITMCertificateStore: Sendable {
     }
 
     private func readCertificateUnlocked() throws -> Data {
+        if let storage {
+            return try storage.readCertificate()
+        }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: Self.service,
@@ -381,6 +403,10 @@ package nonisolated final class MITMCertificateStore: Sendable {
     }
 
     private func deleteCertificate() {
+        if let storage {
+            storage.deleteCertificate()
+            return
+        }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: Self.service,
@@ -394,6 +420,7 @@ package nonisolated final class MITMCertificateStore: Sendable {
 
     /// Purges the legacy monotonic-counter serial item left behind by old installs; serials are now random.
     private func deleteSerial() {
+        guard storage == nil else { return }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: Self.service,

@@ -42,6 +42,8 @@ fileprivate enum Method: String, CaseIterable, Identifiable {
 struct AddProxyView: View {
     @Environment(\.dismiss) var dismiss
     @Environment(Operations.self) private var operations
+    @Environment(ConfigurationStore.self) private var configurationStore
+    
     @Binding var showingManualAddSheet: Bool
     var deepLinkURL: String?
 
@@ -247,7 +249,7 @@ struct AddProxyView: View {
 
     private func checkClipboard() {
         guard let clip = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
-        if ProxyConfiguration.canParseURL(clip) || clip.hasPrefix("http://") || clip.hasPrefix("https://") {
+        if ProxyConfiguration.canParseURL(clip) || clip.hasPrefix("anywhere://add-proxy") || clip.hasPrefix("http://") || clip.hasPrefix("https://") {
             linkURL = clip
         }
     }
@@ -326,6 +328,7 @@ struct AddProxyView: View {
     private func fetchSubscription(url: String) {
         isLoading = true
         Task {
+            defer { isLoading = false }
             do {
                 let result = try await SubscriptionFetcher.fetch(url: url)
                 let subscription = Subscription(
@@ -340,6 +343,9 @@ struct AddProxyView: View {
                     iconDark: result.iconDark
                 )
                 operations.subscriptions.add(subscription, result: result)
+                if let first = configurationStore.configurations(for: subscription).first {
+                    operations.selection.selectIfNone(first)
+                }
                 dismiss()
             } catch {
                 errorMessage = error.localizedDescription

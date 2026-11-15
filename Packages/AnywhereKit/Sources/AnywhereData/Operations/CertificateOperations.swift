@@ -17,6 +17,10 @@ package struct CertificateOperations {
         store.add(fingerprint)
     }
 
+    package func replaceAll(with entries: [String]) {
+        store.replaceAll(with: entries)
+    }
+
     package func remove(_ fingerprint: String) {
         store.remove(fingerprint)
     }

@@ -57,8 +57,6 @@ extension TunnelStack {
         rootTask = Task { await self.run(packetFlow: packetFlow, udpPlane: udpPlane) }
 
         transition(to: .running)
-
-        CertificatePolicy.startObserving()
         return true
     }
 
@@ -156,6 +154,15 @@ extension TunnelStack {
         guard newEffective != proxyMode else { return }
         restartStack(configuration: configuration, revalidateMode: true)
     }
+
+#if os(macOS)
+    package func updateWiFiSSID(_ ssid: String?) {
+        guard networkContext.isWiFi else { return }
+        var context = networkContext
+        context.ssid = ssid
+        updateNetworkContext(context)
+    }
+#endif
 
     // MARK: - Data plane
 

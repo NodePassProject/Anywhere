@@ -18,6 +18,10 @@ package nonisolated enum TunnelConstants {
     package static let sniffDeadline: TimeInterval = 0.5
     package static let pressureIdleTimeout: TimeInterval = 10
 
+    // MARK: - Host Wi-Fi
+
+    package static let hostWiFiQueryTimeout: Duration = .seconds(1)
+
     // MARK: - Tunnel MTU
 
     package static let tunnelMTUCandidates = [4064, 4032, 3072, 2016]
@@ -55,13 +59,21 @@ package nonisolated enum TunnelConstants {
     // MARK: - Log Buffer
 
     package static let logRetentionInterval: CFAbsoluteTime = 300
+    #if os(macOS)
+    package static let logMaxEntries = 200
+    #else
     package static let logMaxEntries = 50
+    #endif
     package static let recentTunnelInterruptionWindow: CFAbsoluteTime = 8
 
     // MARK: - Request Log
     
     package static let requestLogRetentionInterval: CFAbsoluteTime = 300
+    #if os(macOS)
+    package static let requestLogMaxEntries = 1000
+    #else
     package static let requestLogMaxEntries = 50
+    #endif
 
     // MARK: - Activity Pool
 

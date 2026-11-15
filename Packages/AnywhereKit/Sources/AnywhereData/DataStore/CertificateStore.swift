@@ -10,12 +10,9 @@ import Observation
 import SwiftUI
 import AnywhereCore
 
-/// User-trusted certificate SHA-256 fingerprints, stored in App Group
-/// UserDefaults so both the main app and the Network Extension can read them.
 @MainActor
 @Observable
 package final class CertificateStore {
-
     package private(set) var fingerprints: [String] = []
 
     package init() {
@@ -25,11 +22,25 @@ package final class CertificateStore {
     @discardableResult
     package func add(_ fingerprint: String) -> Bool {
         let normalized = Self.normalize(fingerprint)
-        guard normalized.count == 64, normalized.allSatisfy(\.isHexDigit) else { return false }
-        guard !fingerprints.contains(normalized) else { return false }
+        guard Self.isValid(normalized), !fingerprints.contains(normalized) else { return false }
         fingerprints.append(normalized)
         save()
         return true
+    }
+
+    package func replaceAll(with entries: [String]) {
+        var seen = Set<String>()
+        var result: [String] = []
+        for entry in entries {
+            let trimmed = entry.trimmingCharacters(in: .whitespacesAndNewlines)
+            let normalized = Self.normalize(trimmed)
+            let value = Self.isValid(normalized) ? normalized : trimmed
+            guard !value.isEmpty, seen.insert(value).inserted else { continue }
+            result.append(value)
+        }
+        guard result != fingerprints else { return }
+        fingerprints = result
+        save()
     }
 
     package func remove(_ fingerprint: String) {
@@ -48,6 +59,10 @@ package final class CertificateStore {
     private func save() {
         AWCore.setTrustedCertificateFingerprints(fingerprints)
         AWNotificationCenter.post(.certificatePolicy)
+    }
+
+    private static func isValid(_ normalized: String) -> Bool {
+        normalized.count == 64 && normalized.allSatisfy(\.isHexDigit)
     }
 
     private static func normalize(_ fingerprint: String) -> String {
