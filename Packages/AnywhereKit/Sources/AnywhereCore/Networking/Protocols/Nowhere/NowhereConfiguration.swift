@@ -19,9 +19,9 @@ package nonisolated enum NowhereMorphPrelude: String, Codable, CaseIterable, Sen
 
     package var displayName: String {
         switch self {
-        case .fade: String(localized: "Fading Random")
-        case .full8: String(localized: "8-bit Random")
-        case .low7: String(localized: "7-bit Random")
+        case .fade: String(localized: "Fading Random", bundle: .module)
+        case .full8: String(localized: "8-bit Random", bundle: .module)
+        case .low7: String(localized: "7-bit Random", bundle: .module)
         }
     }
 }

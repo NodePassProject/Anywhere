@@ -187,6 +187,7 @@ package nonisolated enum TunnelLogLevel: String, Codable, Sendable, Hashable {
 package nonisolated struct TunnelRequestEntry: Codable, Sendable, Hashable {
     package var id: UUID = UUID()
     package var timestamp: TimeInterval
+    package var process: TunnelRequestProcess? = nil
     package var `protocol`: TunnelRequestProtocol
     package var host: String
     package var port: UInt16
@@ -194,15 +195,40 @@ package nonisolated struct TunnelRequestEntry: Codable, Sendable, Hashable {
     package var ruleSetName: String? = nil
     package var defaultRouteTarget: RouteTarget? = nil
 
-    package init(id: UUID = UUID(), timestamp: TimeInterval, `protocol`: TunnelRequestProtocol, host: String, port: UInt16, routeTarget: RouteTarget, ruleSetName: String? = nil, defaultRouteTarget: RouteTarget? = nil) {
+    package init(id: UUID = UUID(), timestamp: TimeInterval, process: TunnelRequestProcess? = nil, `protocol`: TunnelRequestProtocol, host: String, port: UInt16, routeTarget: RouteTarget, ruleSetName: String? = nil, defaultRouteTarget: RouteTarget? = nil) {
         self.id = id
         self.timestamp = timestamp
+        self.process = process
         self.protocol = `protocol`
         self.host = host
         self.port = port
         self.routeTarget = routeTarget
         self.ruleSetName = ruleSetName
         self.defaultRouteTarget = defaultRouteTarget
+    }
+}
+
+package nonisolated struct TunnelRequestProcess: Codable, Sendable, Hashable {
+    package var pid: Int32
+    package var path: String
+
+    package init(pid: Int32, path: String) {
+        self.pid = pid
+        self.path = path
+    }
+
+    package var executableName: String {
+        String(path[(path.lastIndex(of: "/").map(path.index(after:)) ?? path.startIndex)...])
+    }
+
+    package var applicationPath: String? {
+        path.range(of: ".app/").map { String(path[..<$0.upperBound].dropLast()) }
+    }
+
+    package var applicationName: String? {
+        applicationPath.map { path in
+            String(path[(path.lastIndex(of: "/").map(path.index(after:)) ?? path.startIndex)...].dropLast(4))
+        }
     }
 }
 

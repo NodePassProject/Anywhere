@@ -10,6 +10,7 @@ let sharedSettings: [SwiftSetting] = [
 
 let package = Package(
     name: "AnywhereKit",
+    defaultLocalization: "en",
     platforms: [
         .iOS(.v18),
         .macOS(.v15),
@@ -34,6 +35,7 @@ let package = Package(
                 .product(name: "AnywhereQUIC", package: "AnywhereQUIC"),
                 .product(name: "BLAKE", package: "BLAKE"),
             ],
+            resources: [.process("Resources")],
             swiftSettings: sharedSettings + [.defaultIsolation(nil)]
         ),
         .target(
@@ -52,6 +54,7 @@ let package = Package(
                 .product(name: "AnywhereRules", package: "AnywhereRules"),
                 .product(name: "YAML", package: "YAML"),
             ],
+            resources: [.process("Resources")],
             swiftSettings: sharedSettings + [.defaultIsolation(MainActor.self)]
         ),
     ],

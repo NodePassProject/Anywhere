@@ -17,12 +17,12 @@ package nonisolated enum Formatting {
 
     package static func formatBytesPerSecond(_ bytesPerSecond: Int64?) -> String {
         guard let bytesPerSecond else { return "—" }
-        return String(localized: "\(formatBytes(bytesPerSecond))/s")
+        return String(localized: "\(formatBytes(bytesPerSecond))/s", bundle: .module)
     }
 
     package static func formatMilliseconds(_ ms: Int?) -> String {
         guard let ms else { return "—" }
-        return String(localized: "\(ms) ms")
+        return String(localized: "\(ms) ms", bundle: .module)
     }
 
     package static func formatDuration(_ seconds: TimeInterval) -> String {

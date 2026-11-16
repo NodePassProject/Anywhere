@@ -38,8 +38,10 @@ package actor UDPPlane {
         var byteCount = 0
     }
     private var pendingResolutions: [TunnelStack.UDPFlowKey: PendingDatagrams] = [:]
+    private var pendingProcessLookups: [TunnelStack.UDPFlowKey: PendingDatagrams] = [:]
 
     private struct PendingSniff {
+        let source: RequestSource
         var sniffer: QUICClientHelloSniffer
         var datagrams: [InboundDatagram] = []
         var byteCount = 0
@@ -136,6 +138,7 @@ package actor UDPPlane {
     private func deferUntilResolved(
         _ datagram: InboundDatagram,
         flowKey: TunnelStack.UDPFlowKey,
+        source: RequestSource,
         domain: String
     ) -> Bool {
         if var pending = pendingResolutions[flowKey] {
@@ -159,24 +162,59 @@ package actor UDPPlane {
                                                        byteCount: datagram.payload.count)
         Task { [weak self] in
             _ = await DNSResolver.localRequests.resolveHost(domain)
-            await self?.resumeAfterResolution(flowKey: flowKey)
+            await self?.resumeAfterResolution(flowKey: flowKey, source: source)
         }
         return true
     }
 
-    private func resumeAfterResolution(flowKey: TunnelStack.UDPFlowKey) async {
+    private func resumeAfterResolution(flowKey: TunnelStack.UDPFlowKey, source: RequestSource) async {
         guard let pending = pendingResolutions.removeValue(forKey: flowKey) else { return }
         if pendingResolutionCapWarned, pendingResolutions.count <= TunnelLimits.udpMaxPendingResolutions / 2 {
             pendingResolutionCapWarned = false
         }
         for datagram in pending.datagrams {
             guard stack.publishedPhase.load(ordering: .relaxed) == .running else { return }
-            await handleInboundUDP(datagram, awaitedResolution: true)
+            await handleInboundUDP(datagram, source: source, awaitedResolution: true)
+        }
+    }
+
+    private func deferUntilProcessResolved(
+        _ datagram: InboundDatagram,
+        flowKey: TunnelStack.UDPFlowKey,
+        source: RequestSource
+    ) -> Bool {
+        if var pending = pendingProcessLookups[flowKey] {
+            guard pending.byteCount + datagram.payload.count <= TunnelConstants.udpPendingResolutionMaxBytes
+                    else { return true }
+            pending.datagrams.append(datagram)
+            pending.byteCount += datagram.payload.count
+            pendingProcessLookups[flowKey] = pending
+            return true
+        }
+
+        guard pendingProcessLookups.count < TunnelLimits.udpMaxPendingResolutions else { return false }
+
+        pendingProcessLookups[flowKey] = PendingDatagrams(datagrams: [datagram],
+                                                          byteCount: datagram.payload.count)
+        Task { [weak self, resolver = stack.processResolver] in
+            var source = source
+            source.process = .resolved(await resolver.process(for: source.origin))
+            await self?.resumeAfterProcessLookup(flowKey: flowKey, source: source)
+        }
+        return true
+    }
+
+    private func resumeAfterProcessLookup(flowKey: TunnelStack.UDPFlowKey, source: RequestSource) async {
+        guard let pending = pendingProcessLookups.removeValue(forKey: flowKey) else { return }
+        for datagram in pending.datagrams {
+            guard stack.publishedPhase.load(ordering: .relaxed) == .running else { return }
+            await handleInboundUDP(datagram, source: source)
         }
     }
 
     private func handleInboundUDP(
         _ datagram: InboundDatagram,
+        source: RequestSource? = nil,
         awaitedResolution: Bool = false,
         sniff: SniffStage = .pending
     ) async {
@@ -232,6 +270,12 @@ package actor UDPPlane {
 
         guard let defaultConfiguration = udpConfig.configuration else { return }
 
+        let source = source ?? RequestSource(origin: flowKey.origin)
+        if case .unresolved = source.process, stack.domainRouter.hasProcessRules,
+           deferUntilProcessResolved(datagram, flowKey: flowKey, source: source) {
+            return
+        }
+
         let decision = stack.connectionRouter.decision(forIP: dstAddress.description)
 
         let dstHost = decision.host
@@ -248,11 +292,28 @@ package actor UDPPlane {
                 flowConfiguration = configuration
             }
         case .reject(let matchedRuleSet):
-            stack.requestLog.record(protocol: .udp, host: dstHost, port: dstPort, routeTarget: .reject, ruleSetName: matchedRuleSet)
+            stack.requestLog.record(source: source, protocol: .udp, host: dstHost, port: dstPort, routeTarget: .reject, ruleSetName: matchedRuleSet)
             return
         case .unreachable:
             stack.sendICMPPortUnreachable(rejecting: datagram)
             return
+        }
+
+        var routeIsPinned = false
+        if let process = source.resolvedProcess, let action = stack.connectionRouter.action(forProcess: process) {
+            switch action {
+            case .route(let target, let configuration, let matchedRuleSet):
+                routeTarget = target
+                ruleSetName = matchedRuleSet
+                flowConfiguration = configuration ?? defaultConfiguration
+                routeIsPinned = true
+            case .reject(let matchedRuleSet):
+                recordQUICBlock(flowKey, cause: .rejected)
+                stack.requestLog.record(source: source, protocol: .udp, host: dstHost, port: dstPort, routeTarget: .reject, ruleSetName: matchedRuleSet)
+                return
+            case .unreachable:
+                break
+            }
         }
 
         var sniffedServerName: String?
@@ -261,7 +322,7 @@ package actor UDPPlane {
             sniffedServerName = serverName
         case .pending:
             if !decision.hostIsResolvedDomain {
-                switch await sniffQUIC(datagram, flowKey: flowKey) {
+                switch await sniffQUIC(datagram, flowKey: flowKey, source: source) {
                 case .consumed:
                     return
                 case .finished(let serverName):
@@ -274,12 +335,14 @@ package actor UDPPlane {
            let action = stack.connectionRouter.action(forSniffedHost: sniffedServerName) {
             switch action {
             case .route(let target, let configuration, let matchedRuleSet):
-                routeTarget = target
-                ruleSetName = matchedRuleSet
-                flowConfiguration = configuration ?? defaultConfiguration
+                if !routeIsPinned {
+                    routeTarget = target
+                    ruleSetName = matchedRuleSet
+                    flowConfiguration = configuration ?? defaultConfiguration
+                }
             case .reject(let matchedRuleSet):
                 recordQUICBlock(flowKey, cause: .rejected)
-                stack.requestLog.record(protocol: .udp, host: sniffedServerName, port: dstPort, routeTarget: .reject, ruleSetName: matchedRuleSet)
+                stack.requestLog.record(source: source, protocol: .udp, host: sniffedServerName, port: dstPort, routeTarget: .reject, ruleSetName: matchedRuleSet)
                 return
             case .unreachable:
                 stack.sendICMPPortUnreachable(rejecting: datagram)
@@ -294,8 +357,8 @@ package actor UDPPlane {
             return
         }
 
-        if !awaitedResolution, decision.ipRuleLookupPending,
-           deferUntilResolved(datagram, flowKey: flowKey, domain: dstHost) {
+        if !awaitedResolution, !routeIsPinned, decision.ipRuleLookupPending,
+           deferUntilResolved(datagram, flowKey: flowKey, source: source, domain: dstHost) {
             return
         }
 
@@ -306,7 +369,14 @@ package actor UDPPlane {
 
         guard makeRoomForNewFlow() else { return }
 
-        stack.requestLog.record(protocol: .udp, host: policyHost, port: dstPort, routeTarget: routeTarget, ruleSetName: ruleSetName)
+        stack.requestLog.record(
+            source: source,
+            protocol: .udp,
+            host: policyHost,
+            port: dstPort,
+            routeTarget: routeTarget,
+            ruleSetName: ruleSetName
+        )
 
         let flow = UDPFlow(
             stack: stack,
@@ -412,7 +482,11 @@ package actor UDPPlane {
         case finished(serverName: String?)
     }
 
-    private func sniffQUIC(_ datagram: InboundDatagram, flowKey: TunnelStack.UDPFlowKey) async -> SniffOutcome {
+    private func sniffQUIC(
+        _ datagram: InboundDatagram,
+        flowKey: TunnelStack.UDPFlowKey,
+        source: RequestSource
+    ) async -> SniffOutcome {
         var pending: PendingSniff
         if let held = pendingSniffs.removeValue(forKey: flowKey) {
             pending = held
@@ -429,6 +503,7 @@ package actor UDPPlane {
             }
             sniffGeneration += 1
             pending = PendingSniff(
+                source: source,
                 sniffer: QUICClientHelloSniffer(
                     bufferLimit: TunnelConstants.quicSnifferBufferLimit,
                     datagramLimit: TunnelConstants.quicSnifferDatagramLimit
@@ -458,16 +533,17 @@ package actor UDPPlane {
             return .consumed
         case .found(let serverName):
             notePendingSniffDrained()
-            return await releaseHeldDatagrams(pending.datagrams, then: datagram, serverName: serverName)
+            return await releaseHeldDatagrams(pending.datagrams, then: datagram, source: pending.source, serverName: serverName)
         case .notQUIC, .unavailable:
             notePendingSniffDrained()
-            return await releaseHeldDatagrams(pending.datagrams, then: datagram, serverName: nil)
+            return await releaseHeldDatagrams(pending.datagrams, then: datagram, source: pending.source, serverName: nil)
         }
     }
 
     private func releaseHeldDatagrams(
         _ held: [InboundDatagram],
         then datagram: InboundDatagram,
+        source: RequestSource,
         serverName: String?
     ) async -> SniffOutcome {
         guard !held.isEmpty else {
@@ -475,7 +551,7 @@ package actor UDPPlane {
         }
         for datagram in held + [datagram] {
             guard stack.publishedPhase.load(ordering: .relaxed) == .running else { break }
-            await handleInboundUDP(datagram, sniff: .done(serverName: serverName))
+            await handleInboundUDP(datagram, source: source, sniff: .done(serverName: serverName))
         }
         return .consumed
     }
@@ -486,7 +562,7 @@ package actor UDPPlane {
         notePendingSniffDrained()
         for datagram in pending.datagrams {
             guard stack.publishedPhase.load(ordering: .relaxed) == .running else { return }
-            await handleInboundUDP(datagram, sniff: .done(serverName: nil))
+            await handleInboundUDP(datagram, source: pending.source, sniff: .done(serverName: nil))
         }
     }
 
@@ -644,6 +720,7 @@ package actor UDPPlane {
         if let ruleMatch, case .reject = ruleMatch.action {
             if stack.connectionRouter.shouldLogDNSReject(domain: domain) {
                 stack.requestLog.record(
+                    source: RequestSource(origin: TunnelStack.UDPFlowKey(datagram).origin),
                     protocol: .unknown,
                     host: domain,
                     port: 53,
@@ -737,6 +814,7 @@ package actor UDPPlane {
             if let ruleConfiguration { flowConfiguration = ruleConfiguration }
         case .reject(let matchedRuleSet):
             stack.requestLog.record(
+                source: RequestSource(origin: flowKey.origin),
                 protocol: .udp, host: upstream, port: dstPort,
                 routeTarget: .reject,
                 ruleSetName: matchedRuleSet
@@ -749,6 +827,7 @@ package actor UDPPlane {
         guard makeRoomForNewFlow() else { return true }
 
         stack.requestLog.record(
+            source: RequestSource(origin: flowKey.origin),
             protocol: .udp, host: upstream, port: dstPort,
             routeTarget: routeTarget, ruleSetName: ruleSetName
         )
@@ -817,6 +896,7 @@ package actor UDPPlane {
         multiplexerPoolStorage = nil
         purgeShadowsocksUDPSessions()
         pendingResolutions.removeAll()
+        pendingProcessLookups.removeAll()
         pendingResolutionCapWarned = false
         pendingSniffs.removeAll()
         pendingSniffCapWarned = false

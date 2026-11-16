@@ -187,6 +187,13 @@ package nonisolated final class ConnectionRouter: Sendable {
         return action(for: match)
     }
 
+    // MARK: - Source process
+
+    package func action(forProcess process: TunnelRequestProcess) -> RouteDecision.Action? {
+        guard let match = domainRouter.matchProcess(process) else { return nil }
+        return action(for: match)
+    }
+
     private func action(for match: DomainRouter.Match) -> RouteDecision.Action {
         switch match.action {
         case .default, .defaultProxy:

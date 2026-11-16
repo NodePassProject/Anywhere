@@ -18,9 +18,9 @@ extension MITMPhase: CustomStringConvertible {
     package var description: String {
         switch self {
         case .httpRequest:
-            String(localized: "Request")
+            String(localized: "Request", bundle: .module)
         case .httpResponse:
-            String(localized: "Response")
+            String(localized: "Response", bundle: .module)
         }
     }
 }
@@ -168,21 +168,21 @@ extension MITMOperation: CustomStringConvertible {
     package var description: String {
         switch self {
         case .rewrite:
-            String(localized: "Rewrite")
+            String(localized: "Rewrite", bundle: .module)
         case .headerAdd:
-            String(localized: "Header Add")
+            String(localized: "Header Add", bundle: .module)
         case .headerDelete:
-            String(localized: "Header Delete")
+            String(localized: "Header Delete", bundle: .module)
         case .headerReplace:
-            String(localized: "Header Replace")
+            String(localized: "Header Replace", bundle: .module)
         case .script:
-            String(localized: "Script")
+            String(localized: "Script", bundle: .module)
         case .streamScript:
-            String(localized: "Stream Script")
+            String(localized: "Stream Script", bundle: .module)
         case .bodyReplace:
-            String(localized: "Body Replace")
+            String(localized: "Body Replace", bundle: .module)
         case .bodyJSON:
-            String(localized: "Body JSON")
+            String(localized: "Body JSON", bundle: .module)
         }
     }
 }
@@ -328,11 +328,11 @@ extension MITMRule {
             case .transparent(let url), .redirect302(let url):
                 return url
             case .reject200Text:
-                return String(localized: "Reject Text")
+                return String(localized: "Reject Text", bundle: .module)
             case .reject200Gif:
-                return String(localized: "Reject GIF")
+                return String(localized: "Reject GIF", bundle: .module)
             case .reject200Data:
-                return String(localized: "Reject Data")
+                return String(localized: "Reject Data", bundle: .module)
             }
         case .headerAdd(let name, _):
             return name
@@ -343,7 +343,7 @@ extension MITMRule {
         case .script(let scriptBase64),
              .streamScript(let scriptBase64):
             let bytes = Data(base64Encoded: scriptBase64)?.count ?? 0
-            return String(localized: "\(bytes) byte(s)")
+            return String(localized: "\(bytes) byte(s)", bundle: .module)
         case .bodyReplace(let search, _):
             return search
         case .bodyJSON(let operation):

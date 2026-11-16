@@ -14,21 +14,26 @@ package nonisolated final class RequestLog: Sendable {
 
     private let entries = Mutex<[Entry]>([])
     private let defaultRouteTarget = Mutex<RouteTarget>(.direct)
-    
+    private let processResolver: SourceProcessResolver
+
+    package init(processResolver: SourceProcessResolver) {
+        self.processResolver = processResolver
+    }
+
     package func setDefaultRouteTarget(_ target: RouteTarget) {
         defaultRouteTarget.withLock { $0 = target }
     }
 
     package func record(
+        source: RequestSource?,
         protocol: TunnelRequestProtocol,
         host: String,
         port: UInt16,
         routeTarget: RouteTarget,
         ruleSetName: String? = nil
     ) {
-        let now = CFAbsoluteTimeGetCurrent()
-        let entry = Entry(
-            timestamp: now,
+        var entry = Entry(
+            timestamp: CFAbsoluteTimeGetCurrent(),
             protocol: `protocol`,
             host: host,
             port: port,
@@ -36,12 +41,29 @@ package nonisolated final class RequestLog: Sendable {
             ruleSetName: ruleSetName,
             defaultRouteTarget: defaultRouteTarget.withLock { $0 }
         )
-        entries.withLock { entries in
-            entries.append(entry)
-            Self.compact(&entries, now: now)
+        guard let source, SourceProcessResolver.isSupported else {
+            append(entry)
+            return
+        }
+        if case .resolved(let process) = source.process {
+            entry.process = process
+            append(entry)
+            return
+        }
+        Task { [entry] in
+            var entry = entry
+            entry.process = await processResolver.process(for: source.origin)
+            append(entry)
         }
     }
-    
+
+    private func append(_ entry: Entry) {
+        entries.withLock { entries in
+            entries.append(entry)
+            Self.compact(&entries, now: CFAbsoluteTimeGetCurrent())
+        }
+    }
+
     package func snapshot() -> [Entry] {
         let now = CFAbsoluteTimeGetCurrent()
         return entries.withLock { entries in

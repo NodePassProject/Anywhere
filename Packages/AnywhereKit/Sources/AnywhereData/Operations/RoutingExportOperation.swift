@@ -156,7 +156,7 @@ package struct RoutingExportOperation {
                             tier: .bypass,
                             action: .direct,
                             configId: nil,
-                            name: String(localized: "Country Bypass"),
+                            name: String(localized: "Country Bypass", bundle: .module),
                             rules: bypass
                         )
                     )
@@ -208,7 +208,7 @@ package nonisolated struct RoutingBinaryWriter {
             for rule in entry.rules {
                 let value: String
                 switch rule.type {
-                case .domainSuffix, .domainKeyword: value = rule.value.lowercased()
+                case .domainSuffix, .domainKeyword, .processName: value = rule.value.lowercased()
                 case .ipCIDR, .ipCIDR6: value = rule.value
                 }
                 let utf8 = Array(value.utf8)

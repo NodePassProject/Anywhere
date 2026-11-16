@@ -35,6 +35,8 @@ package nonisolated final class DomainRouter: Sendable {
 
     fileprivate struct RoutingState: Sendable {
         var matcher = TieredRouteMatcher<RulePayload>(tierCount: Tier.allCases.count)
+        var processRules = [[String: RulePayload]](repeating: [:], count: Tier.allCases.count)
+        var hasProcessRules = false
         var configurationMap: [UUID: ProxyConfiguration] = [:]
         var ruleSetNames: [String] = []
         var version: UInt64 = 1
@@ -81,7 +83,22 @@ package nonisolated final class DomainRouter: Sendable {
                 if let parsed = RouteMatching.parseIPv6CIDR(String(decoding: base[valueStart..<valueStart + length], as: UTF8.self)) {
                     matcher.tiers[tierIndex].insertIPv6(network: parsed.network, prefixLen: parsed.prefixLen, payload: payload)
                 }
+            case .processName:
+                guard SourceProcessResolver.isSupported else { return }
+                let name = String(decoding: base[valueStart..<valueStart + length], as: UTF8.self).lowercased()
+                processRules[tierIndex][name] = payload
+                hasProcessRules = true
             }
+        }
+
+        func matchProcess(_ process: TunnelRequestProcess) -> RulePayload? {
+            let executableName = process.executableName.lowercased()
+            let applicationName = process.applicationName?.lowercased()
+            for rules in processRules where !rules.isEmpty {
+                if let payload = rules[executableName] { return payload }
+                if let applicationName, let payload = rules[applicationName] { return payload }
+            }
+            return nil
         }
     }
 
@@ -353,6 +370,17 @@ package nonisolated final class DomainRouter: Sendable {
         routingState.withLock { state in
             let payload = state.matcher.matchIP(ip)
             return state.match(resolving: payload)
+        }
+    }
+
+    package var hasProcessRules: Bool {
+        routingState.withLock { $0.hasProcessRules }
+    }
+
+    package func matchProcess(_ process: TunnelRequestProcess) -> Match? {
+        routingState.withLock { state in
+            guard state.hasProcessRules else { return nil }
+            return state.match(resolving: state.matchProcess(process))
         }
     }
 

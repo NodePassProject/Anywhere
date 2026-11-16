@@ -77,7 +77,7 @@ package final class ChainListItem: Identifiable {
     package var latency: LatencyResult?
 
     package var infoText: String {
-        var text = String(localized: "\(proxyNames.count) proxie(s)")
+        var text = String(localized: "\(proxyNames.count) proxie(s)", bundle: .module)
         if let entryAddress, let exitAddress {
             text += " · \(entryAddress) → \(exitAddress)"
         }

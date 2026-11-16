@@ -246,11 +246,11 @@ package nonisolated enum MITMRuleSetRefreshError: LocalizedError {
         case .invalidStatusCode(let code):
             return "HTTP \(code)"
         case .undecodableBody:
-            return String(localized: "Unknown content.")
+            return String(localized: "Unknown content.", bundle: .module)
         case .tooManyRules:
-            return String(localized: "Rule set is too large.")
+            return String(localized: "Rule set is too large.", bundle: .module)
         case .ruleSetRemoved:
-            return String(localized: "Rule set was removed.")
+            return String(localized: "Rule set was removed.", bundle: .module)
         }
     }
 }

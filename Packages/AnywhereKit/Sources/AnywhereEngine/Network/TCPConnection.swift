@@ -23,6 +23,8 @@ package actor TCPConnection: MITMSessionHost {
 
     private let connection: AnywhereIP.Stream
     private let stackGeneration: UInt64
+    private let source: RequestSource
+    private let routeIsPinned: Bool
     package let dstPort: UInt16
 
     package let sessionContext = SessionExecutionContext(label: "Anywhere.TCP.Session")
@@ -150,11 +152,13 @@ package actor TCPConnection: MITMSessionHost {
     package init(
         stack: TunnelStack,
         connection: AnywhereIP.Stream,
+        source: RequestSource,
         dstHost: String,
         dstPort: UInt16,
         configuration: ProxyConfiguration,
         routeTarget: RouteTarget,
         ruleSetName: String? = nil,
+        routeIsPinned: Bool = false,
         sniffSNI: Bool = false,
         hostIsResolvedDomain: Bool = false
     ) {
@@ -162,6 +166,8 @@ package actor TCPConnection: MITMSessionHost {
         self.bufferLedger = stack.tcpBufferLedger
         self.connection = connection
         self.stackGeneration = stack.dataPlaneGeneration.load(ordering: .acquiring)
+        self.source = source
+        self.routeIsPinned = routeIsPinned
         self.dstHost = dstHost
         self.dstPort = dstPort
         self.configuration = configuration
@@ -263,7 +269,7 @@ package actor TCPConnection: MITMSessionHost {
     }
 
     private func applyIPRuleMatch() async {
-        guard hostIsResolvedDomain, !ruleMatched, phase != .closed,
+        guard hostIsResolvedDomain, !ruleMatched, !routeIsPinned, phase != .closed,
               let stack, !stack.connectionRouter.preventDNSLeak.load(ordering: .relaxed),
               let ip = await DNSResolver.localRequests.resolveHost(dstHost),
               phase != .closed, let match = stack.domainRouter.matchIP(ip)
@@ -283,7 +289,7 @@ package actor TCPConnection: MITMSessionHost {
             ruleMatched = true
             ruleSetName = match.ruleSetName
             routeTarget = .reject
-            stack.requestLog.record(protocol: .tcp, host: dstHost, port: dstPort, routeTarget: .reject, ruleSetName: match.ruleSetName)
+            stack.requestLog.record(source: source, protocol: .tcp, host: dstHost, port: dstPort, routeTarget: .reject, ruleSetName: match.ruleSetName)
             publishRoute()
             rejectSilently()
         case .proxy(let id):
@@ -410,6 +416,9 @@ package actor TCPConnection: MITMSessionHost {
         guard let match = router.matchDomain(sni) else {
             return
         }
+        if routeIsPinned, match.action != .reject {
+            return
+        }
 
         switch match.action {
         case .default, .defaultProxy:
@@ -427,7 +436,7 @@ package actor TCPConnection: MITMSessionHost {
             ruleMatched = true
             ruleSetName = match.ruleSetName
             routeTarget = .reject
-            stack.requestLog.record(protocol: .tcp, host: sni, port: dstPort, routeTarget: .reject, ruleSetName: match.ruleSetName)
+            stack.requestLog.record(source: source, protocol: .tcp, host: sni, port: dstPort, routeTarget: .reject, ruleSetName: match.ruleSetName)
             publishRoute()
             rejectSilently()
         case .proxy(let id):
@@ -457,6 +466,7 @@ package actor TCPConnection: MITMSessionHost {
             return startMITMSession()
         }
         stack?.requestLog.record(
+            source: source,
             protocol: .tcp,
             host: sniffedSNI ?? dstHost,
             port: dstPort,
@@ -1121,7 +1131,7 @@ package actor TCPConnection: MITMSessionHost {
 
     private func commitUpstreamRoute(forDialHost host: String, port: UInt16) async -> UpstreamRoute {
         let resolved = await resolveUpstreamRoute(forDialHost: host)
-        stack?.requestLog.record(protocol: .tcp, host: host, port: port, routeTarget: resolved.route.target, ruleSetName: resolved.ruleSetName)
+        stack?.requestLog.record(source: source, protocol: .tcp, host: host, port: port, routeTarget: resolved.route.target, ruleSetName: resolved.ruleSetName)
         guard phase != .closed else { return resolved.route }
         if host.caseInsensitiveCompare(mitmSNI ?? dstHost) == .orderedSame {
             routeTarget = resolved.route.target
@@ -1136,10 +1146,11 @@ package actor TCPConnection: MITMSessionHost {
 
     private func resolveUpstreamRoute(forDialHost host: String) async -> (route: UpstreamRoute, ruleSetName: String?) {
         if let router = stack?.domainRouter, let match = router.matchDomain(host),
+           !routeIsPinned || match.action == .reject,
            let applied = upstreamRoute(applying: match, dialHost: host) {
             return applied
         }
-        if host.caseInsensitiveCompare(mitmSNI ?? dstHost) == .orderedSame {
+        if routeIsPinned || host.caseInsensitiveCompare(mitmSNI ?? dstHost) == .orderedSame {
             let route: UpstreamRoute = .route(target: routeTarget, configuration: bypass ? nil : configuration)
             return (route, ruleSetName)
         }

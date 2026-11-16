@@ -597,11 +597,11 @@ nonisolated extension AnywhereError.Subscription {
     package var failureDescription: String {
         switch self {
         case .invalidURL:
-            String(localized: "Invalid subscription URL.")
+            String(localized: "Invalid subscription URL.", bundle: .module)
         case .noConfigurations:
-            String(localized: "No valid configurations found in subscription.")
+            String(localized: "No valid configurations found in subscription.", bundle: .module)
         case .fetchFailed(let underlying):
-            String(localized: "Network error: \(underlying.localizedDescription)")
+            String(localized: "Network error: \(underlying.localizedDescription)", bundle: .module)
         }
     }
 }

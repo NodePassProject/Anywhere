@@ -22,17 +22,17 @@ package nonisolated enum VPNStatus: Int, Codable {
     package var localizedText: String {
         switch self {
         case .connected:
-            return String(localized: "Connected")
+            return String(localized: "Connected", bundle: .module)
         case .connecting:
-            return String(localized: "Connecting")
+            return String(localized: "Connecting", bundle: .module)
         case .disconnecting:
-            return String(localized: "Disconnecting")
+            return String(localized: "Disconnecting", bundle: .module)
         case .reasserting:
-            return String(localized: "Reconnecting")
+            return String(localized: "Reconnecting", bundle: .module)
         case .disconnected:
-            return String(localized: "Disconnected")
+            return String(localized: "Disconnected", bundle: .module)
         case .invalid:
-            return String(localized: "Not Configured")
+            return String(localized: "Not Configured", bundle: .module)
         }
     }
 }

@@ -426,11 +426,16 @@ package actor TunnelStack {
         package var description: String {
             "\(source)-\(destination)"
         }
+
+        package var origin: RequestOrigin {
+            RequestOrigin(transport: .udp, source: source, destination: destination)
+        }
     }
 
     package nonisolated let domainRouter: DomainRouter
 
-    package nonisolated let requestLog = RequestLog()
+    package nonisolated let processResolver: SourceProcessResolver
+    package nonisolated let requestLog: RequestLog
     
     package nonisolated let tcpActivity = ActivityPool(capacity: TunnelConstants.tcpActivityPoolCapacity)
     package nonisolated let udpActivity = ActivityPool(capacity: TunnelConstants.udpActivityPoolCapacity)
@@ -454,6 +459,9 @@ package actor TunnelStack {
         self.syntheticAddressPool = syntheticAddressPool
         self.domainRouter = domainRouter
         self.connectionRouter = ConnectionRouter(syntheticAddressPool: syntheticAddressPool, domainRouter: domainRouter)
+        let processResolver = SourceProcessResolver()
+        self.processResolver = processResolver
+        self.requestLog = RequestLog(processResolver: processResolver)
         let (commandStream, commandContinuation) = AsyncStream.makeStream(of: UDPPlaneCommand.self)
         self.planeCommands = commandStream
         self.planeCommandContinuation = commandContinuation

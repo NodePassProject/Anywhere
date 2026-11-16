@@ -30,15 +30,19 @@ extension TunnelStack {
             },
             accept: { [weak self] pending in
                 guard let self else { pending.reject(); return }
-                Task { await self.accept(pending, generation: generation)?.start() }
+                Task {
+                    let origin = RequestOrigin(transport: .tcp, source: pending.source, destination: pending.destination)
+                    let source = await self.sourceForRouting(origin)
+                    await self.accept(pending, source: source, generation: generation)?.start()
+                }
             },
             datagrams: { [weak self] batch in
                 self?.admitDatagrams(batch)
             },
-            synFilter: { [weak self] _, destination in
+            synFilter: { [weak self] source, destination in
                 guard let self else { return .drop }
                 guard !self.isRejectMarked(destination.address), self.ipStackSynVerdict() else {
-                    self.recordRejectedSYN(to: destination)
+                    self.recordRejectedSYN(from: source, to: destination)
                     return .drop
                 }
                 return .accept
@@ -49,6 +53,11 @@ extension TunnelStack {
         )
     }
 
+    package nonisolated func sourceForRouting(_ origin: RequestOrigin) async -> RequestSource {
+        guard domainRouter.hasProcessRules else { return RequestSource(origin: origin) }
+        return RequestSource(origin: origin, process: .resolved(await processResolver.process(for: origin)))
+    }
+
     package nonisolated func isRejectMarked(_ address: IPAddress) -> Bool {
         withUnsafeTemporaryAllocation(byteCount: 16, alignment: 8) { bytes in
             address.write(to: bytes.baseAddress!)
@@ -56,9 +65,10 @@ extension TunnelStack {
         }
     }
 
-    nonisolated private func recordRejectedSYN(to destination: IPEndpoint) {
+    nonisolated private func recordRejectedSYN(from source: IPEndpoint, to destination: IPEndpoint) {
         let ip = destination.address.description
         requestLog.record(
+            source: RequestSource(origin: RequestOrigin(transport: .tcp, source: source, destination: destination)),
             protocol: .tcp,
             host: connectionRouter.syntheticAddressPool.lookup(ip: ip)?.domain ?? ip,
             port: destination.port,
@@ -92,7 +102,11 @@ extension TunnelStack {
         return (establishing ?? established)?.connection
     }
 
-    private func accept(_ pending: PendingConnection, generation: UInt64) -> TCPConnection? {
+    private func accept(
+        _ pending: PendingConnection,
+        source: RequestSource,
+        generation: UInt64
+    ) -> TCPConnection? {
         guard dataPlaneUp, dataPlaneGeneration.load(ordering: .acquiring) == generation, let defaultConfiguration = configuration else {
             pending.reject(); return nil
         }
@@ -113,6 +127,7 @@ extension TunnelStack {
             }
         case .reject(let matchedRuleSet):
             requestLog.record(
+                source: source,
                 protocol: .tcp,
                 host: decision.host,
                 port: dstPort,
@@ -126,6 +141,29 @@ extension TunnelStack {
 
         let dstHost = decision.host
 
+        var routeIsPinned = false
+        if let process = source.resolvedProcess, let action = connectionRouter.action(forProcess: process) {
+            switch action {
+            case .route(let target, let configuration, let matchedRuleSet):
+                routeTarget = target
+                ruleSetName = matchedRuleSet
+                connectionConfiguration = configuration ?? defaultConfiguration
+                routeIsPinned = true
+            case .reject(let matchedRuleSet):
+                requestLog.record(
+                    source: source,
+                    protocol: .tcp,
+                    host: dstHost,
+                    port: dstPort,
+                    routeTarget: .reject,
+                    ruleSetName: matchedRuleSet
+                )
+                pending.reject(reset: false); return nil
+            case .unreachable:
+                break
+            }
+        }
+
         var sniffSNI = !decision.hostIsResolvedDomain
         if mitmEnabled && mitmPolicy.matches(dstHost) {
             sniffSNI = true
@@ -135,11 +173,13 @@ extension TunnelStack {
         let delegate = TCPConnection(
             stack: self,
             connection: nativeConnection,
+            source: source,
             dstHost: dstHost,
             dstPort: dstPort,
             configuration: connectionConfiguration,
             routeTarget: routeTarget,
             ruleSetName: ruleSetName,
+            routeIsPinned: routeIsPinned,
             sniffSNI: sniffSNI,
             hostIsResolvedDomain: decision.hostIsResolvedDomain
         )

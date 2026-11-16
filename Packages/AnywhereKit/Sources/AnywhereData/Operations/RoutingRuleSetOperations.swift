@@ -111,9 +111,9 @@ package nonisolated enum CustomRoutingRuleSetRefreshError: LocalizedError {
         case .invalidStatusCode(let code):
             return "HTTP \(code)"
         case .undecodableBody:
-            return String(localized: "Unknown content.")
+            return String(localized: "Unknown content.", bundle: .module)
         case .tooManyRules:
-            return String(localized: "Rule set is too large.")
+            return String(localized: "Rule set is too large.", bundle: .module)
         }
     }
 }

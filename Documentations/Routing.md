@@ -1,10 +1,9 @@
 # Routing Rule System — Developer Guide
 
 Anywhere decides, per connection, whether to send it **direct**, **reject**
-it, or route it through a chosen **proxy**, based on the connection's
-destination. Routing rules express that policy. This guide covers rule-set
-authoring, the `.arrs` import format, and the exact matching semantics. It
-assumes familiarity with domain names and CIDR notation.
+it, or route it through a chosen **proxy**, based on the connection's origin
+and destination. Routing rules express that policy. This guide covers rule-set
+authoring, the `.arrs` import format, and the exact matching semantics.
 
 > **The proxy target is not in the file.** A rule set's rules say *which*
 > destinations it matches; the action — Default, PROXY, DIRECT, REJECT, or a
@@ -61,6 +60,10 @@ A destination is classified at several points:
    of a connection that was accepted by IP. TCP reads it from the ClientHello
    record; QUIC reads it from the client's Initial packets.
 
+On macOS a connection is also classified by its **source process**, at connect
+time, once the destination has passed steps 2 and 3 without a reject — see
+[Process Name](#process-name-4).
+
 So domain rules always take precedence for a connection with a known host; IP
 rules apply to literal-IP traffic and, as a fallback, to unmatched domains.
 Domains rejected by a domain rule and literal IPs rejected by a CIDR rule are
@@ -108,14 +111,15 @@ rules**.
 ## Rule types
 
 Every rule is a `(type, value)` pair. The type is an integer ID; the value is
-a domain or a CIDR.
+a domain, a CIDR, or a process name.
 
-| ID  | Type           | Value example      | Matches against  |
-| --- | -------------- | ------------------ | ---------------- |
-| `0` | IPv4 CIDR      | `10.0.0.0/8`       | destination IP   |
-| `1` | IPv6 CIDR      | `2001:db8::/32`    | destination IP   |
-| `2` | Domain Suffix  | `example.com`      | destination host |
-| `3` | Domain Keyword | `example`          | destination host |
+| ID  | Type           | Value example      | Matches against        |
+| --- | -------------- | ------------------ | ---------------------- |
+| `0` | IPv4 CIDR      | `10.0.0.0/8`       | destination IP         |
+| `1` | IPv6 CIDR      | `2001:db8::/32`    | destination IP         |
+| `2` | Domain Suffix  | `example.com`      | destination host       |
+| `3` | Domain Keyword | `example`          | destination host       |
+| `4` | Process Name   | `Safari`           | source process (macOS) |
 
 ### Domain Suffix (`2`)
 
@@ -140,6 +144,43 @@ are zeroed when the rule is loaded, so `10.0.0.5/8` and `10.0.0.0/8` are
 equivalent. A value that does not parse as a valid CIDR survives import but is
 dropped silently at load, so it never matches.
 
+### Process Name (`4`)
+
+Matches the local process that opened the connection. **macOS only**: on other
+platforms the rule is kept and synchronized, but never matches.
+
+The value is compared, whole and case-insensitively, with two names of the
+process:
+
+- the file name of its **executable** — `curl`, `Telegram`, `Code Helper`;
+- the name of the **application** that contains the executable, without
+  `.app`. The outermost bundle counts, so `Visual Studio Code` covers the
+  application's helper processes too. A trailing `.app` in the value is
+  dropped at parse time.
+
+These are the names the **Process** column of Activity Monitor ▸ Requests
+shows (application name when there is one, executable name otherwise). A
+connection made on behalf of another process — WebKit's networking process
+for Safari, `nsurlsessiond` for an app — is attributed to that process.
+
+How a match applies:
+
+- A process match decides the route **ahead of domain and IP rules**, whatever
+  their tier, and the route is then fixed: a sniffed SNI no longer reroutes
+  the connection, and no further resolved-IP lookup is made for it.
+- **A rejected destination stays rejected.** The process is consulted only
+  after the destination has passed DNS-time and connect-time matching without
+  a reject, and a sniffed SNI that matches a reject rule still rejects the
+  connection.
+- A process rule in a set assigned **REJECT** rejects that process's
+  connections. The destination is not remembered, so other processes can still
+  reach it.
+- The process is looked up when a TCP connection or UDP flow is opened, and
+  only while at least one Process Name rule is loaded. DNS queries are not
+  attributed. A flow with no local socket — traffic forwarded for another
+  device, or a UDP socket closed right after sending — matches no process
+  rule.
+
 ---
 
 ## Matching: priority and specificity
@@ -150,7 +191,8 @@ Two things decide which rule wins: the **tier** it loads into, and its
 ### Tier priority — first hit wins
 
 Tiers are consulted in a fixed order; the first tier containing a match
-decides, and lower tiers are not consulted.
+decides, and lower tiers are not consulted. Process Name rules are consulted
+on their own, before domain and IP rules, through the same tiers.
 
 | Order | Tier           | Contents                                       |
 | ----- | -------------- | ---------------------------------------------- |
@@ -181,6 +223,8 @@ boundaries:
 - Among keywords, the **longest** pattern wins; equal lengths go to the
   later-inserted pattern.
 - Among CIDRs, the **longest prefix** wins: `10.0.0.0/24` beats `10.0.0.0/8`.
+- Among process names, a rule for the **executable** beats one for the
+  application around it.
 - **Identical patterns** resolve to the later-inserted one. Within a set,
   rules insert in file order; sets load in reverse list order, so of two sets
   in the same tier the one **higher in the Routing list** wins the tie.
@@ -211,6 +255,9 @@ routing = 1
 # IP rules
 0, 10.0.0.0/8
 1, 2001:db8::/32
+
+# Process rules (macOS)
+4, Telegram
 ```
 
 ### Header lines
@@ -248,11 +295,12 @@ Shape:
 <type>, <value>
 ```
 
-- **Type** is one of the IDs in [Rule types](#rule-types) (`0`–`3`).
-- **Value** is the domain or CIDR. A bare IPv4 / IPv6 address is normalized to
-  `/32` / `/128`; domains are kept verbatim.
+- **Type** is one of the IDs in [Rule types](#rule-types) (`0`–`4`).
+- **Value** is the domain, CIDR, or process name. A bare IPv4 / IPv6 address
+  is normalized to `/32` / `/128`; a process name loses a trailing `.app`;
+  domains are kept verbatim.
 
-A line whose type is not `0`–`3`, or whose value is empty, is dropped. CIDR
+A line whose type is not `0`–`4`, or whose value is empty, is dropped. CIDR
 validity is not checked at import — a malformed CIDR survives parsing but is
 discarded at load.
 
@@ -335,6 +383,19 @@ Assign the set to **DIRECT**. The explicit action puts it in the User tier,
 above any set left on Default — but below a built-in service set you assigned
 a target. Leave built-ins on Default if a LAN rule must win.
 
+### Route one application through a proxy
+
+```
+name = Work Apps
+4, Slack
+4, Visual Studio Code
+4, git
+```
+
+Assign the set to a proxy. On macOS, connections opened by Slack, by Visual
+Studio Code and its helpers, and by the `git` executable egress through it,
+whatever their destination — unless a reject rule blocks the destination.
+
 ### Prefer a specific subdomain over a broad one
 
 If one set proxies `example.com` but `api.example.com` needs different
@@ -351,6 +412,8 @@ deeper suffix wins within the tier regardless of set order.
   or sniffed SNI) is classified by suffix/keyword rules; CIDR rules apply to
   literal-IP traffic and, unless Prevent DNS Leak is on, to unmatched domains
   via their resolved IPv4.
+- **Process rules come first (macOS).** A Process Name match fixes the route
+  ahead of domain and IP rules; a rejected destination stays rejected.
 - **Reject is enforced early.** Reject-matched domains get null DNS answers;
   reject-marked domains and IPs are dropped at packet intake. Resolved-IP
   fallback rejects are per connection and never mark the domain.
@@ -365,4 +428,5 @@ deeper suffix wins within the tier regardless of set order.
 - **No-match fall-through.** Unmatched destinations take the default route:
   selected chain, else selected configuration, else the tunnel's
   configuration.
-- **Case-insensitive.** Hosts and rule values are folded to lowercase.
+- **Case-insensitive.** Hosts, process names, and rule values are folded to
+  lowercase.

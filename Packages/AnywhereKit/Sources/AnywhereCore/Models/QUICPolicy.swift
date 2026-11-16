@@ -14,9 +14,9 @@ package nonisolated enum QUICPolicy: String, CaseIterable {
 
     package var title: String {
         switch self {
-        case .blocked: return String(localized: "Blocked")
-        case .automatic: return String(localized: "Automatic")
-        case .unblocked: return String(localized: "Unblocked")
+        case .blocked: return String(localized: "Blocked", bundle: .module)
+        case .automatic: return String(localized: "Automatic", bundle: .module)
+        case .unblocked: return String(localized: "Unblocked", bundle: .module)
         }
     }
     

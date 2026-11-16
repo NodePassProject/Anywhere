@@ -66,6 +66,7 @@ package nonisolated enum OutboundConnector {
         let (route, ruleSetName) = await resolveRoute(host: host)
         let context = routingContext()
         context?.requestLog.record(
+            source: nil,
             protocol: .unknown,
             host: host,
             port: port,

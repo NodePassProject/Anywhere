@@ -14,9 +14,9 @@ package nonisolated enum DNSMode: String, CaseIterable {
 
     package var title: String {
         switch self {
-        case .default: return String(localized: "Default")
-        case .udp: return String(localized: "UDP")
-        case .doh: return String(localized: "DoH")
+        case .default: return String(localized: "Default", bundle: .module)
+        case .udp: return String(localized: "UDP", bundle: .module)
+        case .doh: return String(localized: "DoH", bundle: .module)
         }
     }
 }
@@ -27,8 +27,8 @@ package nonisolated enum FallbackDNSMode: String, CaseIterable {
 
     package var title: String {
         switch self {
-        case .default: return String(localized: "Default")
-        case .udp: return String(localized: "UDP")
+        case .default: return String(localized: "Default", bundle: .module)
+        case .udp: return String(localized: "UDP", bundle: .module)
         }
     }
 }

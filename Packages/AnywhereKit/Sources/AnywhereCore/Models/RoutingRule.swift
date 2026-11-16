@@ -12,15 +12,17 @@ package nonisolated enum RoutingRuleType: Int, Codable {
     case ipCIDR6 = 1
     case domainSuffix = 2
     case domainKeyword = 3
+    case processName = 4
 }
 
 extension RoutingRuleType {
     package var displayLabel: String {
         switch self {
-        case .domainSuffix: return String(localized: "Domain Suffix")
-        case .domainKeyword: return String(localized: "Domain Keyword")
-        case .ipCIDR: return String(localized: "IPv4 CIDR")
-        case .ipCIDR6: return String(localized: "IPv6 CIDR")
+        case .domainSuffix: return String(localized: "Domain Suffix", bundle: .module)
+        case .domainKeyword: return String(localized: "Domain Keyword", bundle: .module)
+        case .ipCIDR: return String(localized: "IPv4 CIDR", bundle: .module)
+        case .ipCIDR6: return String(localized: "IPv6 CIDR", bundle: .module)
+        case .processName: return String(localized: "Process Name", bundle: .module)
         }
     }
     
@@ -29,6 +31,7 @@ extension RoutingRuleType {
         case .domainSuffix: return "globe"
         case .domainKeyword: return "magnifyingglass"
         case .ipCIDR, .ipCIDR6: return "network"
+        case .processName: return "macwindow"
         }
     }
     
@@ -46,6 +49,8 @@ extension RoutingRuleType {
             return value
         case .domainSuffix, .domainKeyword:
             return value
+        case .processName:
+            return value.lowercased().hasSuffix(".app") ? String(value.dropLast(4)) : value
         }
     }
 }
@@ -90,7 +95,7 @@ package nonisolated struct RoutingRule: Codable, Equatable, Identifiable {
 /// Rule:
 ///   type      UInt8               RoutingRuleType raw value
 ///   valueLen  UInt16              UTF-8 byte length
-///   value     [valueLen]          UTF-8 domain/CIDR (folded to lowercase on read)
+///   value     [valueLen]          UTF-8 domain/CIDR/process name (domains and process names in lowercase)
 ///
 /// nameCount   UInt32              equals entryCount
 /// names       nameCount × Name

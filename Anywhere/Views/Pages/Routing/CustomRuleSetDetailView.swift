@@ -285,6 +285,10 @@ struct CustomRuleSetDetailView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            if rule.type == .processName {
+                Spacer()
+                TagBadge(text: String(localized: "macOS Only"), color: .gray)
+            }
         }
     }
 
@@ -354,6 +358,7 @@ private struct AddRoutingRuleView: View {
         case .domainKeyword: return "example"
         case .ipCIDR: return "10.0.0.0/8"
         case .ipCIDR6: return "2001:db8::/32"
+        case .processName: return "Safari"
         }
     }
 }

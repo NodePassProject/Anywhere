@@ -304,13 +304,13 @@ package nonisolated enum ModuleImportError: LocalizedError {
         case .invalidStatusCode(let code):
             return "HTTP \(code)"
         case .undecodableBody:
-            return String(localized: "Unknown content.")
+            return String(localized: "Unknown content.", bundle: .module)
         case .empty:
-            return String(localized: "Module contains no rule sets.")
+            return String(localized: "Module contains no rule sets.", bundle: .module)
         case .tooLarge:
-            return String(localized: "Module is too large.")
+            return String(localized: "Module is too large.", bundle: .module)
         case .moduleRemoved:
-            return String(localized: "Module was removed.")
+            return String(localized: "Module was removed.", bundle: .module)
         }
     }
 }
