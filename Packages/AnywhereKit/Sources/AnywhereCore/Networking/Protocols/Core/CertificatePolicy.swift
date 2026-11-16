@@ -16,9 +16,7 @@ package nonisolated enum CertificatePolicy {
         var trustedFingerprints = AWCore.getTrustedCertificateFingerprints()
     }
 
-    /// Follows `.certificatePolicy` changes from first use, in every process that verifies certificates.
     private static let state: Mutex<State> = {
-        // Subscribed before the first read, so no change falls between the two.
         let changes = AWNotificationCenter.observe([.certificatePolicy])
         Task {
             for await _ in changes {

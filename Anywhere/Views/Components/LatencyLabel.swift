@@ -41,7 +41,7 @@ struct LatencyLabel: View {
 
     static func color(_ ms: Int) -> Color {
         if ms < 300 { return .green }
-        if ms < 500 { return .yellow }
+        if ms < 500 { return .orange }
         return .red
     }
 }

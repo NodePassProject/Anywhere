@@ -34,7 +34,7 @@ package nonisolated enum LatencyTester {
                 group.cancelAll()
                 return result
             }
-            return .success(latencyMilliseconds)
+            return .measured(latencyMilliseconds)
         } catch is CancellationError {
             if !Task.isCancelled {
                 logger.error("[Latency] \(configuration.name): Timed out")

@@ -155,7 +155,7 @@ nonisolated extension LatencyTestResponse {
 
     package var asLatencyResult: LatencyResult {
         switch result {
-        case .success: return .success(ms ?? 0)
+        case .success: return .measured(ms ?? 0)
         case .insecure: return .insecure
         case .failed: return .failed
         }

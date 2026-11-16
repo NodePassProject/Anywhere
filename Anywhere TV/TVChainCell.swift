@@ -154,7 +154,7 @@ class TVChainCell: UITableViewCell {
             let label = UILabel()
             label.font = .monospacedDigitSystemFont(ofSize: 22, weight: .regular)
             label.text = Formatting.formatMilliseconds(ms)
-            label.textColor = ms < 300 ? .systemGreen : ms < 500 ? .systemYellow : .systemRed
+            label.textColor = ms < 300 ? .systemGreen : ms < 500 ? .systemOrange : .systemRed
             label.sizeToFit()
             accessoryView = label
         case .failed:
