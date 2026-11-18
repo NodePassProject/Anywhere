@@ -44,12 +44,6 @@ struct AdvancedSettingsView: View {
             }
 
             Section {
-                NavigationLink("DNS") {
-                    DNSSettingsView()
-                }
-            }
-            
-            Section {
                 // Remnawave is a self-hosting proxy panel
                 Toggle("Remnawave HWID", isOn: $settings.remnawaveHWIDEnabled)
             }

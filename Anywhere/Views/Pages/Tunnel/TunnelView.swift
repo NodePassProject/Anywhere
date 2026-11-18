@@ -22,9 +22,6 @@ struct TunnelView: View {
                         TextWithColorfulIcon(title: "Always On", systemName: "poweron", foregroundStyle: .white, backgroundStyle: .green.gradient)
                     }
                     .disabled(tunnelController.pendingReconnect)
-                }
-                
-                Section {
                     NavigationLink {
                         TunnelScopeView()
                     } label: {
@@ -37,6 +34,12 @@ struct TunnelView: View {
                         SyntheticAddressingView()
                     } label: {
                         TextWithColorfulIcon(title: "Synthetic Addressing", systemName: "envelope.front", foregroundStyle: .white, backgroundStyle: .blue.gradient)
+                    }
+                    
+                    NavigationLink {
+                        DNSSettingsView()
+                    } label: {
+                        TextWithColorfulIcon(title: "DNS", systemName: "rectangle.and.text.magnifyingglass", foregroundStyle: .white, backgroundStyle: .blue.gradient)
                     }
                 }
             }

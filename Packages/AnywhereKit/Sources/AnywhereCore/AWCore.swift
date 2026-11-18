@@ -395,126 +395,6 @@ package nonisolated enum AWCore {
         store.set(suffixes, forKey: .syntheticAddressExcludedDomainSuffixes)
     }
     
-    package static func getBlockUDP() -> Bool {
-        store.bool(forKey: .blockUDP)
-    }
-
-    package static func setBlockUDP(_ value: Bool) {
-        store.set(value, forKey: .blockUDP)
-    }
-
-    package static func getQUICPolicy() -> QUICPolicy {
-        store.string(forKey: .quicPolicy).flatMap(QUICPolicy.init(rawValue:)) ?? .blocked
-    }
-
-    package static func setQUICPolicy(_ value: QUICPolicy) {
-        store.set(value.rawValue, forKey: .quicPolicy)
-    }
-
-    package static func getBlockWebRTC() -> Bool {
-        store.bool(forKey: .blockWebRTC)
-    }
-
-    package static func setBlockWebRTC(_ value: Bool) {
-        store.set(value, forKey: .blockWebRTC)
-    }
-
-    package static func getPreventDNSLeak() -> Bool {
-        store.bool(forKey: .preventDNSLeak)
-    }
-
-    package static func setPreventDNSLeak(_ value: Bool) {
-        store.set(value, forKey: .preventDNSLeak)
-    }
-
-    package static func getBypassCountryCode() -> String {
-        store.string(forKey: .bypassCountryCode)!
-    }
-
-    package static func setBypassCountryCode(_ value: String) {
-        store.set(value, forKey: .bypassCountryCode)
-    }
-    
-    package static func getRoutingRuleSetAssignments() -> [String: String] {
-        store.dictionary(forKey: .ruleSetAssignments) as? [String: String] ?? [:]
-    }
-
-    package static func setRoutingRuleSetAssignments(_ assignments: [String: String]) {
-        store.set(assignments, forKey: .ruleSetAssignments)
-    }
-    
-    package static func getModuleRoutingRuleSetAssignments() -> [String: String] {
-        store.dictionary(forKey: .moduleRuleSetAssignments) as? [String: String] ?? [:]
-    }
-
-    package static func setModuleRoutingRuleSetAssignments(_ assignments: [String: String]) {
-        store.set(assignments, forKey: .moduleRuleSetAssignments)
-    }
-
-    package static func getAllowInsecure() -> Bool {
-        store.bool(forKey: .allowInsecure)
-    }
-
-    package static func setAllowInsecure(_ value: Bool) {
-        store.set(value, forKey: .allowInsecure)
-    }
-
-    package static func getTrustedCertificateFingerprints() -> [String] {
-        store.stringArray(forKey: .trustedCertificateSHA256s)!
-    }
-
-    package static func setTrustedCertificateFingerprints(_ fingerprints: [String]) {
-        store.set(fingerprints, forKey: .trustedCertificateSHA256s)
-    }
-
-    package static func getTrustedSSIDs() -> [String] {
-        store.stringArray(forKey: .trustedSSIDs) ?? []
-    }
-
-    package static func setTrustedSSIDs(_ ssids: [String]) {
-        store.set(ssids, forKey: .trustedSSIDs)
-    }
-
-    package static func getAlwaysTrustCellular() -> Bool {
-        store.bool(forKey: .alwaysTrustCellular)
-    }
-
-    package static func setAlwaysTrustCellular(_ value: Bool) {
-        store.set(value, forKey: .alwaysTrustCellular)
-    }
-
-    package static func getAlwaysUntrustCellular() -> Bool {
-        store.bool(forKey: .alwaysUntrustCellular)
-    }
-
-    package static func setAlwaysUntrustCellular(_ value: Bool) {
-        store.set(value, forKey: .alwaysUntrustCellular)
-    }
-
-    package static func getExperimentalEnabled() -> Bool {
-        store.bool(forKey: .experimentalEnabled)
-    }
-
-    package static func setExperimentalEnabled(_ value: Bool) {
-        store.set(value, forKey: .experimentalEnabled)
-    }
-
-    package static func getHideVPNIcon() -> Bool {
-        store.bool(forKey: .hideVPNIcon)
-    }
-
-    package static func setHideVPNIcon(_ value: Bool) {
-        store.set(value, forKey: .hideVPNIcon)
-    }
-
-    package static func getReflectionEnabled() -> Bool {
-        store.bool(forKey: .reflectionEnabled)
-    }
-
-    package static func setReflectionEnabled(_ value: Bool) {
-        store.set(value, forKey: .reflectionEnabled)
-    }
-
     package static func getSubscriptionDNSMode() -> DNSMode {
         store.string(forKey: .subscriptionDNSMode).flatMap(DNSMode.init(rawValue:)) ?? .default
     }
@@ -646,6 +526,126 @@ package nonisolated enum AWCore {
         )
     }
     
+    package static func getBlockUDP() -> Bool {
+        store.bool(forKey: .blockUDP)
+    }
+
+    package static func setBlockUDP(_ value: Bool) {
+        store.set(value, forKey: .blockUDP)
+    }
+
+    package static func getQUICPolicy() -> QUICPolicy {
+        store.string(forKey: .quicPolicy).flatMap(QUICPolicy.init(rawValue:)) ?? .blocked
+    }
+
+    package static func setQUICPolicy(_ value: QUICPolicy) {
+        store.set(value.rawValue, forKey: .quicPolicy)
+    }
+
+    package static func getBlockWebRTC() -> Bool {
+        store.bool(forKey: .blockWebRTC)
+    }
+
+    package static func setBlockWebRTC(_ value: Bool) {
+        store.set(value, forKey: .blockWebRTC)
+    }
+
+    package static func getPreventDNSLeak() -> Bool {
+        store.bool(forKey: .preventDNSLeak)
+    }
+
+    package static func setPreventDNSLeak(_ value: Bool) {
+        store.set(value, forKey: .preventDNSLeak)
+    }
+
+    package static func getBypassCountryCode() -> String {
+        store.string(forKey: .bypassCountryCode)!
+    }
+
+    package static func setBypassCountryCode(_ value: String) {
+        store.set(value, forKey: .bypassCountryCode)
+    }
+    
+    package static func getRoutingRuleSetAssignments() -> [String: String] {
+        store.dictionary(forKey: .ruleSetAssignments) as? [String: String] ?? [:]
+    }
+
+    package static func setRoutingRuleSetAssignments(_ assignments: [String: String]) {
+        store.set(assignments, forKey: .ruleSetAssignments)
+    }
+    
+    package static func getModuleRoutingRuleSetAssignments() -> [String: String] {
+        store.dictionary(forKey: .moduleRuleSetAssignments) as? [String: String] ?? [:]
+    }
+
+    package static func setModuleRoutingRuleSetAssignments(_ assignments: [String: String]) {
+        store.set(assignments, forKey: .moduleRuleSetAssignments)
+    }
+
+    package static func getAllowInsecure() -> Bool {
+        store.bool(forKey: .allowInsecure)
+    }
+
+    package static func setAllowInsecure(_ value: Bool) {
+        store.set(value, forKey: .allowInsecure)
+    }
+
+    package static func getTrustedCertificateFingerprints() -> [String] {
+        store.stringArray(forKey: .trustedCertificateSHA256s)!
+    }
+
+    package static func setTrustedCertificateFingerprints(_ fingerprints: [String]) {
+        store.set(fingerprints, forKey: .trustedCertificateSHA256s)
+    }
+
+    package static func getTrustedSSIDs() -> [String] {
+        store.stringArray(forKey: .trustedSSIDs) ?? []
+    }
+
+    package static func setTrustedSSIDs(_ ssids: [String]) {
+        store.set(ssids, forKey: .trustedSSIDs)
+    }
+
+    package static func getAlwaysTrustCellular() -> Bool {
+        store.bool(forKey: .alwaysTrustCellular)
+    }
+
+    package static func setAlwaysTrustCellular(_ value: Bool) {
+        store.set(value, forKey: .alwaysTrustCellular)
+    }
+
+    package static func getAlwaysUntrustCellular() -> Bool {
+        store.bool(forKey: .alwaysUntrustCellular)
+    }
+
+    package static func setAlwaysUntrustCellular(_ value: Bool) {
+        store.set(value, forKey: .alwaysUntrustCellular)
+    }
+
+    package static func getExperimentalEnabled() -> Bool {
+        store.bool(forKey: .experimentalEnabled)
+    }
+
+    package static func setExperimentalEnabled(_ value: Bool) {
+        store.set(value, forKey: .experimentalEnabled)
+    }
+
+    package static func getHideVPNIcon() -> Bool {
+        store.bool(forKey: .hideVPNIcon)
+    }
+
+    package static func setHideVPNIcon(_ value: Bool) {
+        store.set(value, forKey: .hideVPNIcon)
+    }
+
+    package static func getReflectionEnabled() -> Bool {
+        store.bool(forKey: .reflectionEnabled)
+    }
+
+    package static func setReflectionEnabled(_ value: Bool) {
+        store.set(value, forKey: .reflectionEnabled)
+    }
+
     package static func getRemnawaveHWIDEnabled() -> Bool {
         store.bool(forKey: .remnawaveHWIDEnabled)
     }
