@@ -33,7 +33,13 @@ struct AnywhereApp: App {
         AppDependencyManager.shared.add(dependency: operations)
         AppDependencyManager.shared.add(dependency: settings)
 
-        Task { await CloudSync.shared.start { keys in await operations.reload(keys) } }
+        Task {
+            await CloudSync.shared.start { keys in
+                await operations.reload(keys)
+            } onFetchCompleted: {
+                await operations.cloudFetchDidComplete()
+            }
+        }
 
         _container = State(initialValue: container)
         _operations = State(initialValue: operations)

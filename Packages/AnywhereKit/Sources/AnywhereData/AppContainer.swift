@@ -72,6 +72,7 @@ package final class AppContainer {
     package var mutationReaction: StoreMutationReaction {
         StoreMutationReaction(
             configurationStore: configurationStore,
+            subscriptionStore: subscriptionStore,
             chainStore: chainStore,
             routingRuleSetStore: routingRuleSetStore,
             moduleStore: moduleStore,

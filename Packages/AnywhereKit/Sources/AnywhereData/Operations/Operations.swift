@@ -95,4 +95,10 @@ package final class Operations {
         guard !affected.isEmpty else { return }
         await ReloadOperation(stores: affected, reaction: container.mutationReaction).run()
     }
+
+    package func cloudFetchDidComplete() async {
+        await container.subscriptionStore.reload()
+        await container.configurationStore.reload()
+        container.mutationReaction.run(cloudFetchCompleted: true)
+    }
 }

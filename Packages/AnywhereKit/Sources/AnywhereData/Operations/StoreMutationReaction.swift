@@ -11,6 +11,7 @@ import AnywhereCore
 @MainActor
 package struct StoreMutationReaction {
     package let configurationStore: ConfigurationStore
+    package let subscriptionStore: SubscriptionStore
     package let chainStore: ChainStore
     package let routingRuleSetStore: RoutingRuleSetStore
     package let moduleStore: ModuleStore
@@ -20,7 +21,18 @@ package struct StoreMutationReaction {
     package let routingExportScheduler: RoutingExportScheduler
     package let mitmExportScheduler: MITMExportScheduler
 
-    package func run() {
+    package func run(cloudFetchCompleted: Bool = false) {
+        let unknownSubscriptions: OrphanedConfigurationCleanup.UnknownSubscriptionPolicy =
+            if !AWCore.getICloudSyncEnabled() {
+                .remove
+            } else if cloudFetchCompleted {
+                .removeStale
+            } else {
+                .keep
+            }
+        OrphanedConfigurationCleanup(configurationStore: configurationStore, subscriptionStore: subscriptionStore)
+            .run(unknownSubscriptions: unknownSubscriptions)
+
         let configurations = configurationStore.configurations
         let chains = chainStore.chains
 

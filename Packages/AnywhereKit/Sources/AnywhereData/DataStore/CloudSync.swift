@@ -34,6 +34,8 @@ package actor CloudSync {
     private var pendingReloadKeys: Set<SyncStore.Key> = []
     private var reloadTask: Task<Void, Never>?
     private var onRemoteChange: (@MainActor (Set<SyncStore.Key>) async -> Void)?
+    private var onFetchCompleted: (@MainActor () async -> Void)?
+    private var zoneFetchFailed = false
 
     private init(store: SyncStore = .shared) {
         self.store = store
@@ -41,8 +43,12 @@ package actor CloudSync {
 
     // MARK: - Lifecycle
 
-    package func start(onRemoteChange: @escaping @MainActor (Set<SyncStore.Key>) async -> Void) {
+    package func start(
+        onRemoteChange: @escaping @MainActor (Set<SyncStore.Key>) async -> Void,
+        onFetchCompleted: @escaping @MainActor () async -> Void
+    ) {
         self.onRemoteChange = onRemoteChange
+        self.onFetchCompleted = onFetchCompleted
         store.setChangeObserver { changes in
             Task { await CloudSync.shared.noteLocalChanges(changes) }
         }
@@ -74,23 +80,37 @@ package actor CloudSync {
         self.engine = engine
         if state == nil {
             requeueAllItems()
-            Task {
-                do {
-                    try await engine.fetchChanges()
-                } catch {
-                    logger.report("[Sync] Initial fetch failed", error: error)
-                }
-            }
         } else {
             let refs = store.refsNeedingUpload()
             if !refs.isEmpty {
                 engine.state.add(pendingRecordZoneChanges: refs.map { .saveRecord(Self.recordID(for: $0)) })
             }
         }
+        Task { await fetchEverything(using: engine) }
         if !deferredChanges.isEmpty {
             let changes = deferredChanges
             deferredChanges = []
             noteLocalChanges(changes)
+        }
+    }
+
+    private func fetchEverything(using engine: CKSyncEngine) async {
+        zoneFetchFailed = false
+        do {
+            try await engine.fetchChanges()
+        } catch {
+            logger.report("[Sync] Fetch failed", error: error)
+            return
+        }
+        guard engine === self.engine, !zoneFetchFailed else { return }
+        await flushReload()
+        guard engine === self.engine else { return }
+        await onFetchCompleted?()
+    }
+
+    private func handleDidFetchRecordZoneChanges(_ event: CKSyncEngine.Event.DidFetchRecordZoneChanges) {
+        if event.zoneID == Self.zoneID, event.error != nil {
+            zoneFetchFailed = true
         }
     }
 
@@ -324,9 +344,11 @@ extension CloudSync: CKSyncEngineDelegate {
             handleFetchedRecordZoneChanges(changes)
         case .sentRecordZoneChanges(let sent):
             handleSentRecordZoneChanges(sent, engine: syncEngine)
+        case .didFetchRecordZoneChanges(let fetched):
+            handleDidFetchRecordZoneChanges(fetched)
         case .sentDatabaseChanges,
              .willFetchChanges, .didFetchChanges,
-             .willFetchRecordZoneChanges, .didFetchRecordZoneChanges,
+             .willFetchRecordZoneChanges,
              .willSendChanges, .didSendChanges:
             break
         @unknown default:

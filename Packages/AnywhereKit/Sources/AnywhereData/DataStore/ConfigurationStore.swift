@@ -122,7 +122,15 @@ package class ConfigurationStore {
         recordTombstones(removed)
         save()
     }
-    
+
+    package func deleteConfigurations(deletedAt deletionDates: [UUID: Date]) {
+        let removed = configurations.filter { deletionDates[$0.id] != nil }
+        guard !removed.isEmpty else { return }
+        configurations.removeAll { deletionDates[$0.id] != nil }
+        recordTombstones(removed, deletedAt: deletionDates)
+        save()
+    }
+
     package func replaceConfigurations(for subscriptionId: UUID, with newConfigurations: [ProxyConfiguration]) {
         let newIds = Set(newConfigurations.map { $0.id })
         let removed = configurations.filter { $0.subscriptionId == subscriptionId && !newIds.contains($0.id) }
@@ -181,7 +189,7 @@ package class ConfigurationStore {
         return (split.live, split.tombstones)
     }
     
-    private func recordTombstones(_ removed: [ProxyConfiguration]) {
+    private func recordTombstones(_ removed: [ProxyConfiguration], deletedAt deletionDates: [UUID: Date] = [:]) {
         guard !removed.isEmpty else { return }
         let now = Date.now
         let ids = Set(removed.map { $0.id })
@@ -195,7 +203,7 @@ package class ConfigurationStore {
                 outbound: .socks5(SOCKS5Configuration()),
                 updatedAt: item.updatedAt
             )
-            tomb.deletedAt = now
+            tomb.deletedAt = deletionDates[item.id] ?? now
             tombstones.append(tomb)
         }
     }

@@ -16,7 +16,13 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         container.start()
         let operations = Operations(container: container)
-        Task { await CloudSync.shared.start { keys in await operations.reload(keys) } }
+        Task {
+            await CloudSync.shared.start { keys in
+                await operations.reload(keys)
+            } onFetchCompleted: {
+                await operations.cloudFetchDidComplete()
+            }
+        }
         return true
     }
 }
