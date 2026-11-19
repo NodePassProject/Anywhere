@@ -195,7 +195,8 @@ package nonisolated struct ProxyConfiguration: Identifiable, Hashable, Codable, 
         case .vless:
             tag = vless?.displayNetworkTag
         case .hysteria:         tag = "UDP"
-        case .sudoku:           tag = "TCP"
+        case .sudoku:
+            tag = sudokuTsumuxOverUDP ? "UDP" : "TCP"
         case .trojan:           tag = "TCP"
         case .anytls:           tag = "TCP"
         case .shadowsocks:      tag = nil

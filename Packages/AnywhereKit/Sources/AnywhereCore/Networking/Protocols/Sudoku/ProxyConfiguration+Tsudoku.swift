@@ -13,6 +13,11 @@ nonisolated extension ProxyConfiguration {
         return false
     }
 
+    package var sudokuTsumuxOverUDP: Bool {
+        guard case .sudoku(let configuration) = outbound, configuration.tsumux, configuration.udp == .force else { return false }
+        return !configuration.httpht || configuration.httphtHost.lowercased().hasPrefix("https://")
+    }
+
     static func parseTsudoku(url: String) throws -> ProxyConfiguration {
         func invalid(_ why: String) -> Error { AnywhereError.parse(.invalidURL("sudoku link: \(why)")) }
         var link = url
