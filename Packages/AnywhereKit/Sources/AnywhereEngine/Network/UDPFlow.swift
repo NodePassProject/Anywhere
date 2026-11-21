@@ -95,6 +95,8 @@ package actor UDPFlow {
     }
     private var outbound: Outbound?
 
+    private var sourcePortLease: UDPSourcePortTable.Lease?
+
     private var proxyClient: ProxyClient?
 
     private var rootTask: Task<Void, Never>?
@@ -366,10 +368,17 @@ package actor UDPFlow {
         return true
     }
 
-    // MARK: Direct (bypass)
+    // MARK: Direct
 
     private func runDirectLifecycle() async {
-        let transport = UDPTransport(host: dstHost, port: dstPort, resolution: .localRequests)
+        guard phase != .closed else { return }
+        sourcePortLease = plane?.sourcePorts.lease(for: flowKey.source)
+        let transport = UDPTransport(
+            host: dstHost,
+            port: dstPort,
+            resolution: .localRequests,
+            sourcePort: sourcePortLease?.port
+        )
 
         let connectError: Error?
         do {
@@ -445,7 +454,7 @@ package actor UDPFlow {
         }
     }
 
-    // MARK: Shadowsocks (shared session)
+    // MARK: Shadowsocks
 
     private func runShadowsocksLifecycle() async {
         guard let plane else {
@@ -587,6 +596,8 @@ package actor UDPFlow {
             break
         }
         client?.cancel()
+        sourcePortLease?.release()
+        sourcePortLease = nil
 
         rootTask?.cancel()
         rootTask = nil

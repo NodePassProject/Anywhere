@@ -60,13 +60,22 @@ package nonisolated struct SocketAddress: Sendable {
         length = socklen_t(MemoryLayout<sockaddr_in6>.size)
     }
 
-    package static func wildcard(family: Int32) -> SocketAddress? {
+    package static func wildcard(family: Int32, port: UInt16 = 0) -> SocketAddress? {
         var storage = sockaddr_storage()
         storage.ss_family = sa_family_t(family)
         storage.ss_len = family == AF_INET
             ? UInt8(MemoryLayout<sockaddr_in>.size)
             : UInt8(MemoryLayout<sockaddr_in6>.size)
+        withUnsafeMutablePointer(to: &storage) { pointer in
+            pointer.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_port = port.bigEndian }
+        }
         return SocketAddress(storage)
+    }
+
+    package var port: UInt16 {
+        withUnsafePointer(to: storage) { pointer in
+            pointer.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { UInt16(bigEndian: $0.pointee.sin_port) }
+        }
     }
 }
 
@@ -89,6 +98,23 @@ nonisolated extension SocketAddress {
             pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.connect(descriptor, $0, length) }
         }
         return status == 0 ? 0 : errno
+    }
+
+    package func bind(_ descriptor: Int32) -> Int32 {
+        var storage = storage
+        let status = withUnsafePointer(to: &storage) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(descriptor, $0, length) }
+        }
+        return status == 0 ? 0 : errno
+    }
+
+    package static func local(of descriptor: Int32) -> SocketAddress? {
+        var storage = sockaddr_storage()
+        var length = socklen_t(MemoryLayout<sockaddr_storage>.size)
+        let status = withUnsafeMutablePointer(to: &storage) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(descriptor, $0, &length) }
+        }
+        return status == 0 ? SocketAddress(storage) : nil
     }
 
     package static func setOption(_ descriptor: Int32, _ level: Int32, _ name: Int32, _ value: Int32) {

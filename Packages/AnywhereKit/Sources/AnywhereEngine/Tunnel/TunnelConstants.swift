@@ -77,7 +77,11 @@ package nonisolated enum TunnelConstants {
 
     // MARK: - Request Log
     
+    #if os(macOS)
+    package static let requestLogMaxEntries = 500
+    #else
     package static let requestLogMaxEntries = 200
+    #endif
 
     // MARK: - Remote Devices
 

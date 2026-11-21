@@ -31,6 +31,8 @@ package actor UDPPlane {
     
     nonisolated private let bufferLedger = UDPBufferLedger(budget: TunnelConstants.udpGlobalBufferBudget)
 
+    package nonisolated let sourcePorts = UDPSourcePortTable()
+
     private var udpPressureLog = PressureEventThrottle(scope: .udp, message: "Flow table full")
 
     private struct PendingDatagrams {

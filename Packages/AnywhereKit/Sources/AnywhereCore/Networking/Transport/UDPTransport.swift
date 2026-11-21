@@ -44,12 +44,19 @@ package nonisolated final class UDPTransport: DatagramTransport, Sendable {
     private let host: String
     private let port: UInt16
     private let resolution: DialResolution
+    private let sourcePort: UDPSourcePort?
     package let endpointDescription: String
 
-    package init(host: String, port: UInt16, resolution: DialResolution = .system) {
+    package init(
+        host: String,
+        port: UInt16,
+        resolution: DialResolution = .system,
+        sourcePort: UDPSourcePort? = nil
+    ) {
         self.host = host
         self.port = port
         self.resolution = resolution
+        self.sourcePort = sourcePort
         self.endpointDescription = "\(host):\(port)"
     }
 
@@ -70,7 +77,7 @@ package nonisolated final class UDPTransport: DatagramTransport, Sendable {
         let candidates = try await SocketAddress.dialCandidates(host: host, port: port, resolution: resolution)
         let slot = FlowSlot(scope: .udp, subject: endpointDescription)
 
-        let engine = UDPTransportEngine(candidates: candidates)
+        let engine = UDPTransportEngine(candidates: candidates, sourcePort: sourcePort)
 
         let live: Bool = state.withLock { state in
             guard state.transition(to: .connecting) else { return false }
@@ -164,20 +171,25 @@ package nonisolated final class UDPTransportEngine: Sendable {
     private let state: Mutex<State>
     private let queue = DispatchQueue(label: "com.argsment.Anywhere.UDPTransport", qos: .userInitiated)
 
-    package init(candidates: [SocketAddress]) {
+    package init(candidates: [SocketAddress], sourcePort: UDPSourcePort? = nil) {
         state = Mutex(State(phase: .failed(EHOSTUNREACH)))
         state.withLock { state in
             for candidate in candidates {
-                let descriptor = candidate.makeSocket(type: SOCK_DGRAM)
-                guard descriptor >= 0 else {
-                    state.phase = .failed(errno)
-                    continue
-                }
-                let code = candidate.connect(descriptor)
-                guard code == 0 else {
-                    close(descriptor)
-                    state.phase = .failed(code)
-                    continue
+                let descriptor: Int32
+                if let sourcePort, let shared = Self.dialShared(candidate, sourcePort: sourcePort) {
+                    descriptor = shared
+                } else {
+                    descriptor = candidate.makeSocket(type: SOCK_DGRAM)
+                    guard descriptor >= 0 else {
+                        state.phase = .failed(errno)
+                        continue
+                    }
+                    let code = candidate.connect(descriptor)
+                    guard code == 0 else {
+                        close(descriptor)
+                        state.phase = .failed(code)
+                        continue
+                    }
                 }
                 state.phase = .connected(SocketReadinessBridge(
                     descriptor: descriptor,
@@ -192,6 +204,18 @@ package nonisolated final class UDPTransportEngine: Sendable {
 
     deinit {
         cancel()
+    }
+
+    private static func dialShared(_ candidate: SocketAddress, sourcePort: UDPSourcePort) -> Int32? {
+        let descriptor = candidate.makeSocket(type: SOCK_DGRAM)
+        guard descriptor >= 0 else { return nil }
+        guard sourcePort.bind(descriptor, family: candidate.family), candidate.connect(descriptor) == 0 else {
+            close(descriptor)
+            return nil
+        }
+        var scratch: UInt8 = 0
+        while Darwin.recv(descriptor, &scratch, 1, 0) >= 0 {}
+        return descriptor
     }
 
     package func cancel() {
