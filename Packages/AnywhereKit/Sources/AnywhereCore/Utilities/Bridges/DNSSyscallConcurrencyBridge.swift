@@ -102,6 +102,37 @@ package nonisolated final class DNSSyscallConcurrencyBridge: Sendable {
         return ipv4.isEmpty ? ipv6 : ipv4
     }
 
+    // MARK: - Address translation
+
+    package func translateAddress(_ address: String) async -> [String] {
+        await run { Self.translateAddressBlocking(address) }
+    }
+
+    private static func translateAddressBlocking(_ address: String) -> [String] {
+        var hints = addrinfo()
+        hints.ai_family = AF_UNSPEC
+        hints.ai_socktype = SOCK_STREAM
+
+        var result: UnsafeMutablePointer<addrinfo>?
+        guard getaddrinfo(address, nil, &hints, &result) == 0, let res = result else { return [] }
+        defer { freeaddrinfo(res) }
+
+        var translated: [String] = []
+        var current: UnsafeMutablePointer<addrinfo>? = res
+        while let info = current {
+            if info.pointee.ai_family == AF_INET6 {
+                var address = info.pointee.ai_addr.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { $0.pointee }
+                var buffer = [CChar](repeating: 0, count: Int(INET6_ADDRSTRLEN))
+                if inet_ntop(AF_INET6, &address.sin6_addr, &buffer, socklen_t(INET6_ADDRSTRLEN)) != nil {
+                    let ip = String(nulTerminated: buffer)
+                    if !translated.contains(ip) { translated.append(ip) }
+                }
+            }
+            current = info.pointee.ai_next
+        }
+        return translated
+    }
+
     // MARK: - Record query
 
     package func queryFirstRecord(

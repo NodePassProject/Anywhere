@@ -7,7 +7,6 @@
 
 import Foundation
 import Synchronization
-import Network
 import AnywhereQUIC
 
 nonisolated private let logger = AnywhereLogger(category: "QUICConnection")
@@ -109,15 +108,11 @@ package nonisolated final class QUICConnectionCore: QUICPublishingState {
 
     package enum Migration: PhaseTransitionable {
         case none
-        case proactiveProbing(target: QUICDatagramCarrier, localAddr: sockaddr_storage)
-        case proactiveValidating(target: QUICDatagramCarrier, localAddr: sockaddr_storage)
         case reactiveValidating(localAddr: sockaddr_storage)
 
         package var label: String {
             switch self {
             case .none: "none"
-            case .proactiveProbing: "proactiveProbing"
-            case .proactiveValidating: "proactiveValidating"
             case .reactiveValidating: "reactiveValidating"
             }
         }
@@ -125,9 +120,7 @@ package nonisolated final class QUICConnectionCore: QUICPublishingState {
         package static func canTransition(from old: Migration, to new: Migration) -> Bool {
             switch (old, new) {
             case (_, .none),
-                 (.none, .proactiveProbing),
-                 (.none, .reactiveValidating),
-                 (.proactiveProbing, .proactiveValidating):
+                 (.none, .reactiveValidating):
                 return true
             default:
                 return false
@@ -138,8 +131,6 @@ package nonisolated final class QUICConnectionCore: QUICPublishingState {
     package var migrationCounter: UInt8 = 0
     package var migrationFailures = 0
     package static let maxMigrationFailures = 3
-    package var proactiveDeadlineToken: DeadlineToken?
-    package static let proactiveReadyTimeout: TimeInterval = 5
 
     package var retransmitTimer: BridgeDeadlineTimer?
 
@@ -321,7 +312,6 @@ package nonisolated final class QUICConnectionCore: QUICPublishingState {
         rootTask?.cancel()
         retransmitTimer?.cancel()
         coarseTimerToken?.cancel()
-        proactiveDeadlineToken?.cancel()
     }
 
     package var lastScheduledExpiry: UInt64 = 0

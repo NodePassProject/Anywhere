@@ -7,7 +7,6 @@
 
 import Foundation
 import Synchronization
-import Network
 import AnywhereQUIC
 
 nonisolated private let logger = AnywhereLogger(category: "QUICConnection")
@@ -58,21 +57,10 @@ extension QUICConnectionCore {
             logger.error(.quic, "Invalid migration transition: \(migration.label) → \(new.label)", subject: host)
             return
         }
-        if case .proactiveProbing = new {} else {
-            proactiveDeadlineToken?.cancel()
-            proactiveDeadlineToken = nil
-        }
         migration = new
     }
 
     package func attemptReactiveMigration() {
-        switch migration {
-        case .proactiveProbing, .proactiveValidating:
-            abortProactiveMigration(countAsFailure: false)
-        case .none, .reactiveValidating:
-            break
-        }
-
         guard migrationEnabled, phase == .connected, case .none = migration,
               migrationFailures < Self.maxMigrationFailures,
               let engine else {
@@ -110,118 +98,10 @@ extension QUICConnectionCore {
         rescheduleTimer()
     }
 
-    package func attemptProactiveMigration() {
-        guard migrationEnabled, phase == .connected, case .none = migration,
-              migrationFailures < Self.maxMigrationFailures,
-              engine != nil,
-              let oldType = carrier?.currentInterfaceType else { return }
-
-        let target = QUICDatagramCarrier(obfuscator: obfuscator, executor: executor)
-        var placeholder = sockaddr_storage()
-        let remote = remoteAddr
-        do {
-            try target.connect(remoteAddr: remote, localAddr: &placeholder)
-        } catch {
-            target.close()
-            return
-        }
-
-        let newLocal = makeMigrationLocalAddr()
-        setMigration(.proactiveProbing(target: target, localAddr: newLocal))
-
-        armReceive(target, localAddr: newLocal) { [weak owner, weak target] _ in
-            guard let target else { return }
-            owner?.update { $0.abortProactiveIfNotValidating(target: target) }
-        }
-        target.onPathDown = { [weak owner, weak target] in
-            guard let target else { return }
-            owner?.update { $0.abortProactiveIfNotValidating(target: target) }
-        }
-        scheduleProactiveDeadline(target: target, validating: false)
-        target.onReady = { [weak owner, weak target] in
-            guard let target else { return }
-            owner?.update { $0.beginProactiveValidation(target: target, oldType: oldType) }
-        }
-    }
-
-    private func scheduleProactiveDeadline(target: QUICDatagramCarrier, validating: Bool) {
-        proactiveDeadlineToken?.cancel()
-        proactiveDeadlineToken = TickScheduler.shared.schedule(
-            in: .seconds(Self.proactiveReadyTimeout),
-            precision: .relaxed
-        ) { [weak owner, weak target] in
-            guard let target else { return }
-            owner?.update { core in
-                switch core.migration {
-                case .proactiveProbing(let current, _) where !validating && current === target:
-                    core.abortProactiveMigration(countAsFailure: false)
-                case .proactiveValidating(let current, _) where validating && current === target:
-                    core.abortProactiveMigration(countAsFailure: true)
-                default: break
-                }
-            }
-        }
-    }
-
-    private func beginProactiveValidation(target: QUICDatagramCarrier, oldType: NWInterface.InterfaceType) {
-        guard case .proactiveProbing(let current, let migratingLocal) = migration, current === target else { return }
-        guard let engine, let newType = target.currentInterfaceType, newType != oldType else {
-            abortProactiveIfNotValidating()
-            return
-        }
-        do {
-            try engine.migrate(to: quicPath(local: migratingLocal), immediately: false, now: currentTimestamp())
-        } catch {
-            abortProactiveMigration(countAsFailure: true)
-            return
-        }
-        setMigration(.proactiveValidating(target: target, localAddr: migratingLocal))
-        scheduleProactiveDeadline(target: target, validating: true)
-        writeToUDP()
-        rescheduleTimer()
-    }
-
-    package func abortProactiveMigration(countAsFailure: Bool) {
-        if case .proactiveValidating = migration {
-            engine?.cancelPendingMigration(now: currentTimestamp())
-        }
-        switch migration {
-        case .proactiveProbing(let target, _), .proactiveValidating(let target, _):
-            target.close()
-            setMigration(.none)
-            if countAsFailure { migrationFailures += 1 }
-        case .none, .reactiveValidating:
-            break
-        }
-    }
-
-    package func abortProactiveIfNotValidating(target: QUICDatagramCarrier? = nil) {
-        guard case .proactiveProbing(let current, _) = migration, target == nil || current === target else { return }
-        abortProactiveMigration(countAsFailure: false)
-    }
-
     package func handlePathValidation(result: PathValidationResult, pathLocal: QUICSocketAddress) {
         switch migration {
         case .none:
             return
-        case .proactiveProbing:
-            return
-        case .proactiveValidating(let target, let migratingLocal):
-            guard pathBelongsToMigration(pathLocal, expected: migratingLocal) else { return }
-            switch result {
-            case .success:
-                let old = carrier
-                carrier = target
-                localAddr = migratingLocal
-                armActiveCarrier(target, localAddr: migratingLocal)
-                old?.close()
-                setMigration(.none)
-                migrationFailures = 0
-            case .failure:
-                abortProactiveMigration(countAsFailure: true)
-            case .aborted:
-                abortProactiveMigration(countAsFailure: false)
-            }
         case .reactiveValidating(let migratingLocal):
             guard pathBelongsToMigration(pathLocal, expected: migratingLocal) else { return }
             switch result {
@@ -239,17 +119,6 @@ extension QUICConnectionCore {
 
     private func pathBelongsToMigration(_ pathLocal: QUICSocketAddress, expected: sockaddr_storage) -> Bool {
         pathLocal == QUICSocketAddress(expected, length: addrLen)
-    }
-
-    package func carrierForOutPath(local: QUICSocketAddress) -> QUICDatagramCarrier? {
-        switch migration {
-        case .proactiveProbing(let target, let migratingLocal),
-             .proactiveValidating(let target, let migratingLocal):
-            if local == QUICSocketAddress(migratingLocal, length: addrLen) { return target }
-            return carrier
-        case .none, .reactiveValidating:
-            return carrier
-        }
     }
 
     package func sendDatagrams(_ datagrams: [Data], to carrier: QUICDatagramCarrier?) {

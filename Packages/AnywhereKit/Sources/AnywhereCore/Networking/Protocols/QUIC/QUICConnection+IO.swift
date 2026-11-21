@@ -6,18 +6,13 @@
 //
 
 import Foundation
-import Network
 import AnywhereQUIC
 
 extension QUICConnectionCore {
 
     // MARK: Path-aware carrier I/O
 
-    package func armReceive(
-        _ carrier: QUICDatagramCarrier,
-        localAddr: sockaddr_storage,
-        onError: @escaping @Sendable (Int32) -> Void
-    ) {
+    package func armActiveCarrier(_ carrier: QUICDatagramCarrier, localAddr: sockaddr_storage) {
         let path = quicPath(local: localAddr)
         carrier.startReceiving(
             onPacket: { [weak owner, weak carrier] packet in
@@ -27,18 +22,14 @@ extension QUICConnectionCore {
                     core.handleReceivedPacket(packet, path: path)
                 }
             },
-            onError: onError
-        )
-    }
-
-    package func armActiveCarrier(_ carrier: QUICDatagramCarrier, localAddr: sockaddr_storage) {
-        armReceive(carrier, localAddr: localAddr) { [weak owner, weak carrier] errno in
-            guard let carrier else { return }
-            owner?.update { core in
-                guard core.carrier === carrier else { return }
-                core.close(error: AnywhereError.quic(.connectionFailed(detail: "recv errno=\(errno)")))
+            onError: { [weak owner, weak carrier] errno in
+                guard let carrier else { return }
+                owner?.update { core in
+                    guard core.carrier === carrier else { return }
+                    core.close(error: AnywhereError.quic(.connectionFailed(detail: "recv errno=\(errno)")))
+                }
             }
-        }
+        )
         installMigrationTriggers(on: carrier)
     }
 
@@ -51,22 +42,10 @@ extension QUICConnectionCore {
                 core.attemptReactiveMigration()
             }
         }
-        carrier.onBetterPath = { [weak owner, weak carrier] in
-            guard let carrier else { return }
-            owner?.update { core in
-                guard core.carrier === carrier else { return }
-                core.attemptProactiveMigration()
-            }
-        }
     }
 
     private func isReceiving(from source: QUICDatagramCarrier) -> Bool {
-        guard phase != .closed else { return false }
-        if carrier === source { return true }
-        switch migration {
-        case .proactiveProbing(let target, _), .proactiveValidating(let target, _): return target === source
-        case .none, .reactiveValidating: return false
-        }
+        phase != .closed && carrier === source
     }
 
     // MARK: Packet processing
@@ -122,7 +101,7 @@ extension QUICConnectionCore {
         pumpDatagrams(engine)
         while let outgoing = outbound.write({ engine.write(into: $0, now: now) }) {
             if outgoing.count > 0 {
-                outbound.commit(outgoing.count, to: carrierForOutPath(local: outgoing.path.local))
+                outbound.commit(outgoing.count, to: carrier)
             }
             pumpDatagrams(engine)
         }

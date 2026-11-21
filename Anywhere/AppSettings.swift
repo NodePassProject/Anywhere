@@ -235,6 +235,27 @@ final class AppSettings {
         }
     }
 
+    var localRequestDNSMode: DNSMode {
+        didSet {
+            AWCore.setLocalRequestDNSMode(localRequestDNSMode)
+            AWNotificationCenter.post(.tunnelSettings)
+        }
+    }
+
+    var localRequestDNSUDPServer: String {
+        didSet {
+            AWCore.setLocalRequestDNSUDPServer(localRequestDNSUDPServer)
+            AWNotificationCenter.post(.tunnelSettings)
+        }
+    }
+
+    var localRequestDNSDoHURL: String {
+        didSet {
+            AWCore.setLocalRequestDNSDoHURL(localRequestDNSDoHURL)
+            AWNotificationCenter.post(.tunnelSettings)
+        }
+    }
+
     var fallbackDNSMode: FallbackDNSMode {
         didSet {
             AWCore.setFallbackDNSMode(fallbackDNSMode)
@@ -328,6 +349,9 @@ final class AppSettings {
         fallbackDNSServer = AWCore.getFallbackDNSServer()
         hideVPNIcon = AWCore.getHideVPNIcon()
         hostMappings = HostMapping.load()
+        localRequestDNSMode = AWCore.getLocalRequestDNSMode()
+        localRequestDNSUDPServer = AWCore.getLocalRequestDNSUDPServer()
+        localRequestDNSDoHURL = AWCore.getLocalRequestDNSDoHURL()
         preventDNSLeak = AWCore.getPreventDNSLeak()
         proxyDNSMode = AWCore.getProxyDNSMode()
         proxyDNSUDPServer = AWCore.getProxyDNSUDPServer()

@@ -23,6 +23,7 @@ package nonisolated final class QUICConnection: Sendable {
     package let handlers: QUICHandlerStore
     private let state: QUICState<QUICConnectionCore>
     private let host: String
+    private let port: UInt16
     private let usesTransport: Bool
     package static let maxUDPPayload = QUICConnectionCore.maxUDPPayload
     package static let maxPendingDatagrams = QUICConnectionCore.maxPendingDatagrams
@@ -40,6 +41,7 @@ package nonisolated final class QUICConnection: Sendable {
         transport: QUICDatagramTransport? = nil
     ) {
         self.host = host
+        self.port = port
         usesTransport = transport != nil
         let handlers = QUICHandlerStore()
         self.handlers = handlers
@@ -68,7 +70,9 @@ package nonisolated final class QUICConnection: Sendable {
 
     package func connect() async throws {
         let attempt = ConnectionMetrics.currentAttempt
-        let resolved = usesTransport ? [] : await DNSResolver.proxies.resolveAll(host)
+        let candidates = usesTransport
+            ? []
+            : ((try? await SocketAddress.dialCandidates(host: host, port: port, resolution: .proxies)) ?? [])
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             update { core in
                 guard core.phase == .idle else {
@@ -78,7 +82,7 @@ package nonisolated final class QUICConnection: Sendable {
                 core.transition(to: .connecting)
                 core.dialAttempt = attempt
                 core.connectContinuation = continuation
-                core.setupUDP(resolvedIPs: resolved)
+                core.setupUDP(candidates: candidates)
             }
         }
     }

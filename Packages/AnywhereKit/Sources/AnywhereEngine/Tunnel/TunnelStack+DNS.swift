@@ -31,6 +31,7 @@ extension TunnelStack {
             AWCore.getSubscriptionDNSUpstream(),
             AWCore.getProxyDNSUpstream(),
             AWCore.getECHDNSUpstream(),
+            AWCore.getLocalRequestDNSUpstream(),
             AWCore.getFallbackDNSUpstream()
         ]
         var addresses: Set<String> = []

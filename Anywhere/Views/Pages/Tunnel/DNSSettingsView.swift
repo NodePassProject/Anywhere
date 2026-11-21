@@ -16,6 +16,8 @@ private struct ServerDrafts: Equatable {
     var proxyDoH = DNSUpstream.defaultDoHURL
     var echUDP = DNSUpstream.defaultUDPServer
     var echDoH = DNSUpstream.defaultDoHURL
+    var localRequestUDP = DNSUpstream.defaultUDPServer
+    var localRequestDoH = DNSUpstream.defaultDoHURL
     var fallback = DNSUpstream.defaultUDPServer
 }
 
@@ -83,6 +85,22 @@ struct DNSSettingsView: View {
                     udpRow($drafts.echUDP)
                 case .doh:
                     dohRow($drafts.echDoH)
+                }
+            }
+
+            Section("Local Requests") {
+                Picker("Resolver", selection: $settings.localRequestDNSMode) {
+                    ForEach(DNSMode.allCases, id: \.self) { mode in
+                        Text(mode.title).tag(mode)
+                    }
+                }
+                switch settings.localRequestDNSMode {
+                case .default:
+                    EmptyView()
+                case .udp:
+                    udpRow($drafts.localRequestUDP)
+                case .doh:
+                    dohRow($drafts.localRequestDoH)
                 }
             }
 
@@ -161,6 +179,8 @@ struct DNSSettingsView: View {
             proxyDoH: settings.proxyDNSDoHURL,
             echUDP: settings.echDNSUDPServer,
             echDoH: settings.echDNSDoHURL,
+            localRequestUDP: settings.localRequestDNSUDPServer,
+            localRequestDoH: settings.localRequestDNSDoHURL,
             fallback: settings.fallbackDNSServer
         )
     }
@@ -173,6 +193,8 @@ struct DNSSettingsView: View {
             proxyDoH: Self.normalized(drafts.proxyDoH, empty: DNSUpstream.defaultDoHURL),
             echUDP: Self.normalized(drafts.echUDP, empty: DNSUpstream.defaultUDPServer),
             echDoH: Self.normalized(drafts.echDoH, empty: DNSUpstream.defaultDoHURL),
+            localRequestUDP: Self.normalized(drafts.localRequestUDP, empty: DNSUpstream.defaultUDPServer),
+            localRequestDoH: Self.normalized(drafts.localRequestDoH, empty: DNSUpstream.defaultDoHURL),
             fallback: Self.normalized(drafts.fallback, empty: DNSUpstream.defaultUDPServer)
         )
         
@@ -193,6 +215,12 @@ struct DNSSettingsView: View {
         }
         if settings.echDNSDoHURL != drafts.echDoH {
             settings.echDNSDoHURL = drafts.echDoH
+        }
+        if settings.localRequestDNSUDPServer != drafts.localRequestUDP {
+            settings.localRequestDNSUDPServer = drafts.localRequestUDP
+        }
+        if settings.localRequestDNSDoHURL != drafts.localRequestDoH {
+            settings.localRequestDNSDoHURL = drafts.localRequestDoH
         }
         if settings.fallbackDNSServer != drafts.fallback {
             settings.fallbackDNSServer = drafts.fallback

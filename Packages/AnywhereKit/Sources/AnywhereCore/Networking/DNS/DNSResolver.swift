@@ -15,8 +15,14 @@ package nonisolated final class DNSResolver: Sendable {
         waitLimit: nil
     )
     
-    /// Backs the resolved-IP rule fallback only: getaddrinfo, first IPv4 or else first IPv6.
     package static let localRequests = DNSResolver(
+        upstream: { AWCore.getLocalRequestDNSUpstream() },
+        fallsBackToSystem: false,
+        servesStaleOnFailure: false,
+        waitLimit: .seconds(4)
+    )
+
+    package static let system = DNSResolver(
         upstream: { .system },
         fallsBackToSystem: false,
         servesStaleOnFailure: false,
@@ -92,6 +98,10 @@ package nonisolated final class DNSResolver: Sendable {
         if DNSName.isIPAddress(bare) { return family.admits(bare) ? [bare] : nil }
         if let mapped = hosts.addresses(for: bare, family: family) { return mapped }
         return cache.cachedValue(for: Query(name: DNSName.cacheKey(for: bare), family: family), from: upstreamSource())
+    }
+
+    package func translatedAddresses(for address: String) async -> [String] {
+        await blockingBridge.translateAddress(address)
     }
 
     package func flush() {

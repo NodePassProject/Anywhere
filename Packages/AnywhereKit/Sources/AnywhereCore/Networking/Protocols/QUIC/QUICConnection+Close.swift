@@ -7,7 +7,6 @@
 
 import Foundation
 import Synchronization
-import Network
 import AnywhereQUIC
 
 extension QUICConnectionCore {

@@ -7,7 +7,6 @@
 
 import Foundation
 import Synchronization
-import Network
 import AnywhereQUIC
 
 private struct WeakConnectionBox: Sendable {
@@ -26,20 +25,22 @@ extension QUICConnectionCore {
 
     // MARK: UDP
 
-    package func setupUDP(resolvedIPs: [String]) {
+    package func setupUDP(candidates: [SocketAddress]) {
         if let transport {
             setupTunnelTransport(transport: transport)
         } else {
-            setupDirectCarrier(resolvedIPs: resolvedIPs)
+            setupDirectCarrier(candidates: candidates)
         }
     }
 
-    package func setupDirectCarrier(resolvedIPs: [String]) {
+    package func setupDirectCarrier(candidates: [SocketAddress]) {
         do {
-            populateRemoteAddr(resolvedIPs: resolvedIPs)
-            guard remoteAddr.ss_family != 0 else {
+            guard let candidate = candidates.first, let wildcard = SocketAddress.wildcard(family: candidate.family) else {
                 throw AnywhereError.quic(.connectionFailed(detail: "DNS lookup failed for \(host)"))
             }
+            addrLen = Int(candidate.length)
+            remoteAddr = candidate.storage
+            localAddr = wildcard.storage
             let carrier = QUICDatagramCarrier(obfuscator: obfuscator, executor: executor)
             let remote = remoteAddr
             var local = localAddr
@@ -182,94 +183,8 @@ extension QUICConnectionCore {
     package func closeCarrier() {
         carrier?.close()
         carrier = nil
-        if case .proactiveProbing(let target, _) = migration {
-            target.close()
-        } else if case .proactiveValidating(let target, _) = migration {
-            target.close()
-        }
         setMigration(.none)
     }
-
-    package func populateRemoteAddr(resolvedIPs: [String]) {
-        var addr4 = in_addr()
-        if inet_pton(AF_INET, host, &addr4) == 1 {
-            configureIPv4(addr4)
-            return
-        }
-
-        var addr6 = in6_addr()
-        if inet_pton(AF_INET6, host, &addr6) == 1 {
-            configureIPv6(addr6)
-            return
-        }
-
-        var found4: in_addr?
-        var found6: in6_addr?
-        for ip in resolvedIPs {
-            if found4 == nil {
-                var a4 = in_addr()
-                if inet_pton(AF_INET, ip, &a4) == 1 {
-                    found4 = a4
-                    continue
-                }
-            }
-            if found6 == nil {
-                var a6 = in6_addr()
-                if inet_pton(AF_INET6, ip, &a6) == 1 {
-                    found6 = a6
-                }
-            }
-        }
-
-        if let a4 = found4 {
-            configureIPv4(a4)
-        } else if let a6 = found6 {
-            configureIPv6(a6)
-        }
-    }
-
-    package func configureIPv4(_ addr: in_addr) {
-        addrLen = MemoryLayout<sockaddr_in>.size
-        withUnsafeMutablePointer(to: &remoteAddr) { storage in
-            storage.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { sin in
-                sin.pointee = sockaddr_in()
-                sin.pointee.sin_len = UInt8(addrLen)
-                sin.pointee.sin_family = sa_family_t(AF_INET)
-                sin.pointee.sin_port = port.bigEndian
-                sin.pointee.sin_addr = addr
-            }
-        }
-        withUnsafeMutablePointer(to: &localAddr) { storage in
-            storage.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { sin in
-                sin.pointee = sockaddr_in()
-                sin.pointee.sin_len = UInt8(addrLen)
-                sin.pointee.sin_family = sa_family_t(AF_INET)
-                sin.pointee.sin_addr.s_addr = INADDR_ANY
-            }
-        }
-    }
-
-    package func configureIPv6(_ addr: in6_addr) {
-        addrLen = MemoryLayout<sockaddr_in6>.size
-        withUnsafeMutablePointer(to: &remoteAddr) { storage in
-            storage.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { sin6 in
-                sin6.pointee = sockaddr_in6()
-                sin6.pointee.sin6_len = UInt8(addrLen)
-                sin6.pointee.sin6_family = sa_family_t(AF_INET6)
-                sin6.pointee.sin6_port = port.bigEndian
-                sin6.pointee.sin6_addr = addr
-            }
-        }
-        withUnsafeMutablePointer(to: &localAddr) { storage in
-            storage.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { sin6 in
-                sin6.pointee = sockaddr_in6()
-                sin6.pointee.sin6_len = UInt8(addrLen)
-                sin6.pointee.sin6_family = sa_family_t(AF_INET6)
-                sin6.pointee.sin6_addr = in6addr_any
-            }
-        }
-    }
-
 
     // MARK: QUIC engine
 

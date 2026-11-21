@@ -82,6 +82,8 @@ package nonisolated enum AWCore {
             .echDNSDoHURL: DNSUpstream.defaultDoHURL,
             .echDNSUDPServer: DNSUpstream.defaultUDPServer,
             .fallbackDNSServer: DNSUpstream.defaultUDPServer,
+            .localRequestDNSDoHURL: DNSUpstream.defaultDoHURL,
+            .localRequestDNSUDPServer: DNSUpstream.defaultUDPServer,
             .proxyDNSDoHURL: DNSUpstream.defaultDoHURL,
             .proxyDNSUDPServer: DNSUpstream.defaultUDPServer,
             .proxyMode: ProxyMode.rule.rawValue,
@@ -138,6 +140,9 @@ package nonisolated enum AWCore {
         case iCloudSyncEnabled
         case identifier
         case latencyResults
+        case localRequestDNSDoHURL
+        case localRequestDNSMode
+        case localRequestDNSUDPServer
         case mitmEnabled
         case moduleRuleSetAssignments
         case onboardingCompleted
@@ -504,6 +509,30 @@ package nonisolated enum AWCore {
         store.set(value, forKey: .echDNSDoHURL)
     }
 
+    package static func getLocalRequestDNSMode() -> DNSMode {
+        store.string(forKey: .localRequestDNSMode).flatMap(DNSMode.init(rawValue:)) ?? .default
+    }
+
+    package static func setLocalRequestDNSMode(_ value: DNSMode) {
+        store.set(value.rawValue, forKey: .localRequestDNSMode)
+    }
+
+    package static func getLocalRequestDNSUDPServer() -> String {
+        store.string(forKey: .localRequestDNSUDPServer)!
+    }
+
+    package static func setLocalRequestDNSUDPServer(_ value: String) {
+        store.set(value, forKey: .localRequestDNSUDPServer)
+    }
+
+    package static func getLocalRequestDNSDoHURL() -> String {
+        store.string(forKey: .localRequestDNSDoHURL)!
+    }
+
+    package static func setLocalRequestDNSDoHURL(_ value: String) {
+        store.set(value, forKey: .localRequestDNSDoHURL)
+    }
+
     package static func getSubscriptionDNSUpstream() -> DNSUpstream {
         DNSUpstream(
             mode: getSubscriptionDNSMode(),
@@ -532,6 +561,14 @@ package nonisolated enum AWCore {
             mode: getECHDNSMode(),
             udpServer: getECHDNSUDPServer(),
             dohURL: getECHDNSDoHURL()
+        )
+    }
+
+    package static func getLocalRequestDNSUpstream() -> DNSUpstream {
+        DNSUpstream(
+            mode: getLocalRequestDNSMode(),
+            udpServer: getLocalRequestDNSUDPServer(),
+            dohURL: getLocalRequestDNSDoHURL()
         )
     }
     
@@ -738,18 +775,24 @@ package nonisolated enum AWCore {
 
     private static func migrateLegacySettings(_ store: any SettingsStore) {
         migratePlainDNSToUDP(store)
-        removeLocalRequestDNSSettings(store)
     }
 
     /// Nov 2026: the "Plain" DNS mode was renamed to "UDP".
     private static func migratePlainDNSToUDP(_ store: any SettingsStore) {
-        let modeKeys: [Key] = [.echDNSMode, .fallbackDNSMode, .proxyDNSMode, .subscriptionDNSMode]
+        let modeKeys: [Key] = [
+            .echDNSMode,
+            .fallbackDNSMode,
+            .localRequestDNSMode,
+            .proxyDNSMode,
+            .subscriptionDNSMode,
+        ]
         for key in modeKeys where store.string(forKey: key) == "plain" {
             store.set("udp", forKey: key)
         }
 
         let serverKeys: [(String, Key)] = [
             ("echDNSPlainServer", .echDNSUDPServer),
+            ("localRequestDNSPlainServer", .localRequestDNSUDPServer),
             ("proxyDNSPlainServer", .proxyDNSUDPServer),
             ("subscriptionDNSPlainServer", .subscriptionDNSUDPServer),
         ]
@@ -757,19 +800,6 @@ package nonisolated enum AWCore {
             guard let server = store.string(forKey: legacyKey) else { continue }
             store.set(server, forKey: key)
             store.removeObject(forKey: legacyKey)
-        }
-    }
-
-    /// Nov 2026: local requests hand their hostnames to Network.framework; the dedicated resolver was removed.
-    private static func removeLocalRequestDNSSettings(_ store: any SettingsStore) {
-        let keys = [
-            "localRequestDNSMode",
-            "localRequestDNSUDPServer",
-            "localRequestDNSDoHURL",
-            "localRequestDNSPlainServer",
-        ]
-        for key in keys {
-            store.removeObject(forKey: key)
         }
     }
 }

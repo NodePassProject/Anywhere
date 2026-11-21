@@ -8,13 +8,12 @@
 import Foundation
 import Synchronization
 import Darwin
-import Network
 
 package nonisolated struct QUICDatagramEngineSink: Sendable {
     fileprivate weak var carrier: QUICDatagramCarrier?
 
-    package func ready(interfaceType: NWInterface.InterfaceType?) {
-        carrier?.update { $0.handleReady(interfaceType: interfaceType) }
+    package func ready() {
+        carrier?.update { $0.handleReady() }
     }
 
     package func waiting(_ code: Int32) {
@@ -23,18 +22,6 @@ package nonisolated struct QUICDatagramEngineSink: Sendable {
 
     package func failed(_ code: Int32) {
         carrier?.update { $0.deliverError(code) }
-    }
-
-    package func viabilityLost() {
-        carrier?.update { $0.handleViabilityLost() }
-    }
-
-    package func betterPath() {
-        carrier?.update { $0.handleBetterPath() }
-    }
-
-    package func pathChanged(interfaceType: NWInterface.InterfaceType?) {
-        carrier?.update { $0.handlePathUpdate(interfaceType: interfaceType) }
     }
 
     package func packet(_ datagram: Data) {
@@ -55,23 +42,9 @@ package nonisolated final class QUICDatagramCarrier: Sendable {
     }
 
     fileprivate func update<T: Sendable>(_ body: (QUICDatagramCarrierCore) -> T) -> T { state.update(body) }
-    package var currentInterfaceType: NWInterface.InterfaceType? { state.read { $0.currentInterfaceType } }
     package var onPathDown: (@Sendable () -> Void)? {
         get { state.read { $0.onPathDown } }
         set { update { $0.onPathDown = newValue } }
-    }
-    package var onBetterPath: (@Sendable () -> Void)? {
-        get { state.read { $0.onBetterPath } }
-        set { update { $0.onBetterPath = newValue } }
-    }
-    package var onReady: (@Sendable () -> Void)? {
-        get { state.read { $0.onReady } }
-        set {
-            update { core in
-                if core.isReady, let newValue { core.publish(newValue) }
-                else { core.onReady = newValue }
-            }
-        }
     }
     package func connect(remoteAddr: sockaddr_storage, localAddr: inout sockaddr_storage) throws {
         let result: Result<sockaddr_storage, Error> = update { core in
@@ -162,12 +135,8 @@ package nonisolated final class QUICDatagramCarrierCore: QUICPublishingState {
     private var receiveErrorHandler: (@Sendable (Int32) -> Void)?
 
     package var onPathDown: (@Sendable () -> Void)?
-    package var onBetterPath: (@Sendable () -> Void)?
-    package var onReady: (@Sendable () -> Void)?
 
     private var flowSlot: FlowSlot?
-
-    private var cachedInterfaceType: NWInterface.InterfaceType?
 
     package init(obfuscator: QUICPacketObfuscator?, executor: BridgeExecutor) {
         self.obfuscator = obfuscator
@@ -177,12 +146,6 @@ package nonisolated final class QUICDatagramCarrierCore: QUICPublishingState {
     deinit {
         phase.engine?.close()
     }
-
-    package var currentInterfaceType: NWInterface.InterfaceType? {
-        cachedInterfaceType
-    }
-
-    package var isReady: Bool { if case .ready = phase { true } else { false } }
 
     package var sendingEngine: QUICDatagramEngine? { phase.engine }
 
@@ -199,7 +162,7 @@ package nonisolated final class QUICDatagramCarrierCore: QUICPublishingState {
         guard case .idle = phase else {
             throw AnywhereError.quic(.connectionFailed(detail: "carrier is \(phase.label)"))
         }
-        guard let endpoint = Self.nwEndpoint(from: remoteAddr) else {
+        guard let remote = SocketAddress(remoteAddr) else {
             throw AnywhereError.quic(.connectionFailed(detail: "invalid remote address"))
         }
         Self.fillAnyLocalAddr(&localAddr, family: remoteAddr.ss_family)
@@ -209,7 +172,7 @@ package nonisolated final class QUICDatagramCarrierCore: QUICPublishingState {
         let sink = QUICDatagramEngineSink(carrier: owner)
         Phase.transition(
             &phase,
-            to: .connecting(QUICDatagramEngine(endpoint: endpoint, obfuscator: obfuscator, executor: executor, sink: sink))
+            to: .connecting(QUICDatagramEngine(remote: remote, obfuscator: obfuscator, executor: executor, sink: sink))
         )
     }
 
@@ -246,20 +209,13 @@ package nonisolated final class QUICDatagramCarrierCore: QUICPublishingState {
         packetHandler = nil
         receiveErrorHandler = nil
         onPathDown = nil
-        onBetterPath = nil
-        onReady = nil
     }
 
     // MARK: - State handling
 
-    fileprivate func handleReady(interfaceType: NWInterface.InterfaceType?) {
-        guard case .connecting(let engine) = phase,
-              Phase.transition(&phase, to: .ready(engine)) else { return }
-        cachedInterfaceType = interfaceType
-        if let onReady {
-            self.onReady = nil
-            publish { onReady() }
-        }
+    fileprivate func handleReady() {
+        guard case .connecting(let engine) = phase else { return }
+        Phase.transition(&phase, to: .ready(engine))
     }
 
     fileprivate func handleWaiting(_ code: Int32) {
@@ -275,25 +231,6 @@ package nonisolated final class QUICDatagramCarrierCore: QUICPublishingState {
         case .idle, .failed, .finished, .closed:
             break
         }
-    }
-
-    fileprivate func handleViabilityLost() {
-        guard case .ready = phase else { return }
-        if let onPathDown {
-            publish { onPathDown() }
-        } else {
-            enterFailed(POSIXErrorCode.ENETDOWN.rawValue)
-        }
-    }
-
-    fileprivate func handleBetterPath() {
-        guard case .ready = phase else { return }
-        let handler = onBetterPath
-        publish { handler?() }
-    }
-
-    fileprivate func handlePathUpdate(interfaceType: NWInterface.InterfaceType?) {
-        cachedInterfaceType = interfaceType
     }
 
     fileprivate func handleEngineFinished() {
@@ -341,36 +278,6 @@ package nonisolated final class QUICDatagramCarrierCore: QUICPublishingState {
 
     // MARK: - Address conversion
 
-    private static func nwEndpoint(from storage: sockaddr_storage) -> NWEndpoint? {
-        var storage = storage
-        switch Int32(storage.ss_family) {
-        case AF_INET:
-            return withUnsafePointer(to: &storage) { pointer in
-                pointer.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { sin in
-                    let rawPort = UInt16(bigEndian: sin.pointee.sin_port)
-                    var address = sin.pointee.sin_addr
-                    let bytes = withUnsafeBytes(of: &address) { Data($0) }
-                    guard let ip = IPv4Address(bytes),
-                          let port = NWEndpoint.Port(rawValue: rawPort) else { return nil }
-                    return NWEndpoint.hostPort(host: .ipv4(ip), port: port)
-                }
-            }
-        case AF_INET6:
-            return withUnsafePointer(to: &storage) { pointer in
-                pointer.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { sin6 in
-                    let rawPort = UInt16(bigEndian: sin6.pointee.sin6_port)
-                    var address = sin6.pointee.sin6_addr
-                    let bytes = withUnsafeBytes(of: &address) { Data($0) }
-                    guard let ip = IPv6Address(bytes),
-                          let port = NWEndpoint.Port(rawValue: rawPort) else { return nil }
-                    return NWEndpoint.hostPort(host: .ipv6(ip), port: port)
-                }
-            }
-        default:
-            return nil
-        }
-    }
-
     private static func fillAnyLocalAddr(_ localAddr: inout sockaddr_storage, family: sa_family_t) {
         if Int32(family) == AF_INET {
             withUnsafeMutablePointer(to: &localAddr) { storage in
@@ -397,70 +304,67 @@ package nonisolated final class QUICDatagramCarrierCore: QUICPublishingState {
 // MARK: - Engine
 
 package nonisolated final class QUICDatagramEngine: Sendable {
-    private static let receiveConcurrency = 16
+    private static let receiveCapacity = 65536
+    private static let receiveBatch = 64
+    private static let droppedSendCodes: Set<Int32> = [EAGAIN, ENOBUFS, EMSGSIZE, ECONNREFUSED]
 
     private enum PreludePhase {
-        case initial, sending, sent, failed
+        case initial, sent, failed
     }
 
-    private struct PreludeState {
-        var phase: PreludePhase
-        var pending: [Data]
+    private final class ReceiveBuffer: @unchecked Sendable {
+        let base = UnsafeMutableRawPointer.allocate(byteCount: QUICDatagramEngine.receiveCapacity, alignment: 16)
+
+        deinit {
+            base.deallocate()
+        }
     }
 
-    private enum SendAction {
-        case start, send, overflow, stop
-    }
-
-    private let connection: NWConnection
+    private let socket: SocketReadinessBridge?
     private let obfuscator: QUICPacketObfuscator?
     private let executor: BridgeExecutor
     private let sink: QUICDatagramEngineSink
-    private let preludeState = Mutex(PreludeState(phase: .initial, pending: []))
+    private let preludePhase = Mutex(PreludePhase.initial)
+    private let pathLost = OneShotLatch()
 
     private let terminated = OneShotLatch()
 
-    package init(endpoint: NWEndpoint, obfuscator: QUICPacketObfuscator?, executor: BridgeExecutor, sink: QUICDatagramEngineSink) {
-        let connection = NWConnection(to: endpoint, using: .udp)
-        self.connection = connection
+    package init(remote: SocketAddress, obfuscator: QUICPacketObfuscator?, executor: BridgeExecutor, sink: QUICDatagramEngineSink) {
         self.obfuscator = obfuscator
         self.executor = executor
         self.sink = sink
 
-        connection.stateUpdateHandler = { [weak connection] state in
-            switch state {
-            case .ready:
-                sink.ready(interfaceType: connection?.currentPath?.availableInterfaces.first?.type)
-            case .failed(let error):
-                sink.failed(AnywhereError.errnoCode(from: error))
-            case .waiting(let error):
-                sink.waiting(AnywhereError.errnoCode(from: error))
-            default:
-                break
-            }
-        }
-        connection.viabilityUpdateHandler = { viable in
-            guard !viable else { return }
-            sink.viabilityLost()
-        }
-        connection.betterPathUpdateHandler = { better in
-            guard better else { return }
-            sink.betterPath()
-        }
-        connection.pathUpdateHandler = { path in
-            sink.pathChanged(interfaceType: path.availableInterfaces.first?.type)
+        let descriptor = remote.makeSocket(type: SOCK_DGRAM)
+        var failure = descriptor >= 0 ? remote.connect(descriptor) : errno
+        if descriptor < 0, failure == 0 { failure = EIO }
+        guard failure == 0 else {
+            if descriptor >= 0 { Darwin.close(descriptor) }
+            socket = nil
+            terminated.claim()
+            let code = failure
+            executor.queue.async { sink.failed(code) }
+            return
         }
 
-        connection.start(queue: executor.queue)
-        for _ in 0..<Self.receiveConcurrency {
-            Self.armReceive(on: connection, obfuscator: obfuscator, sink: sink, terminated: terminated)
-        }
+        let buffer = ReceiveBuffer()
+        let terminated = terminated
+        let socket = SocketReadinessBridge(
+            descriptor: descriptor,
+            queue: executor.queue,
+            onReadable: {
+                Self.drain(descriptor, into: buffer, obfuscator: obfuscator, sink: sink, terminated: terminated)
+            },
+            onWritable: {}
+        )
+        self.socket = socket
+        socket.setReadInterest(true)
+        executor.queue.async { sink.ready() }
     }
 
     deinit {
-        connection.cancel()
+        socket?.close()
     }
-    
+
     package func send(_ datagrams: [Data]) {
         if executor.isOnQueue {
             transmit(datagrams)
@@ -470,122 +374,98 @@ package nonisolated final class QUICDatagramEngine: Sendable {
     }
 
     private func transmit(_ datagrams: [Data]) {
-        guard let obfuscator = obfuscator as? QUICPreludeCapable else {
-            transmitPackets(datagrams)
-            return
-        }
-        guard !terminated.isClaimed else { return }
-        let action = preludeState.withLock { state -> SendAction in
-            switch state.phase {
-            case .initial, .sending:
-                guard datagrams.count <= QUICConnectionCore.maxQueuedTransportDatagrams - state.pending.count else {
-                    return .overflow
-                }
-                let action: SendAction = state.phase == .initial ? .start : .stop
-                state.phase = .sending
-                state.pending.append(contentsOf: datagrams)
-                return action
-            case .sent:
-                return .send
-            case .failed:
-                return .stop
-            }
-        }
-        switch action {
-        case .start:
-            do {
-                let prelude = try obfuscator.makePrelude()
-                guard !terminated.isClaimed else { return }
-                connection.send(content: prelude, completion: .contentProcessed { [weak self] error in
-                    self?.finishPrelude(error)
-                })
-            } catch {
-                failPrelude(EIO)
-            }
-        case .send:
-            transmitPackets(datagrams)
-        case .overflow:
-            failPrelude(ENOBUFS)
-        case .stop:
-            break
-        }
-    }
-
-    private func finishPrelude(_ error: NWError?) {
-        if let error {
-            failPrelude(AnywhereError.errnoCode(from: error))
-            return
-        }
-        let pending = preludeState.withLock { state -> [Data]? in
-            guard state.phase == .sending else { return nil }
-            state.phase = .sent
-            let pending = state.pending
-            state.pending = []
-            return pending
-        }
-        if let pending, !terminated.isClaimed { transmitPackets(pending) }
-    }
-
-    private func failPrelude(_ code: Int32) {
-        let failed = preludeState.withLock { state -> Bool in
-            guard state.phase == .initial || state.phase == .sending else { return false }
-            state.phase = .failed
-            state.pending = []
-            return true
-        }
-        if failed, !terminated.isClaimed { sink.failed(code) }
-    }
-
-    private func transmitPackets(_ datagrams: [Data]) {
-        connection.batch {
-            for datagram in datagrams {
-                if let obfuscator {
-                    let wireDatagrams = datagram.withUnsafeBytes { obfuscator.seal($0) }
-                    for wire in wireDatagrams {
-                        connection.send(content: wire, completion: .contentProcessed { _ in })
+        guard let socket, !terminated.isClaimed else { return }
+        if let obfuscator = obfuscator as? QUICPreludeCapable {
+            let code = preludePhase.withLock { phase -> Int32 in
+                switch phase {
+                case .sent:
+                    return 0
+                case .failed:
+                    return ECANCELED
+                case .initial:
+                    guard let prelude = try? obfuscator.makePrelude() else {
+                        phase = .failed
+                        return EIO
                     }
-                } else {
-                    connection.send(content: datagram, completion: .contentProcessed { _ in })
+                    let code = Self.transmit(prelude, to: socket.descriptor)
+                    phase = code == 0 ? .sent : .failed
+                    return code
                 }
             }
+            guard code == 0 else {
+                if code != ECANCELED { fail(code) }
+                return
+            }
+        }
+        for datagram in datagrams {
+            if let obfuscator {
+                let wireDatagrams = datagram.withUnsafeBytes { obfuscator.seal($0) }
+                for wire in wireDatagrams {
+                    let code = Self.transmit(wire, to: socket.descriptor)
+                    guard code == 0 else { return fail(code) }
+                }
+            } else {
+                let code = Self.transmit(datagram, to: socket.descriptor)
+                guard code == 0 else { return fail(code) }
+            }
+        }
+    }
+
+    private func fail(_ code: Int32) {
+        if SocketAddress.isUnroutable(code) {
+            if pathLost.claim() { sink.waiting(code) }
+        } else if terminated.claim() {
+            sink.failed(code)
         }
     }
 
     package func close() {
         terminated.claim()
-        preludeState.withLock { state in
-            state.phase = .failed
-            state.pending = []
-        }
-        let connection = connection
-        executor.queue.async { connection.cancel() }
+        preludePhase.withLock { $0 = .failed }
+        socket?.close()
     }
 
-    private static func armReceive(
-        on connection: NWConnection,
+    private static func transmit(_ datagram: Data, to descriptor: Int32) -> Int32 {
+        datagram.withUnsafeBytes { bytes in
+            while true {
+                if Darwin.send(descriptor, bytes.baseAddress, bytes.count, 0) >= 0 { return 0 }
+                let code = errno
+                if code == EINTR { continue }
+                return droppedSendCodes.contains(code) ? 0 : code
+            }
+        }
+    }
+
+    private static func drain(
+        _ descriptor: Int32,
+        into buffer: ReceiveBuffer,
         obfuscator: QUICPacketObfuscator?,
         sink: QUICDatagramEngineSink,
         terminated: OneShotLatch
     ) {
-        connection.receiveMessage { content, _, _, error in
-            if let error {
+        var received = 0
+        while received < receiveBatch, !terminated.isClaimed {
+            let count = Darwin.recv(descriptor, buffer.base, receiveCapacity, 0)
+            if count < 0 {
+                let code = errno
+                if code == EINTR { continue }
+                if code == EAGAIN { return }
                 if terminated.claim() {
-                    sink.failed(AnywhereError.errnoCode(from: error))
+                    sink.failed(code)
                     sink.finished()
                 }
                 return
             }
-            if let content, !content.isEmpty {
-                if let obfuscator {
-                    if let opened = obfuscator.open(content) {
-                        sink.packet(opened)
-                    }
-                } else {
-                    sink.packet(content)
+            received += 1
+            guard count > 0 else { continue }
+            let content = Data(bytes: buffer.base, count: count)
+            if let obfuscator {
+                if let opened = obfuscator.open(content) {
+                    sink.packet(opened)
                 }
+            } else {
+                sink.packet(content)
             }
-            guard !terminated.isClaimed else { return }
-            Self.armReceive(on: connection, obfuscator: obfuscator, sink: sink, terminated: terminated)
         }
     }
 }

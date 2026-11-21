@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import Network
 import Synchronization
 
 package nonisolated final class UDPTransport: DatagramTransport, Sendable {
@@ -65,14 +64,13 @@ package nonisolated final class UDPTransport: DatagramTransport, Sendable {
     // MARK: - Connect
 
     package func connect() async throws {
-        guard let nwPort = NWEndpoint.Port(rawValue: port) else {
+        guard port != 0 else {
             throw AnywhereError.transport(.connectionFailed(endpoint: nil, detail: "invalid port \(port)"))
         }
-        let endpointHost = try await NWEndpoint.Host.dialHost(for: host, resolution: resolution)
-        let endpoint = NWEndpoint.hostPort(host: endpointHost, port: nwPort)
+        let candidates = try await SocketAddress.dialCandidates(host: host, port: port, resolution: resolution)
         let slot = FlowSlot(scope: .udp, subject: endpointDescription)
 
-        let engine = UDPTransportEngine(endpoint: endpoint)
+        let engine = UDPTransportEngine(candidates: candidates)
 
         let live: Bool = state.withLock { state in
             guard state.transition(to: .connecting) else { return false }
@@ -144,57 +142,166 @@ package nonisolated final class UDPTransport: DatagramTransport, Sendable {
 // MARK: - Engine
 
 package nonisolated final class UDPTransportEngine: Sendable {
-    private let connection: NWConnection
+    private enum Phase {
+        case connected(SocketReadinessBridge)
+        case failed(Int32)
+        case closed
+    }
+
+    private enum ReadOutcome {
+        case content(Data)
+        case wouldBlock
+        case failed(Int32)
+    }
+
+    private struct State {
+        var phase: Phase
+        var pendingRead: CheckedContinuation<Data, any Error>?
+    }
+
+    private static let droppedSendCodes: Set<Int32> = [EAGAIN, ENOBUFS]
+
+    private let state: Mutex<State>
     private let queue = DispatchQueue(label: "com.argsment.Anywhere.UDPTransport", qos: .userInitiated)
-    private let stall = NWStallLatch()
 
-    package init(endpoint: NWEndpoint) {
-        connection = NWConnection(to: endpoint, using: .udp)
-        stall.watch(connection)
-        connection.start(queue: queue)
-    }
-
-    deinit {
-        connection.cancel()
-    }
-
-    package func cancel() {
-        connection.cancel()
-    }
-
-    package func send(_ datagram: Data) async throws {
-        let connection = connection
-        let stall = stall
-        try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-                connection.send(content: datagram, completion: .contentProcessed { error in
-                    if let error {
-                        continuation.resume(throwing: stall.failure(for: error, operation: .send))
-                    } else {
-                        continuation.resume()
-                    }
-                })
+    package init(candidates: [SocketAddress]) {
+        state = Mutex(State(phase: .failed(EHOSTUNREACH)))
+        state.withLock { state in
+            for candidate in candidates {
+                let descriptor = candidate.makeSocket(type: SOCK_DGRAM)
+                guard descriptor >= 0 else {
+                    state.phase = .failed(errno)
+                    continue
+                }
+                let code = candidate.connect(descriptor)
+                guard code == 0 else {
+                    close(descriptor)
+                    state.phase = .failed(code)
+                    continue
+                }
+                state.phase = .connected(SocketReadinessBridge(
+                    descriptor: descriptor,
+                    queue: queue,
+                    onReadable: { [weak self] in self?.handleReadable() },
+                    onWritable: {}
+                ))
+                return
             }
-        } onCancel: {
-            connection.cancel()
         }
     }
 
+    deinit {
+        cancel()
+    }
+
+    package func cancel() {
+        let pending: CheckedContinuation<Data, any Error>? = state.withLock { state in
+            if case .closed = state.phase { return nil }
+            if case .connected(let socket) = state.phase { socket.close() }
+            state.phase = .closed
+            let pending = state.pendingRead
+            state.pendingRead = nil
+            return pending
+        }
+        pending?.resume(throwing: CancellationError())
+    }
+
+    package func send(_ datagram: Data) async throws {
+        let failure: (any Error)? = state.withLock { state in
+            switch state.phase {
+            case .closed:
+                return CancellationError()
+            case .failed(let code):
+                return AnywhereError.socketFailure(code, operation: .send)
+            case .connected(let socket):
+                while true {
+                    let sent = datagram.withUnsafeBytes { Darwin.send(socket.descriptor, $0.baseAddress, $0.count, 0) }
+                    if sent >= 0 { return nil }
+                    let code = errno
+                    if code == EINTR { continue }
+                    if Self.droppedSendCodes.contains(code) { return nil }
+                    return AnywhereError.socketFailure(code, operation: .send)
+                }
+            }
+        }
+        if let failure { throw failure }
+    }
+
     package func receive() async throws -> Data {
-        let connection = connection
-        let stall = stall
-        return try await withTaskCancellationHandler {
+        try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, any Error>) in
-                connection.receiveMessage { content, _, _, error in
-                    if let error {
-                        continuation.resume(throwing: stall.failure(for: error, operation: .receive))
-                    } else {
-                        continuation.resume(returning: content ?? Data())
-                    }
+                if let immediate = submit(continuation) {
+                    continuation.resume(with: immediate)
                 }
             }
         } onCancel: {
-            connection.cancel()
+            cancel()
+        }
+    }
+
+    private func submit(_ continuation: CheckedContinuation<Data, any Error>) -> Result<Data, any Error>? {
+        state.withLock { state in
+            switch state.phase {
+            case .closed:
+                return .failure(CancellationError())
+            case .failed(let code):
+                return .failure(AnywhereError.socketFailure(code, operation: .receive))
+            case .connected(let socket):
+                if state.pendingRead == nil {
+                    switch Self.read(from: socket.descriptor, onlyIfAvailable: true) {
+                    case .content(let data):
+                        return .success(data)
+                    case .wouldBlock:
+                        break
+                    case .failed(let code):
+                        return .failure(AnywhereError.socketFailure(code, operation: .receive))
+                    }
+                }
+                state.pendingRead = continuation
+                socket.setReadInterest(true)
+                return nil
+            }
+        }
+    }
+
+    private func handleReadable() {
+        let resumption: (CheckedContinuation<Data, any Error>, Result<Data, any Error>)? = state.withLock { state in
+            guard case .connected(let socket) = state.phase else { return nil }
+            guard let pending = state.pendingRead else {
+                socket.setReadInterest(false)
+                return nil
+            }
+            let result: Result<Data, any Error>
+            switch Self.read(from: socket.descriptor, onlyIfAvailable: false) {
+            case .content(let data):
+                result = .success(data)
+            case .wouldBlock:
+                return nil
+            case .failed(let code):
+                result = .failure(AnywhereError.socketFailure(code, operation: .receive))
+            }
+            state.pendingRead = nil
+            socket.setReadInterest(false)
+            return (pending, result)
+        }
+        guard let (continuation, result) = resumption else { return }
+        continuation.resume(with: result)
+    }
+
+    private static func read(from descriptor: Int32, onlyIfAvailable: Bool) -> ReadOutcome {
+        let available = Int(SocketAddress.option(descriptor, SOL_SOCKET, SO_NREAD))
+        if available == 0, onlyIfAvailable { return .wouldBlock }
+        var datagram = Data(count: max(1, available))
+        while true {
+            let count = datagram.withUnsafeMutableBytes { Darwin.recv(descriptor, $0.baseAddress, $0.count, 0) }
+            if count >= 0 {
+                datagram.count = count
+                return .content(datagram)
+            }
+            let code = errno
+            if code == EINTR { continue }
+            if code == EAGAIN { return .wouldBlock }
+            return .failed(code)
         }
     }
 }
