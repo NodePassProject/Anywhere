@@ -25,6 +25,12 @@ package nonisolated struct RequestOrigin: Hashable, Sendable {
     }
 }
 
+package nonisolated enum SourceLocality: Sendable {
+    case local
+    case neighbor
+    case foreign
+}
+
 package nonisolated struct RequestSource: Sendable {
     package enum Process: Sendable {
         case unresolved
@@ -33,10 +39,20 @@ package nonisolated struct RequestSource: Sendable {
 
     package let origin: RequestOrigin
     package var process: Process
+    package let locality: SourceLocality
+
+    package var isRemote: Bool { locality != .local }
 
     package init(origin: RequestOrigin, process: Process = .unresolved) {
         self.origin = origin
         self.process = process
+        self.locality = .local
+    }
+
+    package init(origin: RequestOrigin, remote locality: SourceLocality) {
+        self.origin = origin
+        self.process = .resolved(nil)
+        self.locality = locality
     }
 
     package var resolvedProcess: TunnelRequestProcess? {

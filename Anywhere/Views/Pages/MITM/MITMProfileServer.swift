@@ -140,7 +140,7 @@ actor MITMProfileServer {
                 if message.metadata.endOfStream { return }
             }
         } catch {
-            logger.report("[MITM] Profile server connection failed", error: error)
+            logger.report(.mitm, "Profile server connection failed", error: error)
         }
     }
 
@@ -259,7 +259,7 @@ nonisolated private final class LegacyMITMProfileListener: Sendable {
                 return
             }
             if let error {
-                logger.report("[MITM] Profile server connection failed", error: error)
+                logger.report(.mitm, "Profile server connection failed", error: error)
                 connection.cancel()
                 return
             }

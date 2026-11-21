@@ -360,7 +360,7 @@ package nonisolated final class QUICTLSHandler: QUICTLSProvider {
         case TLSHandshakeType.finished:            return processServerFinished(body)
         case TLSHandshakeType.newSessionTicket:    return processNewSessionTicket(body)
         default:
-            logger.warning("[QUIC-TLS] Unknown handshake message: \(msgType)")
+            logger.warning(.quicTLS, "Unknown handshake message: \(msgType)")
             return .success
         }
     }

@@ -121,7 +121,7 @@ package nonisolated final class WebSocketConnection: Sendable {
         do {
             try await transport.send(requestData)
         } catch {
-            throw AnywhereError.capture(error, context: "WebSocket upgrade request")
+            throw error.traced(LogScope(.webSocket), "upgrade request")
         }
 
         try await receiveUpgradeResponse()
@@ -133,7 +133,7 @@ package nonisolated final class WebSocketConnection: Sendable {
             do {
                 chunk = try await transport.receive()
             } catch {
-                throw AnywhereError.capture(error, context: "WebSocket upgrade response")
+                throw error.traced(LogScope(.webSocket), "upgrade response")
             }
 
             guard case .bytes(let data) = chunk, !data.isEmpty else {

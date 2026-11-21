@@ -10,8 +10,6 @@ import AVFoundation
 import AnywhereCore
 import AnywhereData
 
-nonisolated private let logger = AnywhereLogger(category: "DIQRScanner")
-
 fileprivate struct CameraProperties {
     var session: AVCaptureSession = .init()
     var output: AVCaptureMetadataOutput = .init()
@@ -99,7 +97,6 @@ fileprivate struct DIQRScannerView: View {
             let topOffset: CGFloat = haveDynamicIsland ? (11 + max((safeArea.top - 59), 0)) : (isExpanding ? safeArea.top : -50)
             
             let expandedWidth: CGFloat = min(size.width - 30, size.height - 30, 400)
-            /// For making it square
             let expandedHeight: CGFloat = min(size.width - 30, size.height - 30, 400)
             
             ZStack(alignment: .top) {
@@ -305,7 +302,6 @@ fileprivate struct CameraLayerView: UIViewRepresentable {
                 let output = parent.camera.output
                 
                 guard !session.isRunning else { return }
-                /// Virtual multi-camera device auto-switches to ultra-wide for macro when close.
                 let discovery = AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInTripleCamera, .builtInDualCamera, .builtInWideAngleCamera], mediaType: .video, position: .back)
                 guard let device = discovery.devices.first else {
                     return
@@ -323,7 +319,6 @@ fileprivate struct CameraLayerView: UIViewRepresentable {
                 output.setMetadataObjectsDelegate(self, queue: .main)
                 session.commitConfiguration()
 
-                /// Set zoom AFTER configuration, otherwise commitConfiguration resets it; engages the telephoto lens.
                 try device.lockForConfiguration()
                 let switchOverFactors = device.virtualDeviceSwitchOverVideoZoomFactors
                 if let telephotoZoom = switchOverFactors.last?.doubleValue {
@@ -335,9 +330,7 @@ fileprivate struct CameraLayerView: UIViewRepresentable {
                 Task.detached(priority: .background) {
                     session.startRunning()
                 }
-            } catch {
-                logger.report("[QR] Camera configuration failed", error: error)
-            }
+            } catch {}
         }
         
         func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput metadataObjects: [AVMetadataObject], from connection: AVCaptureConnection) {

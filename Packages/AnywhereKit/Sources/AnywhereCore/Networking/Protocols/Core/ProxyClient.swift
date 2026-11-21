@@ -136,10 +136,14 @@ package nonisolated final class ProxyClient: Sendable {
     }
     
     package func dial(_ request: ProxyRequest) async throws -> ProxyConnection {
-        try await withOutboundMetrics {
-            try await self.deliver {
-                try await self.connectThroughChainIfNeeded(request)
+        do {
+            return try await withOutboundMetrics {
+                try await self.deliver {
+                    try await self.connectThroughChainIfNeeded(request)
+                }
             }
+        } catch {
+            throw error.traced(LogScope(configuration.outboundProtocol.wire), "dial", subject: configuration.name)
         }
     }
 

@@ -991,7 +991,7 @@ package nonisolated final class XHTTPH2Multiplexer: XHTTPXMUXMultiplexerPoolable
         do {
             try await transport.send(initData)
         } catch {
-            throw AnywhereError.proxy(.xhttp, .handshakeFailed(detail: "shared H2 preface: \(error.localizedDescription)"))
+            throw error.traced(LogScope(.xhttp), "shared H2 preface")
         }
 
         while true {
@@ -999,7 +999,7 @@ package nonisolated final class XHTTPH2Multiplexer: XHTTPXMUXMultiplexerPoolable
             do {
                 f = try await frameReader.readFrame()
             } catch {
-                throw AnywhereError.proxy(.xhttp, .handshakeFailed(detail: "shared H2 settings read: \(error.localizedDescription)"))
+                throw error.traced(LogScope(.xhttp), "shared H2 settings read")
             }
             switch f.type {
             case XHTTPConnection.h2FrameSettings where f.flags & XHTTPConnection.h2FlagAck == 0:

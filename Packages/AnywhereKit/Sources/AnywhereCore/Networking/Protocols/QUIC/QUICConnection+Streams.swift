@@ -54,7 +54,7 @@ extension QUICConnectionCore {
         pendingDatagrams.removeFirst(overflow)
         if !didWarnDatagramOverflow {
             didWarnDatagramOverflow = true
-            logger.warning("[QUIC] \(host): Datagram queue full")
+            logger.warning(.quic, "Datagram queue full", subject: host)
         }
         let overflowError = AnywhereError.quic(.connectionFailed(detail: "Datagram send queue overflowed"))
         for d in dropped { d.latch?.settle(overflowError) }

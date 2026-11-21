@@ -59,7 +59,7 @@ package nonisolated enum AWCore {
             if let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Identifier.appGroupSuite) {
                 return container
             }
-            logger.error("[AWCore] App Group container unavailable; falling back to Application Support")
+            logger.error(.awCore, "App Group container unavailable; falling back to Application Support")
             return URL.applicationSupportDirectory.appendingPathComponent(Identifier.bundle, isDirectory: true)
         }()
     }
@@ -131,6 +131,7 @@ package nonisolated enum AWCore {
         case experimentalEnabled
         case fallbackDNSMode
         case fallbackDNSServer
+        case gatewayModeEnabled
         case hideVPNIcon
         case homeColorScheme
         case hostMappings
@@ -369,6 +370,14 @@ package nonisolated enum AWCore {
 
     package static func setTunnelExcludeDeviceCommunication(_ value: Bool) {
         store.set(value, forKey: .tunnelExcludeDeviceCommunication)
+    }
+
+    package static func getGatewayModeEnabled() -> Bool {
+        store.bool(forKey: .gatewayModeEnabled)
+    }
+
+    package static func setGatewayModeEnabled(_ value: Bool) {
+        store.set(value, forKey: .gatewayModeEnabled)
     }
 
     package static func getTunnelIncludedRoutes() -> [String] {
@@ -684,7 +693,7 @@ package nonisolated enum AWCore {
             try write(data, to: routingDataURL)
             store.removeObject(forKey: "routingData")
         } catch {
-            logger.report(AnywhereError.store(.saveFailed(.routingPayload, underlying: error)))
+            logger.report(.store, error: AnywhereError.store(.saveFailed(.routingPayload, underlying: error)))
         }
     }
 
@@ -696,7 +705,7 @@ package nonisolated enum AWCore {
         do {
             try write(data, to: mitmDataURL)
         } catch {
-            logger.report(AnywhereError.store(.saveFailed(.mitmPayload, underlying: error)))
+            logger.report(.store, error: AnywhereError.store(.saveFailed(.mitmPayload, underlying: error)))
         }
     }
 

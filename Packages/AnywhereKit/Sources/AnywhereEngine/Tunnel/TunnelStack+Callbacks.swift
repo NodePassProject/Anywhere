@@ -53,8 +53,18 @@ extension TunnelStack {
         )
     }
 
+    package nonisolated func requestSource(for origin: RequestOrigin) -> RequestSource {
+        let locality = sourceClassifier.locality(of: origin.source.address)
+        return locality == .local ? RequestSource(origin: origin) : RequestSource(origin: origin, remote: locality)
+    }
+
+    package nonisolated func admits(_ source: RequestSource) -> Bool {
+        source.locality != .foreign || !gatewayEnabled
+    }
+
     package nonisolated func sourceForRouting(_ origin: RequestOrigin) async -> RequestSource {
-        guard domainRouter.hasProcessRules else { return RequestSource(origin: origin) }
+        let source = requestSource(for: origin)
+        guard case .unresolved = source.process, domainRouter.hasProcessRules else { return source }
         return RequestSource(origin: origin, process: .resolved(await processResolver.process(for: origin)))
     }
 
@@ -68,7 +78,7 @@ extension TunnelStack {
     nonisolated private func recordRejectedSYN(from source: IPEndpoint, to destination: IPEndpoint) {
         let ip = destination.address.description
         requestLog.record(
-            source: RequestSource(origin: RequestOrigin(transport: .tcp, source: source, destination: destination)),
+            source: requestSource(for: RequestOrigin(transport: .tcp, source: source, destination: destination)),
             protocol: .tcp,
             host: connectionRouter.syntheticAddressPool.lookup(ip: ip)?.domain ?? ip,
             port: destination.port,
@@ -108,6 +118,10 @@ extension TunnelStack {
         generation: UInt64
     ) -> TCPConnection? {
         guard dataPlaneUp, dataPlaneGeneration.load(ordering: .acquiring) == generation, let defaultConfiguration = configuration else {
+            pending.reject(); return nil
+        }
+        guard admits(source) else {
+            logger.warning(.gateway, "Rejected a connection from outside the local network")
             pending.reject(); return nil
         }
         let dstIPString = pending.destination.address.description

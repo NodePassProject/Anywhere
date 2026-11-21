@@ -445,7 +445,7 @@ package nonisolated final class AnyTLSMultiplexer: Multiplexer, Sendable {
             if let v = map["v"], let parsed = UInt8(v) {
                 state.withLock { $0.peerVersion = parsed }
             } else {
-                logger.warning("[AnyTLS] Invalid server settings: \(map)")
+                logger.warning(.anyTLS, "Invalid server settings: \(map)")
             }
 
         case AnyTLSProtocol.cmdAlert:
@@ -456,7 +456,7 @@ package nonisolated final class AnyTLSMultiplexer: Multiplexer, Sendable {
             if let new = AnyTLSPaddingScheme.parse(payload) {
                 state.withLock { $0.padding = new }
             } else {
-                logger.warning("[AnyTLS] Invalid padding scheme")
+                logger.warning(.anyTLS, "Invalid padding scheme")
             }
 
         case AnyTLSProtocol.cmdHeartRequest:
@@ -467,7 +467,7 @@ package nonisolated final class AnyTLSMultiplexer: Multiplexer, Sendable {
             break
 
         default:
-            logger.warning("[AnyTLS] Unknown command: \(cmd)")
+            logger.warning(.anyTLS, "Unknown command: \(cmd)")
         }
     }
 

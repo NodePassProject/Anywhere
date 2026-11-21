@@ -25,7 +25,7 @@ extension XHTTPConnection {
             do {
                 try await download.send(initData)
             } catch {
-                throw AnywhereError.proxy(.xhttp, .handshakeFailed(detail: "H2 upload setup send failed: \(error.localizedDescription)"))
+                throw error.traced(LogScope(.xhttp), "H2 upload setup send")
             }
             try await processInitialServerFrames()
             startH2UploadPump()
@@ -36,7 +36,7 @@ extension XHTTPConnection {
             do {
                 try await download.send(initData)
             } catch {
-                throw AnywhereError.proxy(.xhttp, .handshakeFailed(detail: "H2 download setup send failed: \(error.localizedDescription)"))
+                throw error.traced(LogScope(.xhttp), "H2 download setup send")
             }
             try await processInitialServerFrames()
 
@@ -55,7 +55,7 @@ extension XHTTPConnection {
             do {
                 try await download.send(initData)
             } catch {
-                throw AnywhereError.proxy(.xhttp, .handshakeFailed(detail: "H2 setup send failed: \(error.localizedDescription)"))
+                throw error.traced(LogScope(.xhttp), "H2 setup send")
             }
             try await processInitialServerFrames()
         }
@@ -111,7 +111,7 @@ extension XHTTPConnection {
             do {
                 frame = try await h2FrameReader.readFrame()
             } catch {
-                throw AnywhereError.proxy(.xhttp, .handshakeFailed(detail: "H2 setup read failed: \(error.localizedDescription)"))
+                throw error.traced(LogScope(.xhttp), "H2 setup read")
             }
 
             switch frame.type {

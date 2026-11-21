@@ -148,7 +148,7 @@ package nonisolated struct TCPConnectionTable {
     }
 
     package mutating func removeAll() {
-        for connection in connections.values { connection.closeActivityRecord() }
+        for connection in connections.values { connection.closeRequestRecord() }
         connections.removeAll()
     }
 }
@@ -246,7 +246,7 @@ package actor TunnelStack {
         let old = phase
         guard TunnelPhase.transition(&phase, to: new) else {
             if new != .starting {
-                logger.error("[TunnelStack] Invalid transition: \(old) → \(new)")
+                logger.error(.tunnelStack, "Invalid transition: \(old) → \(new)")
             }
             return false
         }
@@ -300,13 +300,14 @@ package actor TunnelStack {
 
     private let logEntries = Mutex<[TunnelLogEntry]>([])
 
-    package nonisolated func appendLog(_ message: String, level: TunnelLogLevel) {
+    package nonisolated func appendLog(_ event: LogEvent) {
         let now = CFAbsoluteTimeGetCurrent()
+        let entry = TunnelLogEntry(timestamp: now, event: event)
         logEntries.withLock { entries in
-            if let index = entries.lastIndex(where: { $0.level == level && $0.message == message }) {
+            if let index = entries.lastIndex(where: { $0.isRepeat(of: entry) }) {
                 entries.remove(at: index)
             }
-            entries.append(TunnelLogEntry(timestamp: now, level: level, message: message))
+            entries.append(entry)
             Self.compactLogs(&entries, now: now)
         }
     }
@@ -414,6 +415,13 @@ package actor TunnelStack {
         _reflectionEnabled.store(settings.reflectionEnabled, ordering: .relaxed)
     }
 
+    private let _gatewayEnabled = Atomic<Bool>(false)
+    package nonisolated var gatewayEnabled: Bool { _gatewayEnabled.load(ordering: .relaxed) }
+
+    package func publishGatewayEnabled() {
+        _gatewayEnabled.store(settings.gatewayEnabled, ordering: .relaxed)
+    }
+
     package struct UDPFlowKey: Hashable, CustomStringConvertible {
         package let source: IPEndpoint
         package let destination: IPEndpoint
@@ -435,14 +443,13 @@ package actor TunnelStack {
     package nonisolated let domainRouter: DomainRouter
 
     package nonisolated let processResolver: SourceProcessResolver
+    package nonisolated let sourceClassifier = SourceClassifier()
     package nonisolated let requestLog: RequestLog
-    
-    package nonisolated let tcpActivity = ActivityPool(capacity: TunnelConstants.tcpActivityPoolCapacity)
-    package nonisolated let udpActivity = ActivityPool(capacity: TunnelConstants.udpActivityPoolCapacity)
+    package nonisolated let remoteDevices: RemoteDeviceRegistry
 
     package nonisolated let tcpBufferLedger = TCPBufferLedger(budget: TunnelConstants.tcpGlobalBufferBudget)
 
-    package nonisolated let tcpPressureLog = Mutex(PressureEventThrottle(message: "[TCP] Connection table full"))
+    package nonisolated let tcpPressureLog = Mutex(PressureEventThrottle(scope: .tcp, message: "Connection table full"))
     package nonisolated let tcpConnections = Mutex(TCPConnectionTable())
 
     package nonisolated func removeTCPConnection(_ id: ObjectIdentifier) {
@@ -461,7 +468,9 @@ package actor TunnelStack {
         self.connectionRouter = ConnectionRouter(syntheticAddressPool: syntheticAddressPool, domainRouter: domainRouter)
         let processResolver = SourceProcessResolver()
         self.processResolver = processResolver
-        self.requestLog = RequestLog(processResolver: processResolver)
+        let remoteDevices = RemoteDeviceRegistry()
+        self.remoteDevices = remoteDevices
+        self.requestLog = RequestLog(processResolver: processResolver, remoteDevices: remoteDevices)
         let (commandStream, commandContinuation) = AsyncStream.makeStream(of: UDPPlaneCommand.self)
         self.planeCommands = commandStream
         self.planeCommandContinuation = commandContinuation
@@ -523,6 +532,7 @@ package actor TunnelStack {
 
         publishUDPConfig()
         publishReflectionEnabled()
+        publishGatewayEnabled()
         publishOutboundRoutingContext(configuration: configuration)
 
         if proxyMode == .rule {
@@ -565,7 +575,7 @@ package actor TunnelStack {
             _mitmLeafCache.withLock { $0 = nil }
         }
         guard mitmCertificateStore.isCATrusted() else {
-            logger.error("[MITM] Root certificate not trusted")
+            logger.error(.mitm, "Root certificate not trusted")
             _mitmEnabled.store(false, ordering: .relaxed)
             mitmPolicy.reset()
             return

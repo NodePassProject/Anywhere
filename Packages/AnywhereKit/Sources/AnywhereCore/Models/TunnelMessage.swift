@@ -13,7 +13,7 @@ package nonisolated enum TunnelMessage: Codable, Sendable {
     case resetStats
     case fetchLogs
     case fetchRequests
-    case fetchActivity(TunnelActivityProtocol)
+    case fetchRemoteDevices
 }
 
 // MARK: - Active Configuration
@@ -121,11 +121,11 @@ package nonisolated struct RequestsResponse: Codable, Sendable {
     }
 }
 
-package nonisolated struct ActivityResponse: Codable, Sendable {
-    package var entries: [TunnelActivityEntry]
+package nonisolated struct RemoteDevicesResponse: Codable, Sendable {
+    package var devices: [TunnelRemoteDevice]
 
-    package init(entries: [TunnelActivityEntry]) {
-        self.entries = entries
+    package init(devices: [TunnelRemoteDevice]) {
+        self.devices = devices
     }
 }
 
@@ -168,13 +168,56 @@ package nonisolated struct TunnelLogEntry: Codable, Sendable, Hashable {
     package var id: UUID = UUID()
     package var timestamp: TimeInterval
     package var level: TunnelLogLevel
+    package var scope: String?
+    package var subject: String?
     package var message: String
+    package var cause: String?
+    package var requestID: UUID?
 
-    package init(id: UUID = UUID(), timestamp: TimeInterval, level: TunnelLogLevel, message: String) {
+    package init(
+        id: UUID = UUID(),
+        timestamp: TimeInterval,
+        level: TunnelLogLevel,
+        scope: String? = nil,
+        subject: String? = nil,
+        message: String,
+        cause: String? = nil,
+        requestID: UUID? = nil
+    ) {
         self.id = id
         self.timestamp = timestamp
         self.level = level
+        self.scope = scope
+        self.subject = subject
         self.message = message
+        self.cause = cause
+        self.requestID = requestID
+    }
+
+    package init(timestamp: TimeInterval, event: LogEvent) {
+        let level: TunnelLogLevel = switch event.level {
+        case .debug, .info: .info
+        case .warning: .warning
+        case .error: .error
+        }
+        self.init(
+            timestamp: timestamp,
+            level: level,
+            scope: event.scope.rawValue,
+            subject: event.subject,
+            message: event.message ?? "",
+            cause: event.cause,
+            requestID: event.request
+        )
+    }
+
+    package var line: String {
+        LogEvent.line(scope: scope, subject: subject, message: message, cause: cause)
+    }
+
+    package func isRepeat(of other: TunnelLogEntry) -> Bool {
+        level == other.level && scope == other.scope && subject == other.subject
+            && message == other.message && cause == other.cause
     }
 }
 
@@ -188,24 +231,87 @@ package nonisolated struct TunnelRequestEntry: Codable, Sendable, Hashable {
     package var id: UUID = UUID()
     package var timestamp: TimeInterval
     package var process: TunnelRequestProcess? = nil
+    package var device: String? = nil
     package var `protocol`: TunnelRequestProtocol
     package var host: String
     package var port: UInt16
     package var routeTarget: RouteTarget
     package var ruleSetName: String? = nil
     package var defaultRouteTarget: RouteTarget? = nil
+    package var state: TunnelRequestState = .closed
+    package var endedAt: TimeInterval? = nil
+    package var bytesIn: Int64 = 0
+    package var bytesOut: Int64 = 0
+    package var closeReason: TunnelRequestCloseReason? = nil
+    package var closeDetail: String? = nil
 
-    package init(id: UUID = UUID(), timestamp: TimeInterval, process: TunnelRequestProcess? = nil, `protocol`: TunnelRequestProtocol, host: String, port: UInt16, routeTarget: RouteTarget, ruleSetName: String? = nil, defaultRouteTarget: RouteTarget? = nil) {
+    package init(
+        id: UUID = UUID(),
+        timestamp: TimeInterval,
+        process: TunnelRequestProcess? = nil,
+        device: String? = nil,
+        `protocol`: TunnelRequestProtocol,
+        host: String,
+        port: UInt16,
+        routeTarget: RouteTarget,
+        ruleSetName: String? = nil,
+        defaultRouteTarget: RouteTarget? = nil,
+        state: TunnelRequestState = .closed,
+        endedAt: TimeInterval? = nil,
+        bytesIn: Int64 = 0,
+        bytesOut: Int64 = 0,
+        closeReason: TunnelRequestCloseReason? = nil,
+        closeDetail: String? = nil
+    ) {
         self.id = id
         self.timestamp = timestamp
         self.process = process
+        self.device = device
         self.protocol = `protocol`
         self.host = host
         self.port = port
         self.routeTarget = routeTarget
         self.ruleSetName = ruleSetName
         self.defaultRouteTarget = defaultRouteTarget
+        self.state = state
+        self.endedAt = endedAt
+        self.bytesIn = bytesIn
+        self.bytesOut = bytesOut
+        self.closeReason = closeReason
+        self.closeDetail = closeDetail
     }
+
+    package init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        timestamp = try c.decode(TimeInterval.self, forKey: .timestamp)
+        process = try c.decodeIfPresent(TunnelRequestProcess.self, forKey: .process)
+        device = try c.decodeIfPresent(String.self, forKey: .device)
+        `protocol` = try c.decode(TunnelRequestProtocol.self, forKey: .protocol)
+        host = try c.decode(String.self, forKey: .host)
+        port = try c.decode(UInt16.self, forKey: .port)
+        routeTarget = try c.decode(RouteTarget.self, forKey: .routeTarget)
+        ruleSetName = try c.decodeIfPresent(String.self, forKey: .ruleSetName)
+        defaultRouteTarget = try c.decodeIfPresent(RouteTarget.self, forKey: .defaultRouteTarget)
+        state = try c.decodeIfPresent(TunnelRequestState.self, forKey: .state) ?? .closed
+        endedAt = try c.decodeIfPresent(TimeInterval.self, forKey: .endedAt)
+        bytesIn = try c.decodeIfPresent(Int64.self, forKey: .bytesIn) ?? 0
+        bytesOut = try c.decodeIfPresent(Int64.self, forKey: .bytesOut) ?? 0
+        closeReason = (try? c.decodeIfPresent(TunnelRequestCloseReason.self, forKey: .closeReason)) ?? nil
+        closeDetail = try c.decodeIfPresent(String.self, forKey: .closeDetail)
+    }
+}
+
+package nonisolated enum TunnelRequestState: String, Codable, Sendable, Hashable {
+    case connecting
+    case established
+    case closed
+}
+
+package nonisolated enum TunnelRequestCloseReason: String, Codable, Sendable, Hashable {
+    case failed
+    case idleTimeout
+    case pressure
 }
 
 package nonisolated struct TunnelRequestProcess: Codable, Sendable, Hashable {
@@ -232,47 +338,38 @@ package nonisolated struct TunnelRequestProcess: Codable, Sendable, Hashable {
     }
 }
 
+package nonisolated struct TunnelRemoteDevice: Codable, Sendable, Hashable, Identifiable {
+    package var address: String
+    package var hardwareAddress: String?
+    package var connectionCount: Int
+    package var bytesIn: Int64
+    package var bytesOut: Int64
+    package var firstSeen: TimeInterval
+    package var lastActive: TimeInterval
+
+    package init(
+        address: String,
+        hardwareAddress: String? = nil,
+        connectionCount: Int,
+        bytesIn: Int64,
+        bytesOut: Int64,
+        firstSeen: TimeInterval,
+        lastActive: TimeInterval
+    ) {
+        self.address = address
+        self.hardwareAddress = hardwareAddress
+        self.connectionCount = connectionCount
+        self.bytesIn = bytesIn
+        self.bytesOut = bytesOut
+        self.firstSeen = firstSeen
+        self.lastActive = lastActive
+    }
+
+    package var id: String { address }
+}
+
 package nonisolated enum TunnelRequestProtocol: String, Codable, Sendable, Hashable {
     case tcp
     case udp
     case unknown
-}
-
-package nonisolated struct TunnelActivityEntry: Codable, Sendable, Hashable {
-    package var id: UUID
-    package var host: String
-    package var port: UInt16
-    package var routeTarget: RouteTarget
-    package var defaultRouteTarget: RouteTarget
-    package var ruleSetName: String?
-    package var state: TunnelActivityState
-    package var startedAt: TimeInterval
-    package var endedAt: TimeInterval?
-    package var bytesIn: Int64
-    package var bytesOut: Int64
-
-    package init(id: UUID, host: String, port: UInt16, routeTarget: RouteTarget, defaultRouteTarget: RouteTarget, ruleSetName: String? = nil, state: TunnelActivityState, startedAt: TimeInterval, endedAt: TimeInterval? = nil, bytesIn: Int64, bytesOut: Int64) {
-        self.id = id
-        self.host = host
-        self.port = port
-        self.routeTarget = routeTarget
-        self.defaultRouteTarget = defaultRouteTarget
-        self.ruleSetName = ruleSetName
-        self.state = state
-        self.startedAt = startedAt
-        self.endedAt = endedAt
-        self.bytesIn = bytesIn
-        self.bytesOut = bytesOut
-    }
-}
-
-package nonisolated enum TunnelActivityState: String, Codable, Sendable, Hashable {
-    case connecting
-    case established
-    case closed
-}
-
-package nonisolated enum TunnelActivityProtocol: String, Codable, Sendable, Hashable {
-    case tcp
-    case udp
 }

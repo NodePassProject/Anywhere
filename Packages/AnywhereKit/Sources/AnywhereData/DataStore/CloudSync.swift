@@ -99,7 +99,7 @@ package actor CloudSync {
         do {
             try await engine.fetchChanges()
         } catch {
-            logger.report("[Sync] Fetch failed", error: error)
+            logger.report(.sync, "Fetch failed", error: error)
             return
         }
         guard engine === self.engine, !zoneFetchFailed else { return }
@@ -164,7 +164,7 @@ package actor CloudSync {
         var deletes: [SyncItemRef] = []
         for modification in event.modifications {
             guard let item = Self.remoteItem(from: modification.record) else {
-                logger.error("[Sync] Unreadable record: \(modification.record.recordID.recordName)")
+                logger.error(.sync, "Unreadable record: \(modification.record.recordID.recordName)")
                 continue
             }
             saves.append(item)
@@ -204,17 +204,17 @@ package actor CloudSync {
                 fieldUpdates.append((ref, nil))
                 engine.state.add(pendingRecordZoneChanges: [.saveRecord(recordID)])
             case .quotaExceeded:
-                logger.error("[Sync] iCloud quota exceeded")
+                logger.error(.sync, "iCloud quota exceeded")
                 engine.state.add(pendingRecordZoneChanges: [.saveRecord(recordID)])
             default:
                 if !Self.isTransient(failure.error) {
-                    logger.report("[Sync] \(recordID.recordName) save failed", error: failure.error)
+                    logger.report(.sync, "\(recordID.recordName) save failed", error: failure.error)
                 }
             }
         }
         store.storeSystemFields(fieldUpdates)
         for (recordID, error) in event.failedRecordDeletes where !Self.isTransient(error) {
-            logger.report("[Sync] \(recordID.recordName) delete failed", error: error)
+            logger.report(.sync, "\(recordID.recordName) delete failed", error: error)
         }
         guard !conflicts.isEmpty else { return }
         scheduleReload(store.applyRemote(saves: conflicts, deletes: []))
@@ -318,7 +318,7 @@ package actor CloudSync {
         do {
             try JSONEncoder().encode(state).write(to: url, options: .atomic)
         } catch {
-            logger.report("[Sync] Engine state save failed", error: error)
+            logger.report(.sync, "Engine state save failed", error: error)
         }
     }
 

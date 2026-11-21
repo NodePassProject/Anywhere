@@ -21,7 +21,6 @@ package nonisolated enum AnywhereError: Error {
     case transport(Transport)
     case tls(TLS)
     case tunnel(Tunnel)
-    case wrapped(context: String, underlying: any Error)
     
     // MARK: Certificate
 
@@ -284,7 +283,7 @@ package nonisolated enum AnywhereError: Error {
 
 nonisolated extension AnywhereError: LocalizedError {
     package var errorDescription: String? {
-        domainTag.isEmpty ? conciseDescription : "\(domainTag): \(conciseDescription)"
+        scope.map { "\($0.rawValue): \(conciseDescription)" } ?? conciseDescription
     }
 
     package var conciseDescription: String {
@@ -302,29 +301,24 @@ nonisolated extension AnywhereError: LocalizedError {
         case .subscription(let f): f.failureDescription
         case .tunnel(let f): f.failureDescription
         case .diagnostics(let f): f.failureDescription
-        case .wrapped(let context, let underlying): "\(context): \(Self.describe(underlying))"
         }
     }
 
-    package var logLine: String {
-        domainTag.isEmpty ? conciseDescription : "[\(domainTag)] \(conciseDescription)"
-    }
-
-    private var domainTag: String {
+    package var scope: LogScope? {
         switch self {
-        case .dns: "DNS"
-        case .transport: "Transport"
-        case .tls: "TLS"
-        case .quic: "QUIC"
-        case .proxy(let wire, _): wire.rawValue
-        case .routing: "Routing"
-        case .mitm: "MITM"
-        case .certificate: "Certificate"
-        case .store: "Store"
-        case .parse: "Parse"
-        case .tunnel: "Tunnel"
-        case .diagnostics: "Diagnostics"
-        case .subscription, .wrapped: ""
+        case .dns: .dns
+        case .transport: .transport
+        case .tls: .tls
+        case .quic: .quic
+        case .proxy(let wire, _): LogScope(rawValue: wire.rawValue)
+        case .routing: .routing
+        case .mitm: .mitm
+        case .certificate: .certificate
+        case .store: .store
+        case .parse: .parse
+        case .tunnel: .tunnel
+        case .diagnostics: .diagnostics
+        case .subscription: nil
         }
     }
 }
@@ -649,12 +643,11 @@ nonisolated extension AnywhereError {
 
     package var underlyingError: (any Error)? {
         switch self {
-        case .wrapped(_, let e),
-             .certificate(.buildFailed(let e)),
-             .store(.loadFailed(_, let e)), .store(.saveFailed(_, let e)), .store(.syncFailed(let e)),
-             .subscription(.fetchFailed(let e)),
-             .tunnel(.settingsApplyFailed(let e)), .tunnel(.ipcFailed(let e)):
-            e
+        case .certificate(.buildFailed(let error)),
+             .store(.loadFailed(_, let error)), .store(.saveFailed(_, let error)), .store(.syncFailed(let error)),
+             .subscription(.fetchFailed(let error)),
+             .tunnel(.settingsApplyFailed(let error)), .tunnel(.ipcFailed(let error)):
+            error
         default:
             nil
         }
@@ -675,19 +668,17 @@ nonisolated extension AnywhereError {
     }
 }
 
-// MARK: - Capture & Interop
+// MARK: - Interop
 
 nonisolated extension AnywhereError {
-    package static func capture(_ error: any Error, context: @autoclosure () -> String) -> any Error {
-        switch error {
-        case is CancellationError, is AnywhereError: error
-        default: AnywhereError.wrapped(context: context(), underlying: error)
-        }
+    package static func root(of error: any Error) -> AnywhereError? {
+        ((error as? TracedError)?.root ?? error) as? AnywhereError
     }
 
     package static func describe(_ error: any Error) -> String {
         switch error {
         case let error as AnywhereError: error.conciseDescription
+        case let error as TracedError: error.chainDescription
         case is CancellationError: "cancelled"
         default: error.localizedDescription
         }
@@ -702,6 +693,7 @@ nonisolated extension AnywhereError {
     package static func logLevel(of error: any Error) -> AnywhereLogger.Level? {
         switch error {
         case let error as AnywhereError: error.logLevel
+        case let error as TracedError: logLevel(of: error.root) ?? .error
         case is CancellationError: nil
         case let error as URLError where error.code == .cancelled: nil
         default: .error
@@ -717,18 +709,42 @@ nonisolated extension AnywhereError {
         if case AnywhereError.transport(.terminated) = error { return true }
         return false
     }
+
+    package static func isSignal(_ error: any Error) -> Bool {
+        logLevel(of: error) == nil && !isPeerClose(error)
+    }
 }
 
 // MARK: - AnywhereLogger Coordination
 
 nonisolated extension AnywhereLogger {
-    package func report(_ message: @autoclosure () -> String, error: any Error) {
+    package func report(
+        _ scope: LogScope,
+        _ message: @autoclosure () -> String? = nil,
+        subject: @autoclosure () -> String? = nil,
+        error: any Error,
+        atMost ceiling: Level = .error,
+        request: UUID? = nil
+    ) {
         guard let level = AnywhereError.logLevel(of: error) else { return }
-        log("\(message()): \(AnywhereError.logDescription(error))", level: level)
+        log(
+            LogEvent(
+                level: min(level, ceiling),
+                scope: scope,
+                subject: subject(),
+                message: message(),
+                cause: AnywhereError.cause(of: error, reportedIn: scope),
+                request: request
+            )
+        )
     }
+}
 
-    package func report(_ error: any Error) {
-        guard let level = AnywhereError.logLevel(of: error) else { return }
-        log((error as? AnywhereError)?.logLine ?? AnywhereError.describe(error), level: level)
+nonisolated extension AnywhereError {
+    package static func cause(of error: any Error, reportedIn scope: LogScope) -> String {
+        if let error = error as? AnywhereError, error.scope == scope {
+            return error.conciseDescription
+        }
+        return logDescription(error)
     }
 }

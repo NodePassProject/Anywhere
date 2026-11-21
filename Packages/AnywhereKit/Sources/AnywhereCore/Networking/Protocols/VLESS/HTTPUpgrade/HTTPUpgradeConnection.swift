@@ -106,7 +106,7 @@ package nonisolated final class HTTPUpgradeConnection: Sendable {
         do {
             try await transport.send(requestData)
         } catch {
-            throw AnywhereError.capture(error, context: "HTTPUpgrade request")
+            throw error.traced(LogScope(.httpUpgrade), "request")
         }
 
         try await receiveUpgradeResponse()
@@ -118,7 +118,7 @@ package nonisolated final class HTTPUpgradeConnection: Sendable {
             do {
                 chunk = try await transport.receive()
             } catch {
-                throw AnywhereError.capture(error, context: "HTTPUpgrade response")
+                throw error.traced(LogScope(.httpUpgrade), "response")
             }
 
             guard case .bytes(let data) = chunk, !data.isEmpty else {

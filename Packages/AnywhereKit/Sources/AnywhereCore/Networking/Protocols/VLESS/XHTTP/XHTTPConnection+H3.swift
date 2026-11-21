@@ -19,11 +19,9 @@ extension XHTTPConnection {
 
         switch role {
         case .downloadOnly:
-            // Download leg of a detached multiplexer; the upload POST lives on a separate QUIC multiplexer.
             try await setupH3Download(multiplexer: multiplexer)
 
         case .uploadOnly:
-            // packet-up opens streams per batch, so only stream-up opens anything at setup.
             if mode == .streamUp {
                 try await openH3UploadStream(multiplexer: multiplexer)
             }
@@ -31,14 +29,13 @@ extension XHTTPConnection {
         case .combined:
             switch mode {
             case .streamOne:
-                // Can't wait for the response: the server only replies after seeing upload body.
                 let stream = XHTTPH3RequestStream(multiplexer: multiplexer)
                 state.withLock { $0.h3Download = stream }
                 let headers = h3RequestHeaderBlock(method: "POST", includeMeta: false)
                 do {
                     try await stream.sendRequest(headerBlock: headers, endStream: false)
                 } catch {
-                    throw AnywhereError.proxy(.xhttp, .handshakeFailed(detail: "H3 stream-one request failed: \(error.localizedDescription)"))
+                    throw error.traced(LogScope(.xhttp), "H3 stream-one request")
                 }
 
             case .streamUp:
@@ -46,13 +43,11 @@ extension XHTTPConnection {
                 try await openH3UploadStream(multiplexer: multiplexer)
 
             default:
-                // packet-up (and .auto, already resolved to packet-up for TLS upstream).
                 try await setupH3Download(multiplexer: multiplexer)
             }
         }
     }
 
-    /// Opens the persistent stream-up upload POST; no seq or content length since the body streams indefinitely.
     private func openH3UploadStream(multiplexer: HTTP3Multiplexer) async throws {
         let upload = XHTTPH3RequestStream(multiplexer: multiplexer)
         state.withLock { $0.h3Upload = upload }
@@ -61,31 +56,26 @@ extension XHTTPConnection {
         do {
             try await upload.sendRequest(headerBlock: headers, endStream: false)
         } catch {
-            throw AnywhereError.proxy(.xhttp, .handshakeFailed(detail: "H3 upload stream open failed: \(error.localizedDescription)"))
+            throw error.traced(LogScope(.xhttp), "H3 upload stream open")
         }
     }
 
-    /// Opens the download GET and returns on a 2xx response; waiting is safe
-    /// because the GET has no request body (the stream-one POST would deadlock).
     private func setupH3Download(multiplexer: HTTP3Multiplexer) async throws {
         let stream = XHTTPH3RequestStream(multiplexer: multiplexer)
         state.withLock { $0.h3Download = stream }
         xmuxLease?.noteRequest()
         let headers = h3RequestHeaderBlock(method: "GET", includeMeta: true)
 
-        // Send the GET (endStream), then wait for the response status. Splitting the write and the
-        // response awaits is safe: a write failure throws before we await the status, and a response
-        // that arrives first is recorded on the stream and surfaced by `awaitResponseStatus`.
         do {
             try await stream.sendRequest(headerBlock: headers, endStream: true)
         } catch {
-            throw AnywhereError.proxy(.xhttp, .handshakeFailed(detail: "H3 download request failed: \(error.localizedDescription)"))
+            throw error.traced(LogScope(.xhttp), "H3 download request")
         }
         let status: Int
         do {
             status = try await stream.awaitResponseStatus()
         } catch {
-            throw AnywhereError.proxy(.xhttp, .handshakeFailed(detail: "H3 download failed: \(error.localizedDescription)"))
+            throw error.traced(LogScope(.xhttp), "H3 download")
         }
         guard (200...299).contains(status) else {
             throw AnywhereError.proxy(.xhttp, .handshakeFailed(detail: "H3 download rejected: status \(status)"))
@@ -94,8 +84,6 @@ extension XHTTPConnection {
 
     // MARK: Send (packet-up)
 
-    /// Sends one packet-up batch as its own POST stream; the response only acks receipt and is
-    /// discarded. Called under `packetUpMutex`.
     package func sendH3PacketUp(data: Data) async throws {
         guard let multiplexer = h3Multiplexer, state.withLock({ $0.phase != .cancelled }) else {
             throw AnywhereError.proxy(.xhttp, .connectionClosed(detail: nil))
@@ -103,7 +91,6 @@ extension XHTTPConnection {
         let seq = state.withLock { state -> Int64 in let s = state.nextSeq; state.nextSeq += 1; return s }
         xmuxLease?.noteRequest()
 
-        // Header/cookie placement carries the payload in the header block; the body stays empty.
         let dataFields = uplinkDataFields(for: data)
         let bodyInHeaders = !dataFields.isEmpty
         let bodyLength = bodyInHeaders ? 0 : data.count
@@ -150,7 +137,6 @@ extension XHTTPConnection {
 
     // MARK: Header construction (QPACK)
 
-    /// Builds the QPACK header block for the download GET or the stream-one POST.
     package func h3RequestHeaderBlock(method: String, includeMeta: Bool) -> Data {
         var path = configuration.normalizedPath
         if includeMeta, !sessionId.isEmpty, configuration.sessionIDPlacement == .path {
@@ -178,8 +164,6 @@ extension XHTTPConnection {
         )
     }
 
-    /// QPACK header block for an upload POST; `seq` is nil for stream-up, set per batch for packet-up.
-    /// `uplinkData` carries a packet-up payload in headers/cookies under non-body placement.
     package func h3UploadHeaderBlock(seq: Int64?, contentLength: Int?, uplinkData: [UplinkDataField] = []) -> Data {
         var path = configuration.normalizedPath
         if !sessionId.isEmpty, configuration.sessionIDPlacement == .path {
@@ -203,7 +187,6 @@ extension XHTTPConnection {
         if !queryParts.isEmpty { path += "?" + queryParts.joined(separator: "&") }
 
         var headers = h3CommonHeaders()
-        // Only the streaming upload (seq == nil) declares a content type.
         if seq == nil, !configuration.noGRPCHeader {
             headers.append((name: "content-type", value: "application/grpc"))
         }
@@ -225,7 +208,6 @@ extension XHTTPConnection {
         )
     }
 
-    /// Headers shared by every request: user-agent, X-Padding, and custom headers.
     private func h3CommonHeaders() -> [(name: String, value: String)] {
         var headers: [(name: String, value: String)] = []
 
@@ -235,23 +217,30 @@ extension XHTTPConnection {
         let padding = configuration.generatePadding()
         let paddingPath = configuration.normalizedPath
         if !configuration.xPaddingObfsMode {
-            headers.append((name: "referer",
-                            value: "https://\(configuration.host)\(paddingPath)?x_padding=\(padding)"))
+            headers.append(
+                (
+                    name: "referer",
+                    value: "https://\(configuration.host)\(paddingPath)?x_padding=\(padding)"
+                )
+            )
         } else {
             switch configuration.xPaddingPlacement {
             case .header:
                 headers.append((name: configuration.xPaddingHeader.lowercased(), value: padding))
             case .queryInHeader:
-                headers.append((name: configuration.xPaddingHeader.lowercased(),
-                                value: "https://\(configuration.host)\(paddingPath)?\(configuration.xPaddingKey)=\(padding)"))
+                headers.append(
+                    (
+                        name: configuration.xPaddingHeader.lowercased(),
+                        value: "https://\(configuration.host)\(paddingPath)?\(configuration.xPaddingKey)=\(padding)"
+                    )
+                )
             case .cookie:
                 headers.append((name: "cookie", value: "\(configuration.xPaddingKey)=\(padding)"))
             default:
-                break // .query is appended to the path
+                break
             }
         }
 
-        // Skip connection-specific headers (illegal in HTTP/2+) and ones already emitted.
         let forbidden: Set<String> = [
             "host", "connection", "proxy-connection", "transfer-encoding",
             "upgrade", "keep-alive", "content-length", "user-agent"
@@ -272,7 +261,7 @@ extension XHTTPConnection {
         case .cookie:
             headers.append((name: "cookie", value: "\(configuration.normalizedSessionIDKey)=\(sessionId)"))
         default:
-            break // path / query handled in the request path
+            break
         }
     }
 
@@ -283,7 +272,7 @@ extension XHTTPConnection {
         case .cookie:
             headers.append((name: "cookie", value: "\(configuration.normalizedSeqKey)=\(seq)"))
         default:
-            break // path / query handled in the request path
+            break
         }
     }
 }

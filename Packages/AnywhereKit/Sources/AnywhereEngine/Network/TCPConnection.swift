@@ -43,7 +43,7 @@ package actor TCPConnection: MITMSessionHost {
 
     private var ruleMatched: Bool
 
-    private nonisolated let activityRecord: ActivityPool.Record
+    private nonisolated let requestRecord: RequestLog.Record
 
     private var bypass: Bool {
         let resolved = routeTarget.resolved(against: stack?.udpConfig().defaultRouteTarget ?? .direct)
@@ -80,13 +80,13 @@ package actor TCPConnection: MITMSessionHost {
         let old = phase
         guard Phase.transition(&phase, to: new) else {
             if new != .closed {
-                logger.error("[TCP] \(endpointDescription): Invalid transition: \(old) → \(new)")
+                logger.error(.tcp, "Invalid transition: \(old) → \(new)", subject: endpointDescription, request: requestRecord.id)
             }
             return false
         }
         pressurePhase.store(new == .closed ? 2 : (new == .relaying ? 1 : 0), ordering: .relaxed)
-        if new == .relaying { activityRecord.establish() }
-        if new == .closed { activityRecord.close() }
+        if new == .relaying { requestRecord.establish() }
+        if new == .closed { requestRecord.close() }
         return true
     }
 
@@ -145,7 +145,7 @@ package actor TCPConnection: MITMSessionHost {
     private var dialWaiters: [Int: CheckedContinuation<MITMDialResult, Error>] = [:]
     private var nextDialID = 0
 
-    private let failureReporter = ConnectionFailureReporter(prefix: "[TCP]", logger: logger)
+    private let failureReporter: ConnectionFailureReporter
 
     // MARK: Lifecycle
 
@@ -175,13 +175,15 @@ package actor TCPConnection: MITMSessionHost {
         self.ruleMatched = ruleSetName != nil
         self.ruleSetName = ruleSetName
         self.hostIsResolvedDomain = hostIsResolvedDomain
-        self.activityRecord = stack.tcpActivity.open(
+        self.requestRecord = stack.requestLog.open(
+            source: source,
+            protocol: .tcp,
             host: dstHost,
             port: dstPort,
             routeTarget: routeTarget,
-            defaultRouteTarget: stack.udpConfig().defaultRouteTarget,
             ruleSetName: ruleSetName
         )
+        self.failureReporter = ConnectionFailureReporter(scope: .tcp, logger: logger, record: requestRecord)
         (self.nurseryJobs, self.nurseryJobContinuation) = AsyncStream.makeStream(of: NurseryJob.self)
 
         if sniffSNI {
@@ -289,7 +291,6 @@ package actor TCPConnection: MITMSessionHost {
             ruleMatched = true
             ruleSetName = match.ruleSetName
             routeTarget = .reject
-            stack.requestLog.record(source: source, protocol: .tcp, host: dstHost, port: dstPort, routeTarget: .reject, ruleSetName: match.ruleSetName)
             publishRoute()
             rejectSilently()
         case .proxy(let id):
@@ -406,7 +407,7 @@ package actor TCPConnection: MITMSessionHost {
         guard let stack else { return }
         sniffedSNI = sni
 
-        if stack.mitmEnabled, stack.mitmPolicy.matches(sni) {
+        if stack.mitmEnabled, !source.isRemote, stack.mitmPolicy.matches(sni) {
             mitmEnabled = true
             mitmSNI = sni
             return
@@ -436,7 +437,6 @@ package actor TCPConnection: MITMSessionHost {
             ruleMatched = true
             ruleSetName = match.ruleSetName
             routeTarget = .reject
-            stack.requestLog.record(source: source, protocol: .tcp, host: sni, port: dstPort, routeTarget: .reject, ruleSetName: match.ruleSetName)
             publishRoute()
             rejectSilently()
         case .proxy(let id):
@@ -465,14 +465,6 @@ package actor TCPConnection: MITMSessionHost {
         if mitmEnabled {
             return startMITMSession()
         }
-        stack?.requestLog.record(
-            source: source,
-            protocol: .tcp,
-            host: sniffedSNI ?? dstHost,
-            port: dstPort,
-            routeTarget: routeTarget,
-            ruleSetName: ruleSetName
-        )
         if bypass {
             return await connectDirect()
         }
@@ -586,7 +578,7 @@ package actor TCPConnection: MITMSessionHost {
             endpoint: endpointDescription,
             error: error
         )
-        guard case AnywhereError.dns(.resolutionFailed) = error else {
+        guard case .dns(.resolutionFailed)? = AnywhereError.root(of: error) else {
             abort()
             return .done
         }
@@ -650,7 +642,7 @@ package actor TCPConnection: MITMSessionHost {
                 }
                 markActivity()
                 context.meter?.addBytesOut(payload.count)
-                activityRecord.addBytesOut(payload.count)
+                requestRecord.addBytesOut(payload.count)
                 stream.didConsume(payload.count)
                 index = end
             }
@@ -702,7 +694,7 @@ package actor TCPConnection: MITMSessionHost {
                 }
                 markActivity()
                 context.meter?.addBytesIn(data.count)
-                activityRecord.addBytesIn(data.count)
+                requestRecord.addBytesIn(data.count)
             }
         }
         guard ended else { return }
@@ -732,7 +724,7 @@ package actor TCPConnection: MITMSessionHost {
     private func acknowledgeReceivedBytes(_ byteCount: Int) {
         guard byteCount > 0 else { return }
         stack?.addBytesOut(Int64(byteCount), target: routeTarget)
-        activityRecord.addBytesOut(byteCount)
+        requestRecord.addBytesOut(byteCount)
         connection.didConsume(byteCount)
     }
 
@@ -800,7 +792,8 @@ package actor TCPConnection: MITMSessionHost {
 
     package func abortForBufferPressure() {
         guard phase != .closed else { return }
-        logger.warning("[TCP] Pending buffer full")
+        logger.warning(.tcp, "Pending buffer full", subject: endpointDescription, request: requestRecord.id)
+        requestRecord.setCloseReason(.pressure)
         failureReporter.markReported()
         abort()
     }
@@ -831,6 +824,7 @@ package actor TCPConnection: MITMSessionHost {
 
     private func finishPressureEviction() {
         guard phase != .closed else { return }
+        requestRecord.setCloseReason(.pressure)
         failureReporter.markReported()
         abort()
     }
@@ -848,9 +842,11 @@ package actor TCPConnection: MITMSessionHost {
             || stack?.dataPlaneGeneration.load(ordering: .acquiring) != stackGeneration:
             break
         case .concurrentOperation, .bufferLimit:
-            logger.error("[TCP] \(endpointDescription): IPStack \(error)")
+            requestRecord.setCloseReason(.failed, detail: "IPStack \(error)")
+            logger.error(.tcp, "IPStack \(error)", subject: endpointDescription, request: requestRecord.id)
         case .aborted:
-            logger.warning("[TCP] \(endpointDescription): IPStack aborted")
+            requestRecord.setCloseReason(.failed, detail: "IPStack aborted")
+            logger.warning(.tcp, "IPStack aborted", subject: endpointDescription, request: requestRecord.id)
         }
         failureReporter.markReported()
         finish(.stackError)
@@ -861,7 +857,7 @@ package actor TCPConnection: MITMSessionHost {
     }
 
     private func publishRoute() {
-        activityRecord.route(
+        requestRecord.route(
             host: mitmSNI ?? sniffedSNI ?? dstHost,
             routeTarget: routeTarget,
             ruleSetName: ruleSetName
@@ -916,6 +912,9 @@ package actor TCPConnection: MITMSessionHost {
         guard phase != .closed, timeout > 0,
               MonotonicClock.now - lastActivityTick.load(ordering: .relaxed) >= timeout else { return }
         idleTimeout.store(0, ordering: .relaxed)
+        if timeout == TunnelConstants.connectionIdleTimeout {
+            requestRecord.setCloseReason(.idleTimeout)
+        }
         close()
     }
 
@@ -951,7 +950,8 @@ package actor TCPConnection: MITMSessionHost {
             upstreamALPNCache: stack.mitmUpstreamALPNCache,
             policy: stack.mitmPolicy,
             sessionContext: sessionContext,
-            isPlaintext: mitmPlaintext
+            isPlaintext: mitmPlaintext,
+            requestID: requestRecord.id
         )
         session.assumeIsolated { $0.host = self }
         
@@ -1040,8 +1040,12 @@ package actor TCPConnection: MITMSessionHost {
         case .direct:
             return try await dialDirectUpstream(host: job.host, port: job.port)
         case .proxy(let configuration, let isDefault):
-            return try await dialProxyUpstream(configuration: configuration, isDefault: isDefault,
-                                               host: job.host, port: job.port)
+            return try await dialProxyUpstream(
+                configuration: configuration,
+                isDefault: isDefault,
+                host: job.host,
+                port: job.port
+            )
         }
     }
 
@@ -1091,7 +1095,7 @@ package actor TCPConnection: MITMSessionHost {
 
     package nonisolated func mitmSessionSendToClient(_ data: Data) {
         markActivity()
-        activityRecord.addBytesIn(data.count)
+        requestRecord.addBytesIn(data.count)
         if !connection.enqueue(data) {
             Task { await self.relayFailed("MITM downlink", error: AnywhereIP.ConnectionError.bufferLimit) }
         }
@@ -1100,7 +1104,7 @@ package actor TCPConnection: MITMSessionHost {
     package nonisolated func mitmSessionWriteToClient(_ data: Data) async throws {
         try await connection.send(data)
         markActivity()
-        activityRecord.addBytesIn(data.count)
+        requestRecord.addBytesIn(data.count)
     }
 
     package nonisolated func mitmSessionDidConsumeClientBytes(_ count: Int) {
@@ -1131,9 +1135,12 @@ package actor TCPConnection: MITMSessionHost {
 
     private func commitUpstreamRoute(forDialHost host: String, port: UInt16) async -> UpstreamRoute {
         let resolved = await resolveUpstreamRoute(forDialHost: host)
-        stack?.requestLog.record(source: source, protocol: .tcp, host: host, port: port, routeTarget: resolved.route.target, ruleSetName: resolved.ruleSetName)
+        let isOwnHost = host.caseInsensitiveCompare(mitmSNI ?? dstHost) == .orderedSame
+        if !isOwnHost {
+            stack?.requestLog.record(source: source, protocol: .tcp, host: host, port: port, routeTarget: resolved.route.target, ruleSetName: resolved.ruleSetName)
+        }
         guard phase != .closed else { return resolved.route }
-        if host.caseInsensitiveCompare(mitmSNI ?? dstHost) == .orderedSame {
+        if isOwnHost {
             routeTarget = resolved.route.target
             if case .route(_, let configuration?) = resolved.route {
                 self.configuration = configuration
@@ -1206,8 +1213,8 @@ package actor TCPConnection: MITMSessionHost {
 
     // MARK: - Close / abort / teardown
 
-    package nonisolated func closeActivityRecord() {
-        activityRecord.close()
+    package nonisolated func closeRequestRecord() {
+        requestRecord.close()
     }
 
     private func closeWhenDrained() {

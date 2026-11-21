@@ -36,7 +36,7 @@ package nonisolated enum DNSUpstreamClient {
                 }
             }
         } catch {
-            logger.report("[DNS] \(host) via \(describe(upstream))", error: error)
+            logger.report(.dns, "\(host) via \(describe(upstream))", error: error)
             throw error
         }
 
@@ -62,7 +62,7 @@ package nonisolated enum DNSUpstreamClient {
                 return try await queryRecordDoH(host, type: type, url: url, accept: accept)
             }
         } catch {
-            logger.report("[DNS] \(host) type \(type) via \(describe(upstream))", error: error)
+            logger.report(.dns, "\(host) type \(type) via \(describe(upstream))", error: error)
             throw error
         }
     }

@@ -66,7 +66,7 @@ package struct UserDefaultsStore: SettingsStore {
         if let defaults = UserDefaults(suiteName: suiteName) {
             self.defaults = defaults
         } else {
-            logger.error("[Settings] Suite \(suiteName) unavailable; using the standard defaults")
+            logger.error(.settings, "Suite \(suiteName) unavailable; using the standard defaults")
             defaults = .standard
         }
     }
@@ -148,7 +148,7 @@ package final class PropertyListStore: SettingsStore, @unchecked Sendable {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try data.write(to: url, options: .atomic)
         } catch {
-            logger.report("[Settings] Write failed", error: error)
+            logger.report(.settings, "Write failed", error: error)
         }
     }
 }

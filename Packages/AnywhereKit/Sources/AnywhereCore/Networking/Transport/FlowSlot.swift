@@ -11,21 +11,23 @@ nonisolated private let logger = AnywhereLogger(category: "FlowSlot")
 
 package nonisolated final class FlowSlot: Sendable {
 
-    private let context: String
+    private let scope: LogScope
+    private let subject: String
     private let released = OneShotLatch()
 
-    package init(context: String) {
-        self.context = context
+    package init(scope: LogScope, subject: String) {
+        self.scope = scope
+        self.subject = subject
     }
 
     package func release() {
         if !released.claim() {
-            logger.error("\(context): Flow slot released twice")
+            logger.error(scope, "Flow slot released twice", subject: subject)
         }
     }
 
     deinit {
         guard !released.isClaimed else { return }
-        logger.error("\(context): Flow slot leaked")
+        logger.error(scope, "Flow slot leaked", subject: subject)
     }
 }

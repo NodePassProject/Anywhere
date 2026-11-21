@@ -31,6 +31,12 @@ package class RequestsModel {
         package let routeTarget: RouteTarget
         package let ruleSetName: String?
         package let defaultRouteTarget: RouteTarget?
+        package let state: TunnelRequestState
+        package let endedAt: Date?
+        package let bytesIn: Int64
+        package let bytesOut: Int64
+        package let closeReason: TunnelRequestCloseReason?
+        package let closeDetail: String?
     }
 
     package private(set) var requests: [Entry] = []
@@ -79,7 +85,13 @@ package class RequestsModel {
                 port: entry.port,
                 routeTarget: entry.routeTarget,
                 ruleSetName: entry.ruleSetName,
-                defaultRouteTarget: entry.defaultRouteTarget
+                defaultRouteTarget: entry.defaultRouteTarget,
+                state: entry.state,
+                endedAt: entry.endedAt.map(Date.init(timeIntervalSinceReferenceDate:)),
+                bytesIn: entry.bytesIn,
+                bytesOut: entry.bytesOut,
+                closeReason: entry.closeReason,
+                closeDetail: entry.closeDetail
             )
         }
     }

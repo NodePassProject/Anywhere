@@ -38,7 +38,7 @@ extension XHTTPConnection {
         do {
             try await download.send(requestData)
         } catch {
-            throw AnywhereError.proxy(.xhttp, .handshakeFailed(detail: error.localizedDescription))
+            throw error.traced(LogScope(.xhttp), "stream-one request send")
         }
         try await receiveResponseHeaders()
     }
@@ -66,7 +66,7 @@ extension XHTTPConnection {
             do {
                 try await download.send(requestData)
             } catch {
-                throw AnywhereError.proxy(.xhttp, .handshakeFailed(detail: error.localizedDescription))
+                throw error.traced(LogScope(.xhttp), "download request send")
             }
             try await receiveResponseHeaders()
         } catch {
@@ -78,7 +78,7 @@ extension XHTTPConnection {
         do {
             upload = try await pendingUpload
         } catch {
-            throw AnywhereError.proxy(.xhttp, .handshakeFailed(detail: "Upload connection failed: \(error.localizedDescription)"))
+            throw error.traced(LogScope(.xhttp), "upload connection")
         }
         let adopted = state.withLock { state -> Bool in
             guard state.phase != .cancelled else { return false }
@@ -128,7 +128,7 @@ extension XHTTPConnection {
         do {
             try await closures.send(postData)
         } catch {
-            throw AnywhereError.proxy(.xhttp, .handshakeFailed(detail: "Stream-up POST send failed: \(error.localizedDescription)"))
+            throw error.traced(LogScope(.xhttp), "stream-up POST send")
         }
     }
 
@@ -142,7 +142,7 @@ extension XHTTPConnection {
         do {
             try await download.send(requestData)
         } catch {
-            throw AnywhereError.proxy(.xhttp, .handshakeFailed(detail: error.localizedDescription))
+            throw error.traced(LogScope(.xhttp), "GET request send")
         }
         try await receiveResponseHeaders()
     }
@@ -159,7 +159,7 @@ extension XHTTPConnection {
             do {
                 try await download.send(postData)
             } catch {
-                throw AnywhereError.proxy(.xhttp, .handshakeFailed(detail: "Stream-up POST send failed: \(error.localizedDescription)"))
+                throw error.traced(LogScope(.xhttp), "stream-up POST send")
             }
         } else {
             startUploadResponseDrain()
@@ -214,7 +214,7 @@ extension XHTTPConnection {
             do {
                 chunk = try await download.receive()
             } catch {
-                throw AnywhereError.proxy(.xhttp, .handshakeFailed(detail: error.localizedDescription))
+                throw error.traced(LogScope(.xhttp), "response read")
             }
             guard case .bytes(let data) = chunk, !data.isEmpty else {
                 throw AnywhereError.proxy(.xhttp, .handshakeFailed(detail: "Empty response from server"))

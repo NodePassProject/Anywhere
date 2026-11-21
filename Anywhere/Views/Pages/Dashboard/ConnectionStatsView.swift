@@ -142,33 +142,23 @@ struct ConnectionStatsView: View {
                 name: routeName
             )
         case .tcp:
-            NavigationLink {
-                TCPConnectionListView()
-            } label: {
-                StatCard("TCP", systemImage: "arrow.left.arrow.right", hasChevron: true) {
-                    StatValue("\(connectionStats.tcpConnectionCount)")
-                    Spacer()
-                    PressureGauge(
-                        value: Double(connectionStats.tcpConnectionCount),
-                        ceiling: Self.tcpConnectionCeiling
-                    )
-                }
+            StatCard("TCP", systemImage: "arrow.left.arrow.right") {
+                StatValue("\(connectionStats.tcpConnectionCount)")
+                Spacer()
+                PressureGauge(
+                    value: Double(connectionStats.tcpConnectionCount),
+                    ceiling: Self.tcpConnectionCeiling
+                )
             }
-            .buttonStyle(.plain)
         case .udp:
-            NavigationLink {
-                UDPFlowListView()
-            } label: {
-                StatCard("UDP", systemImage: "arrow.left.and.right", hasChevron: true) {
-                    StatValue("\(connectionStats.udpConnectionCount)")
-                    Spacer()
-                    PressureGauge(
-                        value: Double(connectionStats.udpConnectionCount),
-                        ceiling: Self.udpConnectionCeiling
-                    )
-                }
+            StatCard("UDP", systemImage: "arrow.left.and.right") {
+                StatValue("\(connectionStats.udpConnectionCount)")
+                Spacer()
+                PressureGauge(
+                    value: Double(connectionStats.udpConnectionCount),
+                    ceiling: Self.udpConnectionCeiling
+                )
             }
-            .buttonStyle(.plain)
         case .memory:
             StatCard("Memory", systemImage: "memorychip") {
                 StatValue(Formatting.formatBytes(Int64(connectionStats.memoryBytes)))

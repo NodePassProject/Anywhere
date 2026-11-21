@@ -130,7 +130,7 @@ package final class TunnelController {
         do {
             try ActiveConfiguration.store(resolved)
         } catch {
-            logger.report("[Tunnel] Active configuration encode failed", error: error)
+            logger.report(.tunnel, "Active configuration encode failed", error: error)
             return
         }
         AWNotificationCenter.post(.activeConfiguration)

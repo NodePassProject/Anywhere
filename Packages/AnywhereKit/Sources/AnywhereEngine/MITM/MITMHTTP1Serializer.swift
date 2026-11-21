@@ -33,7 +33,7 @@ package nonisolated enum MITMHTTP1Serializer {
                 continue
             }
             guard HTTPHeader.isValidName(name), HTTPHeader.isValidValue(value) else {
-                logger.warning("[MITM] \(host): Invalid request header: \(HTTPHeader.escapedForLog(name))")
+                logger.warning(.mitm, "Invalid request header: \(HTTPHeader.escapedForLog(name))", subject: host)
                 continue
             }
             safe.append((name: name, value: value))

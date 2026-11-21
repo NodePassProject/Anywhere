@@ -466,7 +466,7 @@ extension TLSClient {
         case 0x0001: compressionAlgorithm = COMPRESSION_ZLIB
         case 0x0002: compressionAlgorithm = COMPRESSION_BROTLI
         default:
-            logger.warning("[TLS] Unsupported certificate compression: 0x\(String(format: "%04x", algorithm))")
+            logger.warning(.tls, "Unsupported certificate compression: 0x\(String(format: "%04x", algorithm))")
             return nil
         }
 
@@ -484,7 +484,7 @@ extension TLSClient {
             }
         }
         guard decodedSize == uncompressedLength else {
-            logger.warning("[TLS] Certificate decompression failed: 0x\(String(format: "%04x", algorithm))")
+            logger.warning(.tls, "Certificate decompression failed: 0x\(String(format: "%04x", algorithm))")
             return nil
         }
         return decompressed

@@ -79,7 +79,7 @@ package nonisolated final class TCPTransport: ByteTransport, Sendable {
         }
         let endpointHost = try await NWEndpoint.Host.dialHost(for: host, resolution: resolution)
         let endpoint = NWEndpoint.hostPort(host: endpointHost, port: nwPort)
-        let slot = FlowSlot(context: "[TCP] \(endpointDescription)")
+        let slot = FlowSlot(scope: .tcp, subject: endpointDescription)
 
         let engine = TCPTransportEngine(endpoint: endpoint, connectTimeout: Self.connectTimeout)
 

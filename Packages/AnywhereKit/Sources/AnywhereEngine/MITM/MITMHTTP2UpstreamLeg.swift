@@ -306,7 +306,7 @@ package actor MITMHTTP2UpstreamLeg {
         ensurePrefaceSent()
         guard upstreamStreamIDByClient.count < maxConcurrentStreams else {
             guard queueOrder.count < Self.maxQueuedRequests else {
-                logger.warning("[MITM] \(host): Upstream stream limit reached")
+                logger.warning(.mitm, "Upstream stream limit reached", subject: host)
                 sink?.deliverResponseReset(streamID: head.clientStreamID, errorCode: Codec.ErrorCode.refusedStream)
                 return
             }
@@ -364,7 +364,7 @@ package actor MITMHTTP2UpstreamLeg {
             queuedRequests[clientID]?.body.append((data, endStream))
             queuedRequests[clientID]?.bodyBytes += data.count
             if let buffered = queuedRequests[clientID]?.bodyBytes, buffered > Self.maxUpstreamBufferedBytes {
-                logger.warning("[MITM] \(host): Upstream buffer full")
+                logger.warning(.mitm, "Upstream buffer full", subject: host)
                 dropFromQueue(clientID)
                 sink?.deliverResponseReset(streamID: clientID)
             }
@@ -378,7 +378,7 @@ package actor MITMHTTP2UpstreamLeg {
         if endStream { pendingRequestBodies[clientID]?.endStream = true }
         flushRequestBody(clientID)
         if let backlog = pendingRequestBodies[clientID]?.remaining.count, backlog > Self.maxUpstreamBufferedBytes {
-            logger.warning("[MITM] \(host): Upstream buffer full")
+            logger.warning(.mitm, "Upstream buffer full", subject: host)
             if let upstreamStreamID = upstreamStreamIDByClient[clientID] {
                 delegate?.upstreamLegWriteToOrigin(Codec.rstStream(streamID: upstreamStreamID, errorCode: Codec.ErrorCode.internalError))
             }
@@ -561,7 +561,7 @@ package actor MITMHTTP2UpstreamLeg {
         receiveBuffer = MITMByteBuffer()
         pending = nil
         refuseAllQueued()
-        logger.warning("[MITM] \(host): HTTP/2 upstream: \(message)")
+        logger.warning(.mitm, "HTTP/2 upstream: \(message)", subject: host)
         delegate?.upstreamLegFatalError(message)
     }
 
@@ -729,14 +729,14 @@ package actor MITMHTTP2UpstreamLeg {
         }
 
         if let invalidOctet = HTTPHeader.firstInvalidOctet(decoded) {
-            logger.warning("[MITM] \(host): HTTP/2 upstream: Invalid header: \(HTTPHeader.escapedForLog(invalidOctet.name)): \(invalidOctet.reason)")
+            logger.warning(.mitm, "HTTP/2 upstream: Invalid header: \(HTTPHeader.escapedForLog(invalidOctet.name)): \(invalidOctet.reason)", subject: host)
             sink?.deliverResponseReset(streamID: clientID)
             releaseStream(clientID: clientID, resetOrigin: true)
             return false
         }
 
         guard MITMBridgeHeaders.h2ConnectionHeadersAbsent(decoded) else {
-            logger.warning("[MITM] \(host): HTTP/2 upstream: Connection-specific header")
+            logger.warning(.mitm, "HTTP/2 upstream: Connection-specific header", subject: host)
             sink?.deliverResponseReset(streamID: clientID)
             releaseStream(clientID: clientID, resetOrigin: true)
             return false
@@ -744,13 +744,13 @@ package actor MITMHTTP2UpstreamLeg {
 
         if responseStreams[clientID] != nil {
             guard endStream else {
-                logger.warning("[MITM] \(host): HTTP/2 upstream: Trailers without END_STREAM")
+                logger.warning(.mitm, "HTTP/2 upstream: Trailers without END_STREAM", subject: host)
                 sink?.deliverResponseReset(streamID: clientID)
                 releaseStream(clientID: clientID, resetOrigin: true)
                 return false
             }
             guard !decoded.contains(where: { $0.name.hasPrefix(":") }) else {
-                logger.warning("[MITM] \(host): HTTP/2 upstream: Pseudo-header in trailers")
+                logger.warning(.mitm, "HTTP/2 upstream: Pseudo-header in trailers", subject: host)
                 sink?.deliverResponseReset(streamID: clientID)
                 releaseStream(clientID: clientID, resetOrigin: true)
                 return false
@@ -1062,7 +1062,7 @@ package actor MITMHTTP2UpstreamLeg {
                     case .message(let updated):
                         var body = updated.body
                         if body.count > plaintext.count, body.count - plaintext.count > Self.maxBufferedRewriteGrowthBytes {
-                            logger.warning("[MITM] \(leg.host): Rewritten body too large")
+                            logger.warning(.mitm, "Rewritten body too large", subject: leg.host)
                             body = plaintext
                         }
                         leg.deliverFinalResponse(

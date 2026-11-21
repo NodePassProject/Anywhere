@@ -158,6 +158,7 @@ package actor TLSClient {
     private static let tls12DowngradeSentinel = Data([0x44, 0x4F, 0x57, 0x4E, 0x47, 0x52, 0x44, 0x01])
 
     private func withHandshakeDeadline(
+        endpoint: String? = nil,
         _ handshake: @escaping @Sendable () async throws -> TLSRecordConnection
     ) async throws -> TLSRecordConnection {
         do {
@@ -170,13 +171,13 @@ package actor TLSClient {
             }, operation: handshake)
         } catch {
             releaseOnFailure()
-            throw error
+            throw error.traced(.tls, "handshake", subject: endpoint)
         }
     }
 
     package func connect(host: String, port: UInt16) async throws -> TLSRecordConnection {
         try claimConnect()
-        return try await withHandshakeDeadline {
+        return try await withHandshakeDeadline(endpoint: "\(host):\(port)") {
             try await self.performConnect(host: host, port: port)
         }
     }
@@ -194,11 +195,7 @@ package actor TLSClient {
 
         let transport = TCPTransport(host: host, port: port, resolution: .proxies)
         adoptTransport(transport)
-        do {
-            try await transport.connect(initialData: clientHello)
-        } catch {
-            throw AnywhereError.transport(.connectionFailed(endpoint: nil, detail: error.localizedDescription))
-        }
+        try await transport.connect(initialData: clientHello)
 
         return try await receiveServerResponse()
     }
@@ -236,11 +233,7 @@ package actor TLSClient {
         guard let connection = self.connection else {
             throw AnywhereError.transport(.connectionFailed(endpoint: nil, detail: "Connection cancelled"))
         }
-        do {
-            try await connection.send(clientHello)
-        } catch {
-            throw AnywhereError.tls(.handshakeFailed(detail: error.localizedDescription))
-        }
+        try await connection.send(clientHello)
 
         return try await receiveServerResponse()
     }

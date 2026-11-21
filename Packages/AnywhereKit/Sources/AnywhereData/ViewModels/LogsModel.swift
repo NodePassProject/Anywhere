@@ -57,7 +57,7 @@ package class LogsModel {
                 id: entry.id,
                 timestamp: Date(timeIntervalSinceReferenceDate: entry.timestamp),
                 level: LogLevel(rawValue: entry.level.rawValue) ?? .info,
-                message: entry.message
+                message: entry.line
             )
         }
     }

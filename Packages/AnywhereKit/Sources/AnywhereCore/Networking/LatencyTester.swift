@@ -37,12 +37,12 @@ package nonisolated enum LatencyTester {
             return .measured(latencyMilliseconds)
         } catch is CancellationError {
             if !Task.isCancelled {
-                logger.error("[Latency] \(configuration.name): Timed out")
+                logger.error(.latency, "Timed out", subject: configuration.name)
             }
             return .failed
         } catch {
-            logger.report("[Latency] \(configuration.name)", error: error)
-            if case AnywhereError.tls(.certificateValidationFailed) = error {
+            logger.report(.latency, "\(configuration.name)", error: error)
+            if case .tls(.certificateValidationFailed)? = AnywhereError.root(of: error) {
                 return .insecure
             }
             return .failed

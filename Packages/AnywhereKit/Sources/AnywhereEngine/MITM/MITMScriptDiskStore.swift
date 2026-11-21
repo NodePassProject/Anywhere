@@ -189,10 +189,10 @@ package nonisolated final class MITMScriptDiskStore: Sendable {
                     if let dictionary = object as? [String: Data] {
                         bucket = dictionary
                     } else {
-                        logger.report(AnywhereError.store(.corrupted(.scripts, detail: "\(scope): unexpected plist shape")))
+                        logger.report(.store, error: AnywhereError.store(.corrupted(.scripts, detail: "\(scope): unexpected plist shape")))
                     }
                 } catch {
-                    logger.report(AnywhereError.store(.corrupted(.scripts, detail: "\(scope): \(AnywhereError.describe(error))")))
+                    logger.report(.store, error: AnywhereError.store(.corrupted(.scripts, detail: "\(scope): \(AnywhereError.describe(error))")))
                 }
             }
         }
@@ -213,7 +213,7 @@ package nonisolated final class MITMScriptDiskStore: Sendable {
             return (try Data(contentsOf: url), false)
         } catch {
             guard !Self.isFileNotFound(error as NSError) else { return (nil, false) }
-            logger.report("[Script] Anywhere.store read failed", error: error)
+            logger.report(.script, "Anywhere.store read failed", error: error)
             return (nil, true)
         }
     }
@@ -230,7 +230,7 @@ package nonisolated final class MITMScriptDiskStore: Sendable {
             try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             return true
         } catch {
-            logger.report("[Script] Anywhere.store write failed", error: error)
+            logger.report(.script, "Anywhere.store write failed", error: error)
             return false
         }
     }

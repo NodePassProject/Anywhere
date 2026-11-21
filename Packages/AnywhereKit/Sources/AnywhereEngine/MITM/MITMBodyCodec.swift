@@ -87,19 +87,19 @@ package nonisolated enum MITMBodyCodec {
             case .gzip:
                 let (decoded, failure) = gunzip(current)
                 guard let next = decoded else {
-                    logger.warning("[MITM] \(host): gzip decode failed" + (failure.map { ": \($0)" } ?? ""))
+                    logger.warning(.mitm, "gzip decode failed" + (failure.map { ": \($0)" } ?? ""), subject: host)
                     return nil
                 }
                 current = next
             case .deflate:
                 guard let next = inflateDeflate(current) else {
-                    logger.warning("[MITM] \(host): deflate decode failed")
+                    logger.warning(.mitm, "deflate decode failed", subject: host)
                     return nil
                 }
                 current = next
             case .brotli:
                 guard let next = streamDecode(current, algorithm: COMPRESSION_BROTLI) else {
-                    logger.warning("[MITM] \(host): brotli decode failed")
+                    logger.warning(.mitm, "brotli decode failed", subject: host)
                     return nil
                 }
                 current = next

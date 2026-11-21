@@ -204,7 +204,7 @@ package nonisolated final class QUICDatagramCarrierCore: QUICPublishingState {
         }
         Self.fillAnyLocalAddr(&localAddr, family: remoteAddr.ss_family)
 
-        flowSlot = FlowSlot(context: "[QUIC] Datagram carrier")
+        flowSlot = FlowSlot(scope: .quic, subject: "Datagram carrier")
 
         let sink = QUICDatagramEngineSink(carrier: owner)
         Phase.transition(

@@ -450,11 +450,7 @@ extension TLSClient {
         guard let connection else {
             throw AnywhereError.transport(.connectionFailed(endpoint: nil, detail: "Connection cancelled"))
         }
-        do {
-            try await connection.send(wireData)
-        } catch {
-            throw AnywhereError.tls(.handshakeFailed(detail: error.localizedDescription))
-        }
+        try await connection.send(wireData)
 
         return try await receiveTLS12ServerFinished(
             buffer: remainingBuffer ?? Data(),

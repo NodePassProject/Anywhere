@@ -202,7 +202,7 @@ extension ProxyClient {
     // MARK: - Retry classification
     
     private static func isRetryableRFCSessionFailure(_ error: Error) -> Bool {
-        guard let anywhereError = error as? AnywhereError else { return true }
+        guard let anywhereError = AnywhereError.root(of: error) else { return true }
         guard case .proxy(_, let detail) = anywhereError else { return true }
         switch detail {
         case .tunnelRejected, .authenticationRejected, .authenticationRequired, .unsupported:

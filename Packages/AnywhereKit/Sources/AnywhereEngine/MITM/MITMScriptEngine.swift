@@ -101,9 +101,8 @@ package actor MITMScriptEngine {
             return nextFetchID
         }
 
-        package var logPrefix: String {
-            guard let scope, let name = mitmScriptRuleSetNames.withLock({ $0[scope] }) else { return "[Script]" }
-            return "[Script] \(name)"
+        package var ruleSetName: String? {
+            scope.flatMap { scope in mitmScriptRuleSetNames.withLock { $0[scope] } }
         }
 
         fileprivate init(scope: UUID?, allowsHTTP: Bool, context: JSContext, original: Message?) {
@@ -193,12 +192,12 @@ package actor MITMScriptEngine {
             defer { context?.exception = exception }
             guard let run else { return }
             if run.isFormattingException {
-                logger.warning("\(run.logPrefix): Uncaught exception")
+                logger.warning(.script, "Uncaught exception", subject: run.ruleSetName)
                 return
             }
             run.isFormattingException = true
             defer { run.isFormattingException = false }
-            logger.warning("\(run.logPrefix): \(exception.map(Self.describe) ?? "Uncaught exception")")
+            logger.warning(.script, exception.map(Self.describe) ?? "Uncaught exception", subject: run.ruleSetName)
         }
         installAnywhereGlobals(context: context, for: run)
     }
@@ -234,7 +233,7 @@ package actor MITMScriptEngine {
         }
         guard timedOut else { return }
         guard let run = liveRuns[id], !run.isDelivered, let original = run.original else { return }
-        logger.warning("\(run.logPrefix): process(ctx) timed out")
+        logger.warning(.script, "process(ctx) timed out", subject: run.ruleSetName)
         deliver(.modified(original), for: run)
     }
 
@@ -277,7 +276,7 @@ package actor MITMScriptEngine {
             if original.phase == .httpRequest {
                 return .respond(response)
             }
-            logger.warning("[Script] Anywhere.respond unavailable in response phase")
+            logger.warning(.script, "Anywhere.respond unavailable in response phase")
             return .modified(updated)
         }
     }
@@ -336,12 +335,12 @@ package actor MITMScriptEngine {
         let bodyBytes = message.body.count
         let pinned = Self.suspendedBodyBytes()
         if pinned + bodyBytes > Self.maxSuspendedBodyBytes {
-            logger.warning("[Script] Suspended body budget exceeded")
+            logger.warning(.script, "Suspended body budget exceeded")
             continuation.resume(returning: .modified(message))
             return
         }
         if liveRuns.count >= Self.maxLiveRuns {
-            logger.warning("[Script] Too many concurrent scripts")
+            logger.warning(.script, "Too many concurrent scripts")
             continuation.resume(returning: .modified(message))
             return
         }
@@ -412,7 +411,7 @@ package actor MITMScriptEngine {
             deliver(outcome(forDirective: directive, original: original, updated: updated), for: run)
         } else {
             if let reason {
-                logger.warning("\(run.logPrefix): process(ctx) rejected: \(Self.describe(reason))")
+                logger.warning(.script, "process(ctx) rejected: \(Self.describe(reason))", subject: run.ruleSetName)
             }
             deliver(.modified(original), for: run)
         }
@@ -456,7 +455,7 @@ package actor MITMScriptEngine {
 
     package func openStreamRun(scope: UUID?) -> ScriptRun? {
         guard liveRuns.count < Self.maxLiveRuns else {
-            logger.warning("[Script] Too many concurrent scripts")
+            logger.warning(.script, "Too many concurrent scripts")
             return nil
         }
         let run = makeRun(scope: scope, allowsHTTP: false, original: nil)
@@ -503,7 +502,7 @@ package actor MITMScriptEngine {
             case .done: return .done(body: body)
             case .exit: return .exit
             case .respond:
-                logger.warning("\(run.logPrefix): Anywhere.respond unavailable in streamScript")
+                logger.warning(.script, "Anywhere.respond unavailable in streamScript", subject: run.ruleSetName)
                 return .modified(body: body)
             }
         }
@@ -534,7 +533,7 @@ package actor MITMScriptEngine {
             return nil
         }
         guard let value, !value.isUndefined, !value.isNull else {
-            logger.warning("\(run.logPrefix): process(ctx) not defined")
+            logger.warning(.script, "process(ctx) not defined", subject: run.ruleSetName)
             return nil
         }
         guard let ref = value.jsValueRef else { return nil }
@@ -544,7 +543,7 @@ package actor MITMScriptEngine {
               exception == nil,
               JSObjectIsFunction(contextRef, object)
         else {
-            logger.warning("\(run.logPrefix): process is not a function")
+            logger.warning(.script, "process is not a function", subject: run.ruleSetName)
             return nil
         }
         return value
@@ -619,7 +618,7 @@ package actor MITMScriptEngine {
     private static func headersFromValue(_ value: JSValue) -> [(name: String, value: String)]? {
         guard value.isArray else { return nil }
         guard let length = Self.validatedArrayLength(value, maxLength: 100_000) else {
-            logger.warning("[Script] Invalid ctx.headers")
+            logger.warning(.script, "Invalid ctx.headers")
             return nil
         }
         if length == 0 { return [] }
@@ -631,7 +630,7 @@ package actor MITMScriptEngine {
                   let entryLength = entry.objectForKeyedSubscript("length")?.toInt32(),
                   entryLength == 2
             else {
-                logger.warning("[Script] Invalid ctx.headers entry")
+                logger.warning(.script, "Invalid ctx.headers entry")
                 continue
             }
             guard let nameElement = entry.objectAtIndexedSubscript(0),
@@ -641,21 +640,21 @@ package actor MITMScriptEngine {
                   let name = nameElement.toString(),
                   let value = valueElement.toString()
             else {
-                logger.warning("[Script] Invalid ctx.headers entry")
+                logger.warning(.script, "Invalid ctx.headers entry")
                 continue
             }
             guard HTTPHeader.isValidName(name) else {
-                logger.warning("[Script] Invalid header name: \(name)")
+                logger.warning(.script, "Invalid header name: \(name)")
                 continue
             }
             guard HTTPHeader.isValidValue(value) else {
-                logger.warning("[Script] Invalid header value: \(name)")
+                logger.warning(.script, "Invalid header value: \(name)")
                 continue
             }
             result.append((name: name, value: value))
         }
         if result.isEmpty {
-            logger.warning("[Script] ctx.headers has no valid entries")
+            logger.warning(.script, "ctx.headers has no valid entries")
             return nil
         }
         return result
@@ -750,7 +749,7 @@ package actor MITMScriptEngine {
               context.exception == nil
         else {
             context.exception = nil
-            logger.error("\(run.logPrefix): Anywhere API installation failed")
+            logger.error(.script, "Anywhere API installation failed", subject: run.ruleSetName)
             return
         }
     }
@@ -1312,11 +1311,11 @@ package actor MITMScriptEngine {
         let addBlock: @convention(block) (JSValue, String, JSValue) -> JSValue = { body, path, value in
             let context = JSContext.current()!
             guard let resolvedValue = Self.jsonValue(from: value, in: context) else {
-                logger.warning("[Script] Anywhere.json.add: Value is undefined")
+                logger.warning(.script, "Anywhere.json.add: Value is undefined")
                 return Self.jsonPassthrough(body, in: context)
             }
             guard let segments = MITMJSONPatch.parseJSONPath(path) else {
-                logger.warning("[Script] Anywhere.json.add: Invalid path: \(path)")
+                logger.warning(.script, "Anywhere.json.add: Invalid path: \(path)")
                 return Self.jsonPassthrough(body, in: context)
             }
             return Self.runJSONOperation(body, in: context) { root in
@@ -1327,11 +1326,11 @@ package actor MITMScriptEngine {
         let replaceBlock: @convention(block) (JSValue, String, JSValue) -> JSValue = { body, path, value in
             let context = JSContext.current()!
             guard let resolvedValue = Self.jsonValue(from: value, in: context) else {
-                logger.warning("[Script] Anywhere.json.replace: Value is undefined")
+                logger.warning(.script, "Anywhere.json.replace: Value is undefined")
                 return Self.jsonPassthrough(body, in: context)
             }
             guard let segments = MITMJSONPatch.parseJSONPath(path) else {
-                logger.warning("[Script] Anywhere.json.replace: Invalid path: \(path)")
+                logger.warning(.script, "Anywhere.json.replace: Invalid path: \(path)")
                 return Self.jsonPassthrough(body, in: context)
             }
             return Self.runJSONOperation(body, in: context) { root in
@@ -1342,7 +1341,7 @@ package actor MITMScriptEngine {
         let replaceRecursiveBlock: @convention(block) (JSValue, String, JSValue) -> JSValue = { body, key, value in
             let context = JSContext.current()!
             guard let resolvedValue = Self.jsonValue(from: value, in: context) else {
-                logger.warning("[Script] Anywhere.json.replaceRecursive: Value is undefined")
+                logger.warning(.script, "Anywhere.json.replaceRecursive: Value is undefined")
                 return Self.jsonPassthrough(body, in: context)
             }
             return Self.runJSONOperation(body, in: context) { root in
@@ -1353,7 +1352,7 @@ package actor MITMScriptEngine {
         let deleteBlock: @convention(block) (JSValue, String) -> JSValue = { body, path in
             let context = JSContext.current()!
             guard let segments = MITMJSONPatch.parseJSONPath(path) else {
-                logger.warning("[Script] Anywhere.json.delete: Invalid path: \(path)")
+                logger.warning(.script, "Anywhere.json.delete: Invalid path: \(path)")
                 return Self.jsonPassthrough(body, in: context)
             }
             return Self.runJSONOperation(body, in: context) { root in
@@ -1371,7 +1370,7 @@ package actor MITMScriptEngine {
         let removeWhereKeyExistsBlock: @convention(block) (JSValue, String, String) -> JSValue = { body, path, key in
             let context = JSContext.current()!
             guard let segments = MITMJSONPatch.parseJSONPath(path) else {
-                logger.warning("[Script] Anywhere.json.removeWhereKeyExists: Invalid path: \(path)")
+                logger.warning(.script, "Anywhere.json.removeWhereKeyExists: Invalid path: \(path)")
                 return Self.jsonPassthrough(body, in: context)
             }
             return Self.runJSONOperation(body, in: context) { root in
@@ -1382,7 +1381,7 @@ package actor MITMScriptEngine {
         let removeWhereFieldInBlock: @convention(block) (JSValue, String, String, JSValue) -> JSValue = { body, path, field, valuesValue in
             let context = JSContext.current()!
             guard let segments = MITMJSONPatch.parseJSONPath(path) else {
-                logger.warning("[Script] Anywhere.json.removeWhereFieldIn: Invalid path: \(path)")
+                logger.warning(.script, "Anywhere.json.removeWhereFieldIn: Invalid path: \(path)")
                 return Self.jsonPassthrough(body, in: context)
             }
             let matchValues = Self.jsonArrayValues(from: valuesValue, in: context)
@@ -1409,7 +1408,7 @@ package actor MITMScriptEngine {
             return makeUint8Array(in: context, from: original)
         }
         guard let out = MITMJSONPatch.serialize(root) else {
-            logger.warning("[Script] Anywhere.json: Result not serializable")
+            logger.warning(.script, "Anywhere.json: Result not serializable")
             return makeUint8Array(in: context, from: original)
         }
         return makeUint8Array(in: context, from: out)
@@ -1511,18 +1510,18 @@ package actor MITMScriptEngine {
 
     nonisolated private func makeLogNamespace(in context: JSContext, for run: ScriptRun) -> JSValue {
         let log = JSValue(newObjectIn: context)!
-        let prefix = run.logPrefix
+        let ruleSetName = run.ruleSetName
         let logInfo: @convention(block) (String) -> Void = { message in
-            logger.info("\(prefix): \(message)")
+            logger.info(.script, message, subject: ruleSetName)
         }
         let logWarning: @convention(block) (String) -> Void = { message in
-            logger.warning("\(prefix): \(message)")
+            logger.warning(.script, message, subject: ruleSetName)
         }
         let logError: @convention(block) (String) -> Void = { message in
-            logger.error("\(prefix): \(message)")
+            logger.error(.script, message, subject: ruleSetName)
         }
         let logDebug: @convention(block) (String) -> Void = { message in
-            logger.debug("\(prefix): \(message)")
+            logger.debug(.script, message, subject: ruleSetName)
         }
         log.setObject(logInfo, forKeyedSubscript: "info" as NSString)
         log.setObject(logWarning, forKeyedSubscript: "warning" as NSString)
@@ -1543,7 +1542,7 @@ package actor MITMScriptEngine {
             if (100...599).contains(raw) {
                 status = raw
             } else {
-                logger.warning("[Script] Anywhere.respond: Invalid status: \(statusDouble)")
+                logger.warning(.script, "Anywhere.respond: Invalid status: \(statusDouble)")
                 status = 200
             }
         } else {
@@ -1706,7 +1705,7 @@ package actor MITMScriptEngine {
         guard !run.isDelivered else { return }
         if MonotonicClock.now - run.startedAt > Self.invocationAbsoluteTimeout,
            let original = run.original {
-            logger.warning("\(run.logPrefix): process(ctx) timed out")
+            logger.warning(.script, "process(ctx) timed out", subject: run.ruleSetName)
             deliver(.modified(original), for: run)
             return
         }
@@ -1747,7 +1746,7 @@ package actor MITMScriptEngine {
         if value.isArray {
             return (headersFromValue(value) ?? []).filter { entry in
                 guard !Self.forbiddenRequestHeaders.contains(entry.name.lowercased()) else {
-                    logger.warning("[Script] Anywhere.http: Forbidden header: \(entry.name)")
+                    logger.warning(.script, "Anywhere.http: Forbidden header: \(entry.name)")
                     return false
                 }
                 return true
@@ -1766,15 +1765,15 @@ package actor MITMScriptEngine {
                   let value = valueElement.toString()
             else { continue }
             guard HTTPHeader.isValidName(name) else {
-                logger.warning("[Script] Anywhere.http: Invalid header name: \(name)")
+                logger.warning(.script, "Anywhere.http: Invalid header name: \(name)")
                 continue
             }
             guard HTTPHeader.isValidValue(value) else {
-                logger.warning("[Script] Anywhere.http: Invalid header value: \(name)")
+                logger.warning(.script, "Anywhere.http: Invalid header value: \(name)")
                 continue
             }
             guard !Self.forbiddenRequestHeaders.contains(name.lowercased()) else {
-                logger.warning("[Script] Anywhere.http: Forbidden header: \(name)")
+                logger.warning(.script, "Anywhere.http: Forbidden header: \(name)")
                 continue
             }
             out.append((name: name, value: value))
@@ -1867,11 +1866,11 @@ package actor MITMScriptEngine {
         var iterator = string.unicodeScalars.makeIterator()
         while let highScalar = iterator.next() {
             guard let lowScalar = iterator.next() else {
-                logger.warning("[Script] Anywhere.hex.decode: Odd-length input")
+                logger.warning(.script, "Anywhere.hex.decode: Odd-length input")
                 return Data()
             }
             guard let high = hexNibble(highScalar), let low = hexNibble(lowScalar) else {
-                logger.warning("[Script] Anywhere.hex.decode: Invalid hex character")
+                logger.warning(.script, "Anywhere.hex.decode: Invalid hex character")
                 return Data()
             }
             out.append((high << 4) | low)

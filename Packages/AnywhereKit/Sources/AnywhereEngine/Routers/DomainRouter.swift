@@ -153,10 +153,10 @@ package nonisolated final class DomainRouter: Sendable {
             }
             for index in unresolvedEntries {
                 let name = index < state.ruleSetNames.count ? state.ruleSetNames[index] : ""
-                logger.warning("[Routing] \(name.isEmpty ? "#\(index)" : name): Proxy not found")
+                logger.warning(.routing, "Proxy not found", subject: name.isEmpty ? "#\(index)" : name)
             }
         } catch {
-            logger.report(error)
+            logger.report(.routing, error: error)
             return RoutingState()
         }
         

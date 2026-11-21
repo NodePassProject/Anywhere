@@ -69,7 +69,7 @@ package nonisolated enum MITMBodyReplace {
         guard substitutionInFlight.compareExchange(
             expected: false, desired: true, ordering: .sequentiallyConsistent
         ).exchanged else {
-            logger.warning("[MITM] bodyReplace: Concurrent substitution limit reached")
+            logger.warning(.mitm, "bodyReplace: Concurrent substitution limit reached")
             return .failed
         }
 
@@ -91,7 +91,7 @@ package nonisolated enum MITMBodyReplace {
         case .completed(nil):
             return .unmatched
         case .timedOut:
-            logger.warning("[MITM] bodyReplace: Regex timed out: \(operation.search.pattern)")
+            logger.warning(.mitm, "bodyReplace: Regex timed out: \(operation.search.pattern)")
             return .failed
         }
     }

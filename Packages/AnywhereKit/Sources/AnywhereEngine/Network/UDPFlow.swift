@@ -79,10 +79,10 @@ package actor UDPFlow {
     @discardableResult
     private func transition(to new: Phase) -> Bool {
         guard Phase.transition(&phase, to: new) else { return false }
-        if new == .established { activityRecord.establish() }
+        if new == .established { requestRecord.establish() }
         if new == .closed {
             _closed.store(true, ordering: .relaxed)
-            activityRecord.close()
+            requestRecord.close()
         }
         return true
     }
@@ -104,7 +104,7 @@ package actor UDPFlow {
 
     package nonisolated let routeTarget: RouteTarget
 
-    private nonisolated let activityRecord: ActivityPool.Record
+    private nonisolated let requestRecord: RequestLog.Record
 
     private nonisolated let trafficMeter: TrafficMeter
 
@@ -126,13 +126,14 @@ package actor UDPFlow {
     private let jobs: AsyncStream<Job>
     private nonisolated let jobContinuation: AsyncStream<Job>.Continuation
 
-    private let failureReporter = ConnectionFailureReporter(prefix: "[UDP]", logger: logger)
+    private let failureReporter: ConnectionFailureReporter
 
     package init(
         stack: TunnelStack,
         plane: UDPPlane,
         ledger: UDPBufferLedger,
         flowKey: TunnelStack.UDPFlowKey,
+        source: RequestSource,
         dstHost: String,
         sniffedHost: String? = nil,
         isQUIC: Bool = false,
@@ -149,13 +150,15 @@ package actor UDPFlow {
         self.isQUIC = isQUIC
         self.configuration = configuration
         self.routeTarget = routeTarget
-        self.activityRecord = stack.udpActivity.open(
+        self.requestRecord = stack.requestLog.open(
+            source: source,
+            protocol: .udp,
             host: sniffedHost ?? dstHost,
             port: flowKey.destination.port,
             routeTarget: routeTarget,
-            defaultRouteTarget: stack.udpConfig().defaultRouteTarget,
             ruleSetName: ruleSetName
         )
+        self.failureReporter = ConnectionFailureReporter(scope: .udp, logger: logger, record: requestRecord)
         self.trafficMeter = stack.openTrafficMeter(target: routeTarget)
         (self.jobs, self.jobContinuation) = AsyncStream.makeStream(of: Job.self)
     }
@@ -165,9 +168,9 @@ package actor UDPFlow {
     }
 
     private func noteTransientSendFailure(_ error: Error) {
-        guard phase != .closed, !didWarnSendFailure, let level = AnywhereError.logLevel(of: error) else { return }
+        guard phase != .closed, !didWarnSendFailure, AnywhereError.logLevel(of: error) != nil else { return }
         didWarnSendFailure = true
-        logger.log("[UDP] \(flowKey): Send failed: \(AnywhereError.logDescription(error))", level: min(level, .warning))
+        logger.report(.udp, "Send failed", subject: "\(flowKey)", error: error, atMost: .warning, request: requestRecord.id)
     }
 
     private func handleProxySendError(_ error: Error, connection: ProxyConnection) async {
@@ -181,7 +184,8 @@ package actor UDPFlow {
     }
 
     nonisolated private static func isTerminalProxySendError(_ error: Error, connection: ProxyConnection) -> Bool {
-        if case AnywhereError.quic(let quicError) = error {
+        let root = AnywhereError.root(of: error)
+        if case .quic(let quicError)? = root {
             switch quicError {
             case .handshakeFailed, .streamReset, .streamClosedWithError, .closed:
                 return true
@@ -189,7 +193,7 @@ package actor UDPFlow {
                 return false
             }
         }
-        if case AnywhereError.proxy(.hysteria, let failure) = error {
+        if case .proxy(.hysteria, let failure)? = root {
             switch failure {
             case .authenticationRejected, .unsupported, .datagramTooLarge, .streamClosed:
                 return true
@@ -199,7 +203,7 @@ package actor UDPFlow {
                 return !connection.isConnected
             }
         }
-        if case AnywhereError.proxy(.nowhere, let failure) = error {
+        if case .proxy(.nowhere, let failure)? = root {
             switch failure {
             case .authenticationRejected, .protocolViolation, .datagramTooLarge, .streamClosed,
                     .flowRejected, .openTimeout:
@@ -222,7 +226,7 @@ package actor UDPFlow {
         var admitted: [Data] = []
         for payload in payloads {
             trafficMeter.addBytesOut(payload.count)
-            activityRecord.addBytesOut(payload.count)
+            requestRecord.addBytesOut(payload.count)
 
             switch phase {
             case .idle:
@@ -261,14 +265,15 @@ package actor UDPFlow {
             return true
         case .selfEvicted(let victims):
             evictOthers(victims)
-            logger.warning("[UDP] Uplink buffer full")
+            logger.warning(.udp, "Uplink buffer full", subject: "\(flowKey)", request: requestRecord.id)
+            requestRecord.setCloseReason(.pressure)
             close()
             Task { [plane] in await plane?.remove(self) }
             return false
         case .dropped:
             if !didWarnBufferDrop {
                 didWarnBufferDrop = true
-                logger.warning("[UDP] Uplink buffer full")
+                logger.warning(.udp, "Uplink buffer full", subject: "\(flowKey)", request: requestRecord.id)
             }
             return false
         }
@@ -529,7 +534,7 @@ package actor UDPFlow {
         }
 
         trafficMeter.addBytesIn(data.count)
-        activityRecord.addBytesIn(data.count)
+        requestRecord.addBytesIn(data.count)
 
         stack?.writeOutboundUDP(data, from: flowKey.destination, to: flowKey.source)
     }
@@ -552,6 +557,11 @@ package actor UDPFlow {
     package func close() {
         guard transition(to: .closed) else { return }
         teardown()
+    }
+
+    package func evict() {
+        requestRecord.setCloseReason(.pressure)
+        close()
     }
 
     private func teardown() {

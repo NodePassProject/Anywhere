@@ -55,7 +55,7 @@ extension QUICConnectionCore {
 
     package func setMigration(_ new: Migration) {
         guard Migration.canTransition(from: migration, to: new) else {
-            logger.error("[QUIC] \(host): Invalid migration transition: \(migration.label) → \(new.label)")
+            logger.error(.quic, "Invalid migration transition: \(migration.label) → \(new.label)", subject: host)
             return
         }
         if case .proactiveProbing = new {} else {

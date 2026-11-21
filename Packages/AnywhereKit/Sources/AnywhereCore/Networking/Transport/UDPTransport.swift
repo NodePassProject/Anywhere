@@ -70,7 +70,7 @@ package nonisolated final class UDPTransport: DatagramTransport, Sendable {
         }
         let endpointHost = try await NWEndpoint.Host.dialHost(for: host, resolution: resolution)
         let endpoint = NWEndpoint.hostPort(host: endpointHost, port: nwPort)
-        let slot = FlowSlot(context: "[UDP] \(endpointDescription)")
+        let slot = FlowSlot(scope: .udp, subject: endpointDescription)
 
         let engine = UDPTransportEngine(endpoint: endpoint)
 

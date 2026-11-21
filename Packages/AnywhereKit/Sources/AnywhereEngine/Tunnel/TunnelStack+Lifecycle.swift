@@ -23,14 +23,8 @@ extension TunnelStack {
         TransportReclaim.unsealAll()
         makeFreshDutyCycleStreams()
         purgeOutputBuffer()
-        AnywhereLogger.installLogSink { [weak self] message, level in
-            let logLevel: TunnelLogLevel
-            switch level {
-            case .debug, .info: logLevel = .info
-            case .warning: logLevel = .warning
-            case .error: logLevel = .error
-            }
-            self?.appendLog(message, level: logLevel)
+        AnywhereLogger.installLogSink { [weak self] event in
+            self?.appendLog(event)
         }
         attachPacketFlow(packetFlow)
         self.configuration = configuration
@@ -173,7 +167,7 @@ extension TunnelStack {
     
     private func bringUpDataPlane(configuration: ProxyConfiguration) {
         guard !dataPlaneUp else {
-            logger.error("[TunnelStack] Data plane already up")
+            logger.error(.tunnelStack, "Data plane already up")
             return
         }
         dataPlaneUp = true
@@ -297,7 +291,7 @@ extension TunnelStack {
         do {
             active = try ActiveConfiguration.load()
         } catch {
-            logger.report(AnywhereError.store(.corrupted(.configurations, detail: AnywhereError.describe(error))))
+            logger.report(.store, error: AnywhereError.store(.corrupted(.configurations, detail: AnywhereError.describe(error))))
             return
         }
         guard let active else { return }
@@ -324,10 +318,14 @@ extension TunnelStack {
         if new.reflectionEnabled != old.reflectionEnabled {
             publishReflectionEnabled()
         }
+        if new.gatewayEnabled != old.gatewayEnabled {
+            publishGatewayEnabled()
+        }
         let tunnelRoutesChanged = new.tunnelIncludedRoutes != old.tunnelIncludedRoutes
             || new.tunnelExcludedRoutes != old.tunnelExcludedRoutes
             || new.hideVPNIcon != old.hideVPNIcon
             || new.reflectionEnabled != old.reflectionEnabled
+            || new.gatewayEnabled != old.gatewayEnabled
         if tunnelRoutesChanged {
             requestReapplyTunnelSettings()
         }

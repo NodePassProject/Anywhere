@@ -169,7 +169,7 @@ package nonisolated final class MITMGateRegex: Sendable {
         guard let schemeRange = pattern.range(of: "://") else { return }
         let authority = pattern[schemeRange.upperBound...].prefix { $0 != "/" }
         if authority.contains(where: { $0.isASCII && $0.isUppercase }) {
-            logger.warning("[MITM] Uppercase host in URL pattern: \(pattern)")
+            logger.warning(.mitm, "Uppercase host in URL pattern: \(pattern)")
         }
     }
 
@@ -286,7 +286,7 @@ package nonisolated final class MITMGateRegex: Sendable {
             return true
         }
         if struck {
-            logger.warning("[MITM] URL pattern match timed out: \(pattern)")
+            logger.warning(.mitm, "URL pattern match timed out: \(pattern)")
         }
     }
 }

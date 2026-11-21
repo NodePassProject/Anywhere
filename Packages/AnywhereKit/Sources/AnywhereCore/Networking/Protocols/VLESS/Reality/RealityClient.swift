@@ -34,7 +34,7 @@ package actor RealityClient {
     // MARK: - Public API
     
     package func connect(host: String, port: UInt16) async throws -> TLSRecordConnection {
-        try await withHandshakeDeadline {
+        try await withHandshakeDeadline(endpoint: "\(host):\(port)") {
             try await self.performConnect(host: host, port: port)
         }
     }
@@ -50,11 +50,7 @@ package actor RealityClient {
 
         let transport = TCPTransport(host: host, port: port, resolution: .proxies)
         self.connection = transport
-        do {
-            try await transport.connect(initialData: clientHello)
-        } catch {
-            throw AnywhereError.transport(.connectionFailed(endpoint: nil, detail: error.localizedDescription))
-        }
+        try await transport.connect(initialData: clientHello)
 
         return try await receiveServerResponse()
     }
@@ -78,11 +74,7 @@ package actor RealityClient {
         guard let connection = self.connection else {
             throw AnywhereError.transport(.connectionFailed(endpoint: nil, detail: "Connection cancelled"))
         }
-        do {
-            try await connection.send(clientHello)
-        } catch {
-            throw AnywhereError.tls(.handshakeFailed(detail: error.localizedDescription))
-        }
+        try await connection.send(clientHello)
 
         return try await receiveServerResponse()
     }
@@ -92,6 +84,7 @@ package actor RealityClient {
     private static let maxHandshakeBufferSize = 1 << 18
 
     private func withHandshakeDeadline(
+        endpoint: String? = nil,
         _ handshake: @escaping @Sendable () async throws -> TLSRecordConnection
     ) async throws -> TLSRecordConnection {
         do {
@@ -104,7 +97,7 @@ package actor RealityClient {
             }, operation: handshake)
         } catch {
             releaseOnFailure()
-            throw error
+            throw error.traced(.reality, "handshake", subject: endpoint)
         }
     }
 
@@ -727,7 +720,7 @@ package actor RealityClient {
         case 0x0001: compressionAlgorithm = COMPRESSION_ZLIB
         case 0x0002: compressionAlgorithm = COMPRESSION_BROTLI
         default:
-            logger.warning("[Reality] Unsupported certificate compression: 0x\(String(format: "%04x", algorithm))")
+            logger.warning(.reality, "Unsupported certificate compression: 0x\(String(format: "%04x", algorithm))")
             return nil
         }
 
@@ -745,7 +738,7 @@ package actor RealityClient {
             }
         }
         guard decodedSize == uncompressedLength else {
-            logger.warning("[Reality] Certificate decompression failed: 0x\(String(format: "%04x", algorithm))")
+            logger.warning(.reality, "Certificate decompression failed: 0x\(String(format: "%04x", algorithm))")
             return nil
         }
         return decompressed

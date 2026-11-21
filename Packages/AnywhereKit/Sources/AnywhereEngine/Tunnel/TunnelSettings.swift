@@ -19,6 +19,7 @@ package nonisolated struct TunnelSettings: Equatable {
     package var preventDNSLeak = false
     package var reflectionEnabled = false
     package var hideVPNIcon = false
+    package var gatewayEnabled = false
     package var tunnelIncludedRoutes: [String] = []
     package var tunnelExcludedRoutes: [String] = []
     package var syntheticAddressExcludedDomainSuffixes: [String] = []
@@ -36,6 +37,7 @@ package nonisolated struct TunnelSettings: Equatable {
             preventDNSLeak: AWCore.getPreventDNSLeak(),
             reflectionEnabled: AWCore.getReflectionEnabled(),
             hideVPNIcon: AWCore.getHideVPNIcon(),
+            gatewayEnabled: AWCore.getGatewayModeEnabled(),
             tunnelIncludedRoutes: AWCore.getTunnelIncludedRoutes(),
             tunnelExcludedRoutes: AWCore.getTunnelExcludedRoutes(),
             syntheticAddressExcludedDomainSuffixes: AWCore.getSyntheticAddressExcludedDomainSuffixes(),

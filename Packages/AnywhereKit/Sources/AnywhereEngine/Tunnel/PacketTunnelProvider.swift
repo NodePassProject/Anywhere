@@ -80,7 +80,7 @@ open nonisolated class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked 
 
         guard let configuration = resolveStartConfiguration() else {
             let error = AnywhereError.tunnel(.invalidConfiguration)
-            logger.report("[VPN] Start failed", error: error)
+            logger.report(.vpn, "Start failed", error: error)
             releaseStartClaim(myClaim)
             throw error
         }
@@ -89,7 +89,7 @@ open nonisolated class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked 
             try await applyTunnelSettings()
         } catch {
             let wrapped = AnywhereError.tunnel(.settingsApplyFailed(underlying: error))
-            logger.report("[VPN] Start failed", error: wrapped)
+            logger.report(.vpn, "Start failed", error: wrapped)
             releaseStartClaim(myClaim)
             throw wrapped
         }
@@ -166,7 +166,7 @@ open nonisolated class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked 
         do {
             return try ActiveConfiguration.load()
         } catch {
-            logger.report(AnywhereError.store(.corrupted(.configurations, detail: AnywhereError.describe(error))))
+            logger.report(.store, error: AnywhereError.store(.corrupted(.configurations, detail: AnywhereError.describe(error))))
             return nil
         }
     }
@@ -240,6 +240,9 @@ open nonisolated class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked 
         if reflectionEnabled {
             includedIPv4Routes.append(NEIPv4Route(destinationAddress: TunnelAddress.reflection, subnetMask: "255.255.255.255"))
         }
+        if AWCore.getGatewayModeEnabled() {
+            includedIPv4Routes.append(NEIPv4Route(destinationAddress: TunnelAddress.gatewayDNS, subnetMask: "255.255.255.255"))
+        }
         ipv4Settings.includedRoutes = includedIPv4Routes
         var excludedIPv4Routes = excludedRoutes
         if hideVPNIcon {
@@ -269,7 +272,7 @@ open nonisolated class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked 
             try await applyTunnelSettings()
         } catch {
             guard !Task.isCancelled else { return }
-            logger.report("[VPN] Tunnel settings apply failed", error: error)
+            logger.report(.vpn, "Tunnel settings apply failed", error: error)
         }
     }
 
@@ -304,7 +307,7 @@ open nonisolated class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked 
         do {
             message = try JSONDecoder().decode(TunnelMessage.self, from: messageData)
         } catch {
-            logger.report("[IPC] Message decode failed", error: error)
+            logger.report(.ipc, "Message decode failed", error: error)
             return nil
         }
 
@@ -327,12 +330,8 @@ open nonisolated class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked 
         case .fetchRequests:
             return encodeReply(RequestsResponse(requests: tunnelStack.requestLog.snapshot()))
 
-        case .fetchActivity(let proto):
-            let pool = switch proto {
-            case .tcp: tunnelStack.tcpActivity
-            case .udp: tunnelStack.udpActivity
-            }
-            return encodeReply(ActivityResponse(entries: pool.snapshot()))
+        case .fetchRemoteDevices:
+            return encodeReply(RemoteDevicesResponse(devices: tunnelStack.remoteDevices.snapshot()))
         }
     }
 
@@ -340,7 +339,7 @@ open nonisolated class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked 
         do {
             return try JSONEncoder().encode(reply)
         } catch {
-            logger.report("[IPC] Reply encode failed", error: error)
+            logger.report(.ipc, "Reply encode failed", error: error)
             return nil
         }
     }
@@ -400,6 +399,7 @@ open nonisolated class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked 
     private func resolveAndUpdateNetworkContext(_ path: Network.NWPath) async {
         DNSResolver.proxies.flush()
         ECHResolver.shared.flush()
+        tunnelStack.sourceClassifier.invalidate()
 
         let primaryType = path.availableInterfaces.first?.type
         let isWiFi = primaryType == .wifi
@@ -437,6 +437,6 @@ open nonisolated class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked 
         case .internalError: failure = "internal error"
         default: return
         }
-        logger.error("[VPN] Tunnel stopped: \(failure)")
+        logger.error(.vpn, "Tunnel stopped: \(failure)")
     }
 }

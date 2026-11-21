@@ -105,7 +105,7 @@ nonisolated extension ProxyClient {
         do {
             try await vlessConnection.sendHandshake(requestHeader: requestHeader, initialData: handshakeInitialData)
         } catch {
-            throw AnywhereError.capture(error, context: "VLESS handshake")
+            throw error.traced(LogScope(.vless), "handshake")
         }
 
         let proxyConnection: ProxyConnection = (command == .udp)
@@ -125,7 +125,7 @@ nonisolated extension ProxyClient {
                 }
                 return vision
             } catch {
-                throw AnywhereError.capture(error, context: "VLESS Vision intro")
+                throw error.traced(LogScope(.vless), "Vision intro")
             }
         } else {
             return proxyConnection

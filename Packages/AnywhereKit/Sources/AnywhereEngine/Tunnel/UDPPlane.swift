@@ -31,7 +31,7 @@ package actor UDPPlane {
     
     nonisolated private let bufferLedger = UDPBufferLedger(budget: TunnelConstants.udpGlobalBufferBudget)
 
-    private var udpPressureLog = PressureEventThrottle(message: "[UDP] Flow table full")
+    private var udpPressureLog = PressureEventThrottle(scope: .udp, message: "Flow table full")
 
     private struct PendingDatagrams {
         var datagrams: [InboundDatagram] = []
@@ -153,7 +153,7 @@ package actor UDPPlane {
         guard pendingResolutions.count < TunnelLimits.udpMaxPendingResolutions else {
             if !pendingResolutionCapWarned {
                 pendingResolutionCapWarned = true
-                logger.warning("[UDP] Pending-resolution table full")
+                logger.warning(.udp, "Pending-resolution table full")
             }
             return false
         }
@@ -270,7 +270,8 @@ package actor UDPPlane {
 
         guard let defaultConfiguration = udpConfig.configuration else { return }
 
-        let source = source ?? RequestSource(origin: flowKey.origin)
+        let source = source ?? stack.requestSource(for: flowKey.origin)
+        guard stack.admits(source) else { return }
         if case .unresolved = source.process, stack.domainRouter.hasProcessRules,
            deferUntilProcessResolved(datagram, flowKey: flowKey, source: source) {
             return
@@ -352,7 +353,7 @@ package actor UDPPlane {
 
         let policyHost = sniffedServerName ?? dstHost
 
-        if isQUIC, blocksQUIC(to: policyHost, udpConfig: udpConfig) {
+        if isQUIC, blocksQUIC(to: policyHost, isRemote: source.isRemote, udpConfig: udpConfig) {
             blockQUIC(datagram, flowKey: flowKey, cause: .mitm(host: policyHost))
             return
         }
@@ -369,20 +370,12 @@ package actor UDPPlane {
 
         guard makeRoomForNewFlow() else { return }
 
-        stack.requestLog.record(
-            source: source,
-            protocol: .udp,
-            host: policyHost,
-            port: dstPort,
-            routeTarget: routeTarget,
-            ruleSetName: ruleSetName
-        )
-
         let flow = UDPFlow(
             stack: stack,
             plane: self,
             ledger: bufferLedger,
             flowKey: flowKey,
+            source: source,
             dstHost: dstHost,
             sniffedHost: sniffedServerName,
             isQUIC: isQUIC,
@@ -396,9 +389,9 @@ package actor UDPPlane {
 
     // MARK: - QUIC policy
 
-    private func blocksQUIC(to host: String, udpConfig: TunnelStack.UDPConfig) -> Bool {
+    private func blocksQUIC(to host: String, isRemote: Bool, udpConfig: TunnelStack.UDPConfig) -> Bool {
         udpConfig.quicPolicy.blocksQUIC(
-            mitmListed: udpConfig.mitmEnabled && stack.mitmPolicy.matches(host)
+            mitmListed: udpConfig.mitmEnabled && !isRemote && stack.mitmPolicy.matches(host)
         )
     }
 
@@ -418,7 +411,7 @@ package actor UDPPlane {
             let cause: QUICBlock.Cause
             if udpConfig.quicPolicy.blocksAllQUIC {
                 cause = .policy
-            } else if blocksQUIC(to: host, udpConfig: udpConfig) {
+            } else if blocksQUIC(to: host, isRemote: stack.sourceClassifier.isRemote(key.source.address), udpConfig: udpConfig) {
                 cause = .mitm(host: host)
             } else if blocksQUIC(routedTo: flow.routeTarget, udpConfig: udpConfig) {
                 cause = .proxied(flow.routeTarget)
@@ -434,7 +427,7 @@ package actor UDPPlane {
     private func stillBlocks(_ cause: QUICBlock.Cause, udpConfig: TunnelStack.UDPConfig) -> Bool {
         switch cause {
         case .policy: return udpConfig.quicPolicy.blocksAllQUIC
-        case .mitm(let host): return blocksQUIC(to: host, udpConfig: udpConfig)
+        case .mitm(let host): return blocksQUIC(to: host, isRemote: false, udpConfig: udpConfig)
         case .proxied(let routeTarget): return blocksQUIC(routedTo: routeTarget, udpConfig: udpConfig)
         case .rejected: return true
         }
@@ -497,7 +490,7 @@ package actor UDPPlane {
             guard pendingSniffs.count < TunnelLimits.udpMaxPendingSniffs else {
                 if !pendingSniffCapWarned {
                     pendingSniffCapWarned = true
-                    logger.warning("[UDP] Pending-sniff table full")
+                    logger.warning(.udp, "Pending-sniff table full")
                 }
                 return .finished(serverName: nil)
             }
@@ -591,8 +584,8 @@ package actor UDPPlane {
         for victim in victims {
             guard let flow = flows[victim.handle], ObjectIdentifier(flow) == victim.id else { continue }
             flows.removeValue(forKey: victim.handle)
-            logger.warning("[UDP] Uplink buffer full")
-            Task { await flow.close() }
+            logger.warning(.udp, "Uplink buffer full")
+            Task { await flow.evict() }
         }
     }
     
@@ -618,7 +611,7 @@ package actor UDPPlane {
             udpPressureLog.noteDropped(now: now, logger: logger)
             return false
         }
-        Task { await flow.close() }
+        Task { await flow.evict() }
         return true
     }
 
@@ -720,7 +713,7 @@ package actor UDPPlane {
         if let ruleMatch, case .reject = ruleMatch.action {
             if stack.connectionRouter.shouldLogDNSReject(domain: domain) {
                 stack.requestLog.record(
-                    source: RequestSource(origin: TunnelStack.UDPFlowKey(datagram).origin),
+                    source: stack.requestSource(for: TunnelStack.UDPFlowKey(datagram).origin),
                     protocol: .unknown,
                     host: domain,
                     port: 53,
@@ -814,7 +807,7 @@ package actor UDPPlane {
             if let ruleConfiguration { flowConfiguration = ruleConfiguration }
         case .reject(let matchedRuleSet):
             stack.requestLog.record(
-                source: RequestSource(origin: flowKey.origin),
+                source: stack.requestSource(for: flowKey.origin),
                 protocol: .udp, host: upstream, port: dstPort,
                 routeTarget: .reject,
                 ruleSetName: matchedRuleSet
@@ -826,17 +819,12 @@ package actor UDPPlane {
 
         guard makeRoomForNewFlow() else { return true }
 
-        stack.requestLog.record(
-            source: RequestSource(origin: flowKey.origin),
-            protocol: .udp, host: upstream, port: dstPort,
-            routeTarget: routeTarget, ruleSetName: ruleSetName
-        )
-
         let flow = UDPFlow(
             stack: stack,
             plane: self,
             ledger: bufferLedger,
             flowKey: flowKey,
+            source: stack.requestSource(for: flowKey.origin),
             dstHost: upstream,
             configuration: flowConfiguration,
             routeTarget: routeTarget,

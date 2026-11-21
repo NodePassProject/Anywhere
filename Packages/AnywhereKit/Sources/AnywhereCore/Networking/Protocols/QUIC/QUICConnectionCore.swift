@@ -82,7 +82,7 @@ package nonisolated final class QUICConnectionCore: QUICPublishingState {
         let old = phase
         guard Phase.transition(&phase, to: new) else {
             if new != .closed {
-                logger.error("[QUIC] \(host): Invalid transition: \(old) → \(new)")
+                logger.error(.quic, "Invalid transition: \(old) → \(new)", subject: host)
             }
             return false
         }

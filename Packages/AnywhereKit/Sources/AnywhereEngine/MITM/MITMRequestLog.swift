@@ -79,7 +79,7 @@ package nonisolated final class MITMRequestLog: Sendable {
                 guard state.isHTTP1ResponseOpen else { return }
                 let projected = state.http1OpenResponseSynthesizedAfter.count + bytes.count
                 if projected > Self.maxSynthesizedAfterBytes {
-                    logger.warning("[MITM] Synthesized response buffer full")
+                    logger.warning(.mitm, "Synthesized response buffer full")
                     return
                 }
                 state.http1OpenResponseSynthesizedAfter.append(bytes)
@@ -88,7 +88,7 @@ package nonisolated final class MITMRequestLog: Sendable {
             let index = state.http1Queue.count - 1
             let projected = state.http1Queue[index].synthesizedAfter.count + bytes.count
             if projected > Self.maxSynthesizedAfterBytes {
-                logger.warning("[MITM] Synthesized response buffer full")
+                logger.warning(.mitm, "Synthesized response buffer full")
                 return
             }
             state.http1Queue[index].synthesizedAfter.append(bytes)

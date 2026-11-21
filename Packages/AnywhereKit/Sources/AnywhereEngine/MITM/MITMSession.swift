@@ -123,6 +123,7 @@ package actor MITMSession: MITMHTTP1StreamDelegate {
 
     private let dstHost: String
     private let dstPort: UInt16
+    private let requestID: UUID?
 
     private let sessionContext: SessionExecutionContext
 
@@ -379,10 +380,12 @@ package actor MITMSession: MITMHTTP1StreamDelegate {
         upstreamALPNCache: MITMUpstreamALPNCache,
         policy: MITMRewritePolicy,
         sessionContext: SessionExecutionContext,
-        isPlaintext: Bool = false
+        isPlaintext: Bool = false,
+        requestID: UUID? = nil
     ) {
         self.dstHost = dstHost
         self.dstPort = dstPort
+        self.requestID = requestID
         self.pendingClientBytes = clientHello
         self.leafCache = leafCache
         self.upstreamALPNCache = upstreamALPNCache
@@ -514,7 +517,7 @@ package actor MITMSession: MITMHTTP1StreamDelegate {
             tlsServer.feed(data)
         } else {
             if pendingClientBytes.count + data.count > Self.maxPendingClientBytes {
-                logger.warning("[MITM] \(dstHost): Pre-handshake buffer full")
+                logger.warning(.mitm, "Pre-handshake buffer full", subject: dstHost)
                 cancel(error: nil)
                 return
             }
@@ -695,7 +698,7 @@ package actor MITMSession: MITMHTTP1StreamDelegate {
                 return
             }
             guard record.negotiatedALPN.isEmpty || record.negotiatedALPN == "http/1.1" else {
-                logger.warning("[MITM] \(dstHost): Unexpected upstream ALPN: \(record.negotiatedALPN)")
+                logger.warning(.mitm, "Unexpected upstream ALPN: \(record.negotiatedALPN)", subject: dstHost)
                 cancel(error: nil)
                 return
             }
@@ -708,7 +711,7 @@ package actor MITMSession: MITMHTTP1StreamDelegate {
             }
             guard phase != .torn else { return }
             if Self.isCertificateVerificationFailure(error) {
-                logger.report("[MITM] \(dstHost): Upstream connect failed", error: error)
+                logger.report(.mitm, "Upstream connect failed", subject: dstHost, error: error, request: requestID)
                 cancel(error: nil)
             } else {
                 failInnerLegWith502(error)
@@ -717,7 +720,7 @@ package actor MITMSession: MITMHTTP1StreamDelegate {
     }
 
     private static func isCertificateVerificationFailure(_ error: Error) -> Bool {
-        if case AnywhereError.tls(.certificateValidationFailed) = error { return true }
+        if case .tls(.certificateValidationFailed)? = AnywhereError.root(of: error) { return true }
         return false
     }
 
@@ -763,7 +766,7 @@ package actor MITMSession: MITMHTTP1StreamDelegate {
         guard writer(for: leg).assumeIsolated({ $0.write(data, isReply: isReply) }) else {
             guard !replyFloodReported else { return }
             replyFloodReported = true
-            logger.warning("[MITM] \(dstHost): Control reply queue full")
+            logger.warning(.mitm, "Control reply queue full", subject: dstHost)
             post(.cancel(reason: nil))
             return
         }
@@ -878,7 +881,7 @@ package actor MITMSession: MITMHTTP1StreamDelegate {
     private func bufferUpstreamAndDial(_ transformed: Data, inner: any MITMByteLeg) {
         pendingUpstreamBytes.append(transformed)
         if pendingUpstreamBytes.count > Self.maxPendingUpstreamBytes {
-            logger.warning("[MITM] \(dstHost): Pre-dial buffer full")
+            logger.warning(.mitm, "Pre-dial buffer full", subject: dstHost)
             cancel(error: nil)
             return
         }
@@ -1018,7 +1021,7 @@ package actor MITMSession: MITMHTTP1StreamDelegate {
     private func failInnerLegWith502(_ error: Error?) {
         guard phase != .torn else { return }
         if let error {
-            logger.report("[MITM] \(dstHost): Upstream connect failed", error: error)
+            logger.report(.mitm, "Upstream connect failed", subject: dstHost, error: error, request: requestID)
         }
         guard let inner = innerRecord else {
             cancel(error: nil)
@@ -1199,7 +1202,7 @@ extension MITMSession: MITMBridgeClientLegDelegate, MITMUpstreamLegDelegate {
         assumeIsolated { $0.handleClientLegFatalError(message) }
     }
     private func handleClientLegFatalError(_ message: String) {
-        logger.warning("[MITM] \(dstHost): HTTP/2 client: \(message)")
+        logger.warning(.mitm, "HTTP/2 client: \(message)", subject: dstHost)
         cancel(error: nil)
     }
 
@@ -1261,7 +1264,7 @@ extension MITMSession: MITMBridgeClientLegDelegate, MITMUpstreamLegDelegate {
         case .h2:
             h2Upstream?.assumeIsolated { $0.sendRequestTrailers(streamID: streamID, trailers) }
         case .h1:
-            logger.warning("[MITM] \(dstHost): Request trailers dropped")
+            logger.warning(.mitm, "Request trailers dropped", subject: dstHost)
             appendH1RequestData(streamID: streamID, Data(), endStream: true)
         case .undetermined:
             guard pendingRequestStreamIDs.contains(streamID) else { return }
@@ -1360,7 +1363,7 @@ extension MITMSession: MITMBridgeClientLegDelegate, MITMUpstreamLegDelegate {
 
     private func failPendingBridgeRequests(error: Error) {
         guard phase != .torn else { return }
-        logger.report("[MITM] \(dstHost): Upstream connect failed", error: error)
+        logger.report(.mitm, "Upstream connect failed", subject: dstHost, error: error, request: requestID)
         if !AnywhereError.isTermination(error), let target = firstUpstreamDialTarget {
             markUpstreamDead(target)
         }
@@ -1433,7 +1436,7 @@ extension MITMSession: MITMBridgeClientLegDelegate, MITMUpstreamLegDelegate {
             }
             guard phase != .torn else { return }
             if Self.isCertificateVerificationFailure(error) {
-                logger.report("[MITM] \(dstHost): Upstream connect failed", error: error)
+                logger.report(.mitm, "Upstream connect failed", subject: dstHost, error: error, request: requestID)
                 cancel(error: nil)
             } else {
                 failPendingBridgeRequests(error: error)
@@ -1486,7 +1489,7 @@ extension MITMSession: MITMBridgeClientLegDelegate, MITMUpstreamLegDelegate {
         guard let bound = boundH2Target else { return false }
         let key = upstreamKey(for: head)
         guard key != bound else { return false }
-        logger.warning("[MITM] \(dstHost): Cannot reroute HTTP/2 stream to \(key.host):\(key.port)")
+        logger.warning(.mitm, "Cannot reroute HTTP/2 stream to \(key.host):\(key.port)", subject: dstHost)
         bridgeClient?.assumeIsolated { $0.failStream(streamID: head.clientStreamID, status: 502, message: "Bad Gateway") }
         return true
     }
@@ -1565,7 +1568,7 @@ extension MITMSession: MITMBridgeClientLegDelegate, MITMUpstreamLegDelegate {
         let streamID = head.clientStreamID
         if failStreamIfUpstreamDead(head) { return }
         guard bridgeStreams.count < Self.maxConcurrentBridgeStreams else {
-            logger.warning("[MITM] \(dstHost): Bridge stream limit reached")
+            logger.warning(.mitm, "Bridge stream limit reached", subject: dstHost)
             bridgeClient?.assumeIsolated { $0.rejectStream(streamID, errorCode: MITMHTTP2FrameCodec.ErrorCode.refusedStream) }
             return
         }
@@ -1635,7 +1638,7 @@ extension MITMSession: MITMBridgeClientLegDelegate, MITMUpstreamLegDelegate {
             startBridgeUpstreamHandshake(streamID: streamID, host: host)
         } catch {
             guard phase != .torn else { return }
-            logger.report("[MITM] \(dstHost): Upstream connect failed", error: error)
+            logger.report(.mitm, "Upstream connect failed", subject: dstHost, error: error, request: requestID)
             if !AnywhereError.isTermination(error) {
                 markUpstreamDead(UpstreamKey(host: host, port: port))
             }
@@ -1661,14 +1664,14 @@ extension MITMSession: MITMBridgeClientLegDelegate, MITMUpstreamLegDelegate {
         bridgeStream.unsentUpstreamBytes += out.count
         sessionUnsentUpstreamBytes += out.count
         if bridgeStream.unsentUpstreamBytes > Self.maxBridgeUpstreamBufferedBytes {
-            logger.warning("[MITM] \(dstHost): Upstream buffer full")
+            logger.warning(.mitm, "Upstream buffer full", subject: dstHost)
             bridgeClient?.assumeIsolated { $0.acceptResponseAborted(streamID: streamID) }
             bridgeAbortStream(streamID)
             return
         }
         if sessionUnsentUpstreamBytes > Self.maxSessionUpstreamBufferedBytes,
            let victim = bridgeStreams.max(by: { $0.value.unsentUpstreamBytes < $1.value.unsentUpstreamBytes })?.key {
-            logger.warning("[MITM] \(dstHost): Upstream buffer full")
+            logger.warning(.mitm, "Upstream buffer full", subject: dstHost)
             bridgeClient?.assumeIsolated { $0.acceptResponseAborted(streamID: victim) }
             bridgeAbortStream(victim)
             if victim == streamID { return }
@@ -1764,7 +1767,7 @@ extension MITMSession: MITMBridgeClientLegDelegate, MITMUpstreamLegDelegate {
                 connection.cancel()
                 return
             }
-            logger.report("[MITM] \(dstHost): Upstream connect failed", error: error)
+            logger.report(.mitm, "Upstream connect failed", subject: dstHost, error: error, request: requestID)
             if Self.isCertificateVerificationFailure(error) {
                 cancel(error: nil)
             } else {
@@ -1779,7 +1782,7 @@ extension MITMSession: MITMBridgeClientLegDelegate, MITMUpstreamLegDelegate {
 
     private func failBridgeStreamOnTimeout(_ streamID: UInt32) {
         guard phase != .torn, let bridgeStream = bridgeStreams[streamID] else { return }
-        logger.report("[MITM] \(dstHost): Upstream connect failed", error: AnywhereError.mitm(.upstreamHandshakeTimeout))
+        logger.report(.mitm, "Upstream connect failed", subject: dstHost, error: AnywhereError.mitm(.upstreamHandshakeTimeout), request: requestID)
         if let target = bridgeStream.dialTarget {
             markUpstreamDead(target)
         }
@@ -1810,7 +1813,7 @@ extension MITMSession: MITMBridgeClientLegDelegate, MITMUpstreamLegDelegate {
             } else if let bridgeStream = bridgeStreams[streamID], let client = bridgeClient {
                 if let error {
                     if !AnywhereError.isPeerClose(error) {
-                        logger.report("[MITM] \(dstHost): Upstream read failed", error: error)
+                        logger.report(.mitm, "Upstream read failed", subject: dstHost, error: error, request: requestID)
                     }
                     await client.acceptResponseAborted(streamID: streamID)
                     bridgeAbortStream(streamID)

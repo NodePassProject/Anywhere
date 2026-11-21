@@ -133,7 +133,7 @@ package nonisolated final class GRPCConnection: Sendable {
         do {
             try await transport.send(initData)
         } catch {
-            throw AnywhereError.capture(error, context: "gRPC preface/HEADERS write")
+            throw error.traced(LogScope(.grpc), "preface/HEADERS write")
         }
         try await processInitialServerFrames()
     }
@@ -144,7 +144,7 @@ package nonisolated final class GRPCConnection: Sendable {
             do {
                 frame = try await readH2Frame()
             } catch {
-                throw AnywhereError.capture(error, context: "gRPC SETTINGS read")
+                throw error.traced(LogScope(.grpc), "SETTINGS read")
             }
 
             switch frame.type {
