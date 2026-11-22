@@ -202,6 +202,7 @@ extension QUICConnectionCore {
             handshakeTimeout: .nanoseconds(Int64(tuning.handshakeTimeout)),
             maxStreamWindow: tuning.maxStreamWindow,
             maxConnectionWindow: tuning.maxWindow,
+            ackThreshold: tuning.ackThreshold,
             pmtudProbes: probes,
             isPMTUDEnabled: transport == nil,
             keepAliveTimeout: .nanoseconds(Int64(tuning.keepAliveTimeout)),

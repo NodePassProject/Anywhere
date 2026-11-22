@@ -129,6 +129,13 @@ nonisolated extension SocketAddress {
         return value
     }
 
+    package static func smoothedRoundTripNanoseconds(of descriptor: Int32) -> UInt64 {
+        var info = tcp_connection_info()
+        var length = socklen_t(MemoryLayout<tcp_connection_info>.size)
+        guard getsockopt(descriptor, IPPROTO_TCP, TCP_CONNECTION_INFO, &info, &length) == 0 else { return 0 }
+        return UInt64(info.tcpi_srtt) * 1_000_000
+    }
+
     package static func isUnroutable(_ code: Int32) -> Bool {
         unroutableCodes.contains(code)
     }

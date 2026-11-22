@@ -110,7 +110,16 @@ extension QUICConnectionCore {
         }
         engine.finishWriting(now: now)
         drainEngineEvents(engine)
+        updateReceiveDelayBudget(engine)
         rescheduleTimer()
+    }
+
+    package func updateReceiveDelayBudget(_ engine: AnywhereQUIC.QUICConnection) {
+        guard let carrier, let minimumRTT = engine.congestionState.minRTT else { return }
+        let budget = UInt64(clamping: minimumRTT.nanosecondsClamped) / Self.receiveDelayDivisor
+        guard budget != receiveDelayBudget else { return }
+        receiveDelayBudget = budget
+        carrier.setReceiveDelayBudget(budget)
     }
 
     // MARK: Timer

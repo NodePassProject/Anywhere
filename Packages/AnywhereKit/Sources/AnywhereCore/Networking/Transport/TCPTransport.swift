@@ -204,6 +204,18 @@ package nonisolated final class TCPTransportEngine: Sendable {
         case failed(Int32)
     }
 
+    private struct ReceiveCoalescing {
+        var lastBulkReadAt: UInt64 = 0
+        var interval: UInt64 = 0
+        var limit: UInt64 = 0
+        var limitMeasuredAt: UInt64 = 0
+        var hits = 0
+        var penalty: UInt64 = 0
+        var suppressedUntil: UInt64 = 0
+        var armed = false
+        var timer: BridgeDeadlineTimer?
+    }
+
     private struct State {
         var phase = Phase.connecting
         var attempts: [SocketReadinessBridge] = []
@@ -212,6 +224,7 @@ package nonisolated final class TCPTransportEngine: Sendable {
         var lastFailure = EHOSTUNREACH
         var pendingWrites: [PendingWrite] = []
         var pendingRead: PendingRead?
+        var coalescing = ReceiveCoalescing()
     }
 
     private struct Resumptions {
@@ -231,6 +244,17 @@ package nonisolated final class TCPTransportEngine: Sendable {
     }
 
     private static let attemptStaggerNanoseconds: UInt64 = 250_000_000
+    private static let bulkRead = 1024
+    private static let sparseRead = 8 * 1024
+    private static let denseRead = 64 * 1024
+    private static let burstGap: UInt64 = 250_000
+    private static let minimumCoalescingInterval: UInt64 = 250_000
+    private static let maximumCoalescingInterval: UInt64 = 1_000_000
+    private static let coalescingLimitLifetime: UInt64 = 1_000_000_000
+    private static let roundTripDivisor: UInt64 = 8
+    private static let productiveStreak = 2
+    private static let minimumPenalty: UInt64 = 4_000_000
+    private static let maximumPenalty: UInt64 = 1_000_000_000
 
     private let state: Mutex<State>
     private let queue = DispatchQueue(label: "com.argsment.Anywhere.TCPTransport", qos: .userInitiated)
@@ -258,6 +282,7 @@ package nonisolated final class TCPTransportEngine: Sendable {
             if case .connected(let socket) = state.phase { socket.close() }
             state.phase = .closed
             abandonAttempts(&state)
+            stopCoalescing(&state)
             return drainWaiters(&state, failure: CancellationError())
         }
         resumptions?.resume()
@@ -343,6 +368,7 @@ package nonisolated final class TCPTransportEngine: Sendable {
                 if state.pendingRead == nil {
                     switch Self.read(atMost: maxLength, from: socket.descriptor, onlyIfAvailable: true) {
                     case .content(let data, let endOfStream):
+                        noteRead(data.count, &state)
                         return (.success((data, endOfStream)), nil)
                     case .wouldBlock:
                         break
@@ -352,7 +378,7 @@ package nonisolated final class TCPTransportEngine: Sendable {
                     }
                 }
                 state.pendingRead = PendingRead(maxLength: maxLength, continuation: continuation)
-                socket.setReadInterest(true)
+                if !deferRead(socket.descriptor, &state) { socket.setReadInterest(true) }
                 return (nil, nil)
             }
         }
@@ -485,11 +511,91 @@ package nonisolated final class TCPTransportEngine: Sendable {
             switch Self.read(atMost: pending.maxLength, from: socket.descriptor, onlyIfAvailable: false) {
             case .content(let data, let endOfStream):
                 state.pendingRead = nil
+                noteRead(data.count, &state)
                 socket.setReadInterest(false)
                 var resumptions = Resumptions()
                 resumptions.read = (pending.continuation, (data, endOfStream))
                 return resumptions
             case .wouldBlock:
+                return nil
+            case .failed(let code):
+                return fail(&state, code: code, operation: .receive)
+            }
+        }
+        resumptions?.resume()
+    }
+
+    // MARK: Receive coalescing
+
+    private func noteRead(_ count: Int, _ state: inout State) {
+        state.coalescing.lastBulkReadAt = count >= Self.bulkRead ? MonotonicClock.nanoseconds : 0
+    }
+
+    private func deferRead(_ descriptor: Int32, _ state: inout State) -> Bool {
+        let now = MonotonicClock.nanoseconds
+        let last = state.coalescing.lastBulkReadAt
+        guard last != 0, now &- last < Self.burstGap, now >= state.coalescing.suppressedUntil else {
+            state.coalescing.interval = 0
+            return false
+        }
+        if state.coalescing.limitMeasuredAt == 0
+            || now &- state.coalescing.limitMeasuredAt >= Self.coalescingLimitLifetime {
+            let budget = SocketAddress.smoothedRoundTripNanoseconds(of: descriptor) / Self.roundTripDivisor
+            state.coalescing.limit = min(budget, Self.maximumCoalescingInterval)
+            state.coalescing.limitMeasuredAt = now
+        }
+        let limit = state.coalescing.limit
+        guard limit >= Self.minimumCoalescingInterval else {
+            state.coalescing.interval = 0
+            return false
+        }
+        state.coalescing.interval = min(max(state.coalescing.interval, Self.minimumCoalescingInterval), limit)
+        if state.coalescing.timer == nil {
+            state.coalescing.timer = BridgeDeadlineTimer(queue: queue) { [weak self] in
+                self?.handleCoalescedRead()
+            }
+        }
+        state.coalescing.armed = true
+        state.coalescing.timer?.schedule(afterNanoseconds: state.coalescing.interval)
+        return true
+    }
+
+    private func stopCoalescing(_ state: inout State) {
+        state.coalescing.timer?.cancel()
+        state.coalescing = ReceiveCoalescing()
+    }
+
+    private func handleCoalescedRead() {
+        let resumptions: Resumptions? = state.withLock { state in
+            guard state.coalescing.armed else { return nil }
+            state.coalescing.armed = false
+            guard case .connected(let socket) = state.phase, let pending = state.pendingRead else { return nil }
+            switch Self.read(atMost: pending.maxLength, from: socket.descriptor, onlyIfAvailable: true) {
+            case .content(let data, let endOfStream):
+                state.pendingRead = nil
+                noteRead(data.count, &state)
+                if data.count >= 2 * Self.bulkRead {
+                    state.coalescing.hits += 1
+                    if state.coalescing.hits >= Self.productiveStreak { state.coalescing.penalty = 0 }
+                }
+                if data.count >= Self.denseRead {
+                    state.coalescing.interval /= 2
+                } else if data.count < Self.sparseRead {
+                    state.coalescing.interval *= 2
+                }
+                var resumptions = Resumptions()
+                resumptions.read = (pending.continuation, (data, endOfStream))
+                return resumptions
+            case .wouldBlock:
+                if state.coalescing.hits < Self.productiveStreak {
+                    let penalty = min(max(state.coalescing.penalty * 2, Self.minimumPenalty), Self.maximumPenalty)
+                    state.coalescing.penalty = penalty
+                    state.coalescing.suppressedUntil = MonotonicClock.nanoseconds &+ penalty
+                }
+                state.coalescing.hits = 0
+                state.coalescing.interval = 0
+                state.coalescing.lastBulkReadAt = 0
+                socket.setReadInterest(true)
                 return nil
             case .failed(let code):
                 return fail(&state, code: code, operation: .receive)
@@ -517,7 +623,7 @@ package nonisolated final class TCPTransportEngine: Sendable {
             break
         }
         socket.setWriteInterest(!state.pendingWrites.isEmpty)
-        if state.pendingRead != nil { socket.setReadInterest(true) }
+        if state.pendingRead != nil, !state.coalescing.armed { socket.setReadInterest(true) }
         return resumptions
     }
 
@@ -529,6 +635,7 @@ package nonisolated final class TCPTransportEngine: Sendable {
         if case .connected(let socket) = state.phase { socket.close() }
         state.phase = .failed(code)
         abandonAttempts(&state)
+        stopCoalescing(&state)
         return drainWaiters(&state, failure: AnywhereError.socketFailure(code, operation: operation))
     }
 

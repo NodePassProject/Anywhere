@@ -94,7 +94,11 @@ package nonisolated final class QUICConnectionCore: QUICPublishingState {
 
     package var flushScheduled = false
 
-    package var carrier: QUICDatagramCarrier?
+    package var carrier: QUICDatagramCarrier? {
+        didSet { receiveDelayBudget = nil }
+    }
+
+    package var receiveDelayBudget: UInt64?
 
     package var rootTask: Task<Void, Never>?
 
@@ -137,6 +141,7 @@ package nonisolated final class QUICConnectionCore: QUICPublishingState {
     package var coarseTimerToken: DeadlineToken?
 
     package static let coarseTimeoutHorizon: UInt64 = 5_000_000_000
+    package static let receiveDelayDivisor: UInt64 = 8
     package static let promptTimeoutHorizon: UInt64 = 1_000_000_000
 
     package var connectContinuation: CheckedContinuation<Void, Error>?

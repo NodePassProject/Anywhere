@@ -63,6 +63,9 @@ package nonisolated final class QUICDatagramCarrier: Sendable {
         guard !datagrams.isEmpty else { return }
         state.read { $0.sendingEngine }?.send(datagrams)
     }
+    package func setReceiveDelayBudget(_ nanoseconds: UInt64) {
+        state.read { $0.sendingEngine }?.setReceiveDelayBudget(nanoseconds)
+    }
     package func close() { update { $0.close() } }
 
     fileprivate func deliverPacket(_ packet: Data) {
@@ -304,23 +307,179 @@ package nonisolated final class QUICDatagramCarrierCore: QUICPublishingState {
 // MARK: - Engine
 
 package nonisolated final class QUICDatagramEngine: Sendable {
-    private static let receiveCapacity = 65536
-    private static let receiveBatch = 64
     private static let droppedSendCodes: Set<Int32> = [EAGAIN, ENOBUFS, EMSGSIZE, ECONNREFUSED]
 
     private enum PreludePhase {
         case initial, sent, failed
     }
 
-    private final class ReceiveBuffer: @unchecked Sendable {
-        let base = UnsafeMutableRawPointer.allocate(byteCount: QUICDatagramEngine.receiveCapacity, alignment: 16)
+    private final class Receiver: Sendable {
+        private static let capacity = 65536
+        private static let batch = 64
+        private static let bulkDatagram = 1024
+        private static let burstGap: UInt64 = 250_000
+        private static let initialPollInterval: UInt64 = 250_000
+        private static let minimumPollInterval: UInt64 = 62_500
+        private static let maximumPollInterval: UInt64 = 1_000_000
+        private static let sparsePoll = 4
+        private static let densePoll = 16
+        private static let productiveEpisode = 2
+        private static let minimumPenalty: UInt64 = 4_000_000
+        private static let maximumPenalty: UInt64 = 1_000_000_000
+
+        private struct State {
+            let base = UnsafeMutableRawPointer.allocate(byteCount: Receiver.capacity, alignment: 16)
+            weak var socket: SocketReadinessBridge?
+            var timer: BridgeDeadlineTimer?
+            var lastReadableAt: UInt64 = 0
+            var pollInterval: UInt64 = 0
+            var delayBudget: UInt64 = 0
+            var productivePolls = 0
+            var penalty: UInt64 = 0
+            var suppressedUntil: UInt64 = 0
+
+            var pollLimit: UInt64 { min(delayBudget, Receiver.maximumPollInterval) }
+
+            mutating func endEpisode(at now: UInt64) {
+                pollInterval = 0
+                guard productivePolls < Receiver.productiveEpisode else {
+                    penalty = 0
+                    return
+                }
+                penalty = min(max(penalty * 2, Receiver.minimumPenalty), Receiver.maximumPenalty)
+                suppressedUntil = now &+ penalty
+            }
+        }
+
+        private let descriptor: Int32
+        private let obfuscator: QUICPacketObfuscator?
+        private let sink: QUICDatagramEngineSink
+        private let terminated: OneShotLatch
+        private let state = Mutex(State())
+
+        init(
+            descriptor: Int32,
+            obfuscator: QUICPacketObfuscator?,
+            sink: QUICDatagramEngineSink,
+            terminated: OneShotLatch
+        ) {
+            self.descriptor = descriptor
+            self.obfuscator = obfuscator
+            self.sink = sink
+            self.terminated = terminated
+        }
 
         deinit {
-            base.deallocate()
+            state.withLock { state in
+                state.timer?.cancel()
+                state.base.deallocate()
+            }
+        }
+
+        func attach(socket: SocketReadinessBridge, timer: BridgeDeadlineTimer) {
+            state.withLock { state in
+                state.socket = socket
+                state.timer = timer
+            }
+        }
+
+        func setDelayBudget(_ nanoseconds: UInt64) {
+            state.withLock { $0.delayBudget = nanoseconds }
+        }
+
+        func stop() {
+            state.withLock { state in
+                state.pollInterval = 0
+                state.timer?.cancel()
+                state.timer = nil
+            }
+        }
+
+        func handleReadable() {
+            let drained = drain()
+            state.withLock { state in
+                let now = MonotonicClock.nanoseconds
+                let burst = drained.bulk >= 2 || (drained.bulk == 1 && now &- state.lastReadableAt < Self.burstGap)
+                state.lastReadableAt = now
+                let limit = state.pollLimit
+                guard burst, state.pollInterval == 0, limit >= Self.minimumPollInterval, now >= state.suppressedUntil,
+                      let timer = state.timer, !terminated.isClaimed else { return }
+                state.pollInterval = min(Self.initialPollInterval, limit)
+                state.productivePolls = 0
+                state.socket?.setReadInterest(false)
+                timer.schedule(afterNanoseconds: state.pollInterval)
+            }
+        }
+
+        func handlePoll() {
+            guard state.withLock({ $0.pollInterval != 0 }), !terminated.isClaimed else { return }
+            let received = drain().received
+            state.withLock { state in
+                guard state.pollInterval != 0, let timer = state.timer, !terminated.isClaimed else { return }
+                let now = MonotonicClock.nanoseconds
+                state.lastReadableAt = now
+                if received >= 2 { state.productivePolls += 1 }
+                state.pollInterval = Self.nextPollInterval(
+                    after: received,
+                    current: state.pollInterval,
+                    limit: state.pollLimit
+                )
+                guard state.pollInterval != 0 else {
+                    state.endEpisode(at: now)
+                    timer.parkUntilRearmed()
+                    state.socket?.setReadInterest(true)
+                    return
+                }
+                timer.schedule(afterNanoseconds: received >= Self.batch ? 0 : state.pollInterval)
+            }
+        }
+
+        private static func nextPollInterval(after received: Int, current: UInt64, limit: UInt64) -> UInt64 {
+            guard received > 0, limit >= minimumPollInterval else { return 0 }
+            var interval = current
+            if received >= densePoll {
+                interval = max(interval / 2, minimumPollInterval)
+            } else if received < sparsePoll {
+                guard received >= 2 || interval < limit else { return 0 }
+                interval *= 2
+            }
+            return min(interval, limit)
+        }
+
+        private func drain() -> (received: Int, bulk: Int) {
+            let base = state.withLock { $0.base }
+            var received = 0
+            var bulk = 0
+            while received < Self.batch, !terminated.isClaimed {
+                let count = Darwin.recv(descriptor, base, Self.capacity, 0)
+                if count < 0 {
+                    let code = errno
+                    if code == EINTR { continue }
+                    if code == EAGAIN { break }
+                    if terminated.claim() {
+                        sink.failed(code)
+                        sink.finished()
+                    }
+                    break
+                }
+                received += 1
+                if count >= Self.bulkDatagram { bulk += 1 }
+                guard count > 0 else { continue }
+                let content = Data(bytes: base, count: count)
+                if let obfuscator {
+                    if let opened = obfuscator.open(content) {
+                        sink.packet(opened)
+                    }
+                } else {
+                    sink.packet(content)
+                }
+            }
+            return (received, bulk)
         }
     }
 
     private let socket: SocketReadinessBridge?
+    private let receiver: Receiver?
     private let obfuscator: QUICPacketObfuscator?
     private let executor: BridgeExecutor
     private let sink: QUICDatagramEngineSink
@@ -340,28 +499,33 @@ package nonisolated final class QUICDatagramEngine: Sendable {
         guard failure == 0 else {
             if descriptor >= 0 { Darwin.close(descriptor) }
             socket = nil
+            receiver = nil
             terminated.claim()
             let code = failure
             executor.queue.async { sink.failed(code) }
             return
         }
 
-        let buffer = ReceiveBuffer()
-        let terminated = terminated
+        let receiver = Receiver(descriptor: descriptor, obfuscator: obfuscator, sink: sink, terminated: terminated)
         let socket = SocketReadinessBridge(
             descriptor: descriptor,
             queue: executor.queue,
-            onReadable: {
-                Self.drain(descriptor, into: buffer, obfuscator: obfuscator, sink: sink, terminated: terminated)
-            },
+            onReadable: { receiver.handleReadable() },
             onWritable: {}
         )
+        receiver.attach(
+            socket: socket,
+            timer: BridgeDeadlineTimer(queue: executor.queue) { [weak receiver] in receiver?.handlePoll() }
+        )
         self.socket = socket
+        self.receiver = receiver
         socket.setReadInterest(true)
         executor.queue.async { sink.ready() }
     }
 
     deinit {
+        terminated.claim()
+        receiver?.stop()
         socket?.close()
     }
 
@@ -419,9 +583,14 @@ package nonisolated final class QUICDatagramEngine: Sendable {
         }
     }
 
+    package func setReceiveDelayBudget(_ nanoseconds: UInt64) {
+        receiver?.setDelayBudget(nanoseconds)
+    }
+
     package func close() {
         terminated.claim()
         preludePhase.withLock { $0 = .failed }
+        receiver?.stop()
         socket?.close()
     }
 
@@ -432,39 +601,6 @@ package nonisolated final class QUICDatagramEngine: Sendable {
                 let code = errno
                 if code == EINTR { continue }
                 return droppedSendCodes.contains(code) ? 0 : code
-            }
-        }
-    }
-
-    private static func drain(
-        _ descriptor: Int32,
-        into buffer: ReceiveBuffer,
-        obfuscator: QUICPacketObfuscator?,
-        sink: QUICDatagramEngineSink,
-        terminated: OneShotLatch
-    ) {
-        var received = 0
-        while received < receiveBatch, !terminated.isClaimed {
-            let count = Darwin.recv(descriptor, buffer.base, receiveCapacity, 0)
-            if count < 0 {
-                let code = errno
-                if code == EINTR { continue }
-                if code == EAGAIN { return }
-                if terminated.claim() {
-                    sink.failed(code)
-                    sink.finished()
-                }
-                return
-            }
-            received += 1
-            guard count > 0 else { continue }
-            let content = Data(bytes: buffer.base, count: count)
-            if let obfuscator {
-                if let opened = obfuscator.open(content) {
-                    sink.packet(opened)
-                }
-            } else {
-                sink.packet(content)
             }
         }
     }

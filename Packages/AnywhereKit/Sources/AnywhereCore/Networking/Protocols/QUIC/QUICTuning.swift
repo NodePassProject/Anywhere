@@ -50,6 +50,10 @@ package nonisolated struct QUICTuning {
     package var handshakeTimeout: UInt64
     package var keepAliveTimeout: UInt64
 
+    // MARK: Acknowledgements
+
+    package var ackThreshold: Int
+
     // MARK: Misc
     
     package var disableActiveMigration: Bool
@@ -69,6 +73,7 @@ nonisolated extension QUICTuning {
         maxIdleTimeout: 30 * 1_000_000_000,
         handshakeTimeout: 10 * 1_000_000_000,
         keepAliveTimeout: 15 * 1_000_000_000,
+        ackThreshold: 2,
         disableActiveMigration: false
     )
     
@@ -89,6 +94,7 @@ nonisolated extension QUICTuning {
                 maxIdleTimeout: 30 * 1_000_000_000,
                 handshakeTimeout: 10 * 1_000_000_000,
                 keepAliveTimeout: 10 * 1_000_000_000,
+                ackThreshold: 10,
                 disableActiveMigration: false
             )
         case .bbr:
@@ -105,6 +111,7 @@ nonisolated extension QUICTuning {
                 maxIdleTimeout: 30 * 1_000_000_000,
                 handshakeTimeout: 10 * 1_000_000_000,
                 keepAliveTimeout: 10 * 1_000_000_000,
+                ackThreshold: 10,
                 disableActiveMigration: false
             )
         }
@@ -123,6 +130,7 @@ nonisolated extension QUICTuning {
         maxIdleTimeout: 30 * 1_000_000_000,
         handshakeTimeout: 10 * 1_000_000_000,
         keepAliveTimeout: 10 * 1_000_000_000,
+        ackThreshold: 10,
         disableActiveMigration: false
     )
 }

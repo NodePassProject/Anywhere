@@ -23,6 +23,7 @@ nonisolated extension QUICTuning {
         maxIdleTimeout: 30 * 1_000_000_000,
         handshakeTimeout: 10 * 1_000_000_000,
         keepAliveTimeout: 0,
+        ackThreshold: 10,
         disableActiveMigration: true
     )
 }
