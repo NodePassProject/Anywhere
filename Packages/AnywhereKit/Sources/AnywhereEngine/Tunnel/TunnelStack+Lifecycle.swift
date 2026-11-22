@@ -33,8 +33,9 @@ extension TunnelStack {
         self.udpPlane = udpPlane
 
         var precompiledRouting: DomainRouter.CompiledRouting?
-        let startingMode = Self.effectiveProxyMode(settings: TunnelSettings.load(), network: networkContext)
-        if let scope = Self.routingScope(for: startingMode) {
+        let startingSettings = TunnelSettings.load()
+        let startingMode = Self.effectiveProxyMode(settings: startingSettings, network: networkContext)
+        if let scope = Self.loadedRuleScope(settings: startingSettings, hostProxyMode: startingMode) {
             precompiledRouting = await domainRouter.compileRoutingConfiguration(scope: scope)
         }
 
@@ -314,12 +315,13 @@ extension TunnelStack {
             submitPlaneCommand(.revalidateQUIC)
         }
         if new.preventDNSLeak != old.preventDNSLeak {
-            connectionRouter.preventDNSLeak.store(skipsLocalIPRuleLookup, ordering: .relaxed)
+            publishOutboundRoutingContext(configuration: configuration)
         }
         if new.reflectionEnabled != old.reflectionEnabled {
             publishReflectionEnabled()
         }
-        if new.gatewayEnabled != old.gatewayEnabled {
+        if new.gatewayEnabled != old.gatewayEnabled
+            || new.gatewayMITMProfileServerEnabled != old.gatewayMITMProfileServerEnabled {
             publishGatewayEnabled()
         }
         let tunnelRoutesChanged = new.tunnelIncludedRoutes != old.tunnelIncludedRoutes
@@ -331,16 +333,18 @@ extension TunnelStack {
             requestReapplyTunnelSettings()
         }
 
-        if computeEffectiveProxyMode() != proxyMode {
+        let gatewayDevicesChanged = (new.gatewayEnabled ? new.gatewayDeviceSettings : [])
+            != (old.gatewayEnabled ? old.gatewayDeviceSettings : [])
+        if computeEffectiveProxyMode() != proxyMode || gatewayDevicesChanged {
             restartStack(configuration: configuration)
         }
     }
 
     private func handleRoutingChanged() async {
         guard phase == .running else { return }
-        guard let scope = Self.routingScope(for: proxyMode) else { return }
+        guard let scope = loadedRuleScope else { return }
         let compiled = await domainRouter.compileRoutingConfiguration(scope: scope)
-        guard phase == .running, Self.routingScope(for: proxyMode) == scope else { return }
+        guard phase == .running, loadedRuleScope == scope else { return }
         domainRouter.install(compiled)
         connectionRouter.clearRejectMarks()
     }

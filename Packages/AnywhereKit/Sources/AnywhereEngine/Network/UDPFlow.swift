@@ -111,7 +111,7 @@ package actor UDPFlow {
     private nonisolated let trafficMeter: TrafficMeter
 
     private var bypass: Bool {
-        let resolved = routeTarget.resolved(against: stack?.udpConfig().defaultRouteTarget ?? .direct)
+        let resolved = routeTarget.resolved(against: stack?.policy(for: flowKey.source.address).defaultRouteTarget ?? .direct)
         if case .direct = resolved { return true }
         return false
     }
@@ -161,7 +161,7 @@ package actor UDPFlow {
             ruleSetName: ruleSetName
         )
         self.failureReporter = ConnectionFailureReporter(scope: .udp, logger: logger, record: requestRecord)
-        self.trafficMeter = stack.openTrafficMeter(target: routeTarget)
+        self.trafficMeter = stack.openTrafficMeter(target: routeTarget, policy: stack.policy(for: source))
         (self.jobs, self.jobContinuation) = AsyncStream.makeStream(of: Job.self)
     }
 

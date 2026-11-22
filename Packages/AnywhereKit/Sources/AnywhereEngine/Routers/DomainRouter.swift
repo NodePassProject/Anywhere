@@ -36,6 +36,15 @@ package nonisolated final class DomainRouter: Sendable {
     package struct Match: Sendable {
         package let action: RouteTarget
         package let ruleSetName: String?
+        package let isAdBlockReject: Bool
+
+        package func honored(in scope: Scope?) -> Match? {
+            switch scope {
+            case .allRules: return self
+            case .adBlockOnly: return isAdBlockReject ? self : nil
+            case nil: return nil
+            }
+        }
     }
 
     fileprivate struct RoutingState: Sendable {
@@ -44,13 +53,18 @@ package nonisolated final class DomainRouter: Sendable {
         var hasProcessRules = false
         var configurationMap: [UUID: ProxyConfiguration] = [:]
         var ruleSetNames: [String] = []
+        var adBlockRejectEntries: [Bool] = []
         var version: UInt64 = 1
 
         func match(resolving payload: RulePayload?) -> Match? {
             guard let payload else { return nil }
             let index = Int(payload.entryIndex)
             let name = index < ruleSetNames.count ? ruleSetNames[index] : nil
-            return Match(action: payload.action, ruleSetName: (name?.isEmpty ?? true) ? nil : name)
+            return Match(
+                action: payload.action,
+                ruleSetName: (name?.isEmpty ?? true) ? nil : name,
+                isAdBlockReject: index < adBlockRejectEntries.count && adBlockRejectEntries[index]
+            )
         }
 
         // MARK: Streaming ingestion
@@ -230,9 +244,11 @@ package nonisolated final class DomainRouter: Sendable {
         private mutating func readEntry(state: inout RoutingState, entryIndex: UInt16) throws(AnywhereError) {
             let tier = try readTier()
             let action = try readAction(configurations: state.configurationMap)
+            let isAdBlockReject = tier == .adBlock && action == .reject
+            state.adBlockRejectEntries.append(isAdBlockReject)
             let isIncluded = switch scope {
             case .allRules: true
-            case .adBlockOnly: tier == .adBlock && action == .reject
+            case .adBlockOnly: isAdBlockReject
             }
             if isIncluded, case .proxy(let id) = action, state.configurationMap[id] == nil {
                 unresolvedEntries.append(Int(entryIndex))
@@ -365,8 +381,9 @@ package nonisolated final class DomainRouter: Sendable {
         routingState.withLock { $0.matcher.hasRules }
     }
 
-    package func matchDomain(_ domain: String) -> Match? {
-        matchDomainVersioned(domain).match
+    package func matchDomain(_ domain: String, scope: Scope?) -> Match? {
+        guard scope != nil else { return nil }
+        return matchDomainVersioned(domain).match?.honored(in: scope)
     }
 
     package func matchDomainVersioned(_ domain: String) -> (match: Match?, version: UInt64) {
@@ -378,22 +395,26 @@ package nonisolated final class DomainRouter: Sendable {
         }
     }
 
-    package func matchIP(_ ip: String) -> Match? {
-        routingState.withLock { state in
+    package func matchIP(_ ip: String, scope: Scope?) -> Match? {
+        guard scope != nil else { return nil }
+        let match = routingState.withLock { state in
             let payload = state.matcher.matchIP(ip)
             return state.match(resolving: payload)
         }
+        return match?.honored(in: scope)
     }
 
     package var hasProcessRules: Bool {
         routingState.withLock { $0.hasProcessRules }
     }
 
-    package func matchProcess(_ process: TunnelRequestProcess) -> Match? {
-        routingState.withLock { state in
+    package func matchProcess(_ process: TunnelRequestProcess, scope: Scope?) -> Match? {
+        guard scope != nil else { return nil }
+        let match: Match? = routingState.withLock { state in
             guard state.hasProcessRules else { return nil }
             return state.match(resolving: state.matchProcess(process))
         }
+        return match?.honored(in: scope)
     }
 
     package func resolveConfiguration(action: RouteTarget) -> ProxyConfiguration? {

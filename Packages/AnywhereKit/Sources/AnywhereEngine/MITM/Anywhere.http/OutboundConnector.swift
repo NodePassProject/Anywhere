@@ -20,6 +20,7 @@ package nonisolated enum OutboundConnector {
     package struct RoutingContext {
         package let domainRouter: DomainRouter
         package let requestLog: RequestLog
+        package let ruleScope: DomainRouter.Scope?
         package let defaultRouteTarget: RouteTarget
         package let defaultConfiguration: ProxyConfiguration?
         package let preventDNSLeak: Bool
@@ -46,14 +47,15 @@ package nonisolated enum OutboundConnector {
         let router = context.domainRouter
 
         let isLiteral = isIPLiteral(host)
-        let matched = isLiteral ? router.matchIP(host) : router.matchDomain(host)
+        let scope = context.ruleScope
+        let matched = isLiteral ? router.matchIP(host, scope: scope) : router.matchDomain(host, scope: scope)
         if let matched { return (matched.action, matched.ruleSetName) }
 
         if isLoopbackOrPrivate(host) { return (.direct, nil) }
 
         if !isLiteral, !context.preventDNSLeak,
            let ip = await DNSResolver.localRequests.resolveHost(host),
-           let ruleMatch = router.matchIP(ip) {
+           let ruleMatch = router.matchIP(ip, scope: scope) {
             return (ruleMatch.action, ruleMatch.ruleSetName)
         }
 

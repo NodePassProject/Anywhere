@@ -41,14 +41,14 @@ extension TunnelStack {
             },
             synFilter: { [weak self] source, destination in
                 guard let self else { return .drop }
-                guard !self.isRejectMarked(destination.address), self.ipStackSynVerdict() else {
+                guard !self.isRejectMarked(destination.address, from: source.address), self.ipStackSynVerdict() else {
                     self.recordRejectedSYN(from: source, to: destination)
                     return .drop
                 }
                 return .accept
             },
-            strayFilter: { [weak self] _, destination in
-                self.map { !$0.isRejectMarked(destination.address) } ?? false
+            strayFilter: { [weak self] source, destination in
+                self.map { !$0.isRejectMarked(destination.address, from: source.address) } ?? false
             }
         )
     }
@@ -68,11 +68,14 @@ extension TunnelStack {
         return RequestSource(origin: origin, process: .resolved(await processResolver.process(for: origin)))
     }
 
-    package nonisolated func isRejectMarked(_ address: IPAddress) -> Bool {
-        withUnsafeTemporaryAllocation(byteCount: 16, alignment: 8) { bytes in
+    package nonisolated func isRejectMarked(_ address: IPAddress, from source: IPAddress) -> Bool {
+        let isMarked = withUnsafeTemporaryAllocation(byteCount: 16, alignment: 8) { bytes in
             address.write(to: bytes.baseAddress!)
             return connectionRouter.isRejectMarkedDestination(rawIP: bytes.baseAddress!, isIPv6: address.isIPv6)
         }
+        guard isMarked else { return false }
+        let udpConfig = udpConfig()
+        return udpConfig.honorsRejectMarks(policy(for: source, in: udpConfig))
     }
 
     nonisolated private func recordRejectedSYN(from source: IPEndpoint, to destination: IPEndpoint) {
@@ -124,9 +127,16 @@ extension TunnelStack {
             logger.warning(.gateway, "Rejected a connection from outside the local network")
             pending.reject(); return nil
         }
+        if gatewayMITMProfileServerEnabled, GatewayMITMProfileServer.serves(pending.destination) {
+            guard let stream = pending.accept() else { return nil }
+            let server = GatewayMITMProfileServer(certificateStore: mitmCertificateStore)
+            Task { await server.serve(stream) }
+            return nil
+        }
+        let policy = policy(for: source)
         let dstIPString = pending.destination.address.description
         let dstPort = pending.destination.port
-        let decision = connectionRouter.decision(forIP: dstIPString)
+        let decision = connectionRouter.decision(forIP: dstIPString, policy: policy)
 
         var connectionConfiguration = defaultConfiguration
         var routeTarget: RouteTarget = .default
@@ -156,7 +166,7 @@ extension TunnelStack {
         let dstHost = decision.host
 
         var routeIsPinned = false
-        if let process = source.resolvedProcess, let action = connectionRouter.action(forProcess: process) {
+        if let process = source.resolvedProcess, let action = connectionRouter.action(forProcess: process, scope: policy.ruleScope) {
             switch action {
             case .route(let target, let configuration, let matchedRuleSet):
                 routeTarget = target
@@ -179,7 +189,7 @@ extension TunnelStack {
         }
 
         var sniffSNI = !decision.hostIsResolvedDomain
-        if mitmEnabled && mitmPolicy.matches(dstHost) {
+        if policy.mitmEnabled && mitmPolicy.matches(dstHost) {
             sniffSNI = true
         }
         

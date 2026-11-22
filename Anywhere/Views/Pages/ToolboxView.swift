@@ -71,9 +71,9 @@ struct ToolboxView: View {
                         TextWithColorfulIcon(title: "Trusted Certificates", systemName: "checkmark.seal.fill", foregroundStyle: .white, backgroundStyle: .green.gradient)
                     }
                     NavigationLink {
-                        TrustedNetworkView()
+                        ScenarioModeView()
                     } label: {
-                        TextWithColorfulIcon(title: "Trusted Network", systemName: "wifi", foregroundStyle: .white, backgroundStyle: .blue.gradient)
+                        TextWithColorfulIcon(title: "Scenario Mode", systemName: "network", foregroundStyle: .white, backgroundStyle: .blue.gradient)
                     }
                 }
                 

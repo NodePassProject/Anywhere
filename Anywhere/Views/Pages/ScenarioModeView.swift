@@ -1,5 +1,5 @@
 //
-//  TrustedNetworkView.swift
+//  ScenarioModeView.swift
 //  Anywhere
 //
 //  Created by NodePassProject on 6/23/26.
@@ -10,93 +10,84 @@ import NetworkExtension
 import AnywhereCore
 import AnywhereData
 
-private struct TrustedSSIDDraft: Identifiable, Equatable {
+private struct SSIDProxyModeDraft: Identifiable, Equatable {
     let id = UUID()
-    var value: String
+    var ssid: String
+    var proxyMode: ProxyMode
 }
 
-struct TrustedNetworkView: View {
+struct ScenarioModeView: View {
     @Environment(\.editMode) private var editMode
     @Environment(AppSettings.self) private var settings
 
-    @State private var ssidDrafts: [TrustedSSIDDraft] = []
+    @State private var ssidDrafts: [SSIDProxyModeDraft] = []
     @State private var currentSSID: String?
-    
+
     private var isEditing: Bool { editMode?.wrappedValue.isEditing == true }
-    
+
     private var trimmedSSIDs: [String] {
         ssidDrafts
-            .map { $0.value.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .map { $0.ssid.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
     }
-    
+
     var body: some View {
         NavigationStack {
             @Bindable var settings = settings
             Form {
                 Section {
-                    Picker("Mode", selection: $settings.trustedNetworkProxyMode) {
-                        ForEach([ProxyMode.direct, ProxyMode.strictDirect], id: \.self) { mode in
-                            Text(mode.title).tag(mode)
+                    Picker("Cellular Data", selection: $settings.cellularProxyMode) {
+                        Text("Default").tag(ProxyMode?.none)
+                        ForEach(ProxyMode.allCases, id: \.self) { mode in
+                            Text(mode.title).tag(ProxyMode?.some(mode))
                         }
                     }
                 } footer: {
-                    Text("The mode Anywhere switches to on trusted networks.")
+                    Text("The mode Anywhere switches to when using cellular data.")
                 }
 
                 Section {
-                    Toggle("Always Trust Cellular", isOn: $settings.alwaysTrustCellular)
-                } footer: {
-                    Text("When using cellular data, switch to the mode for trusted networks.")
-                }
-                
-                Section {
-                    Toggle("Always Untrust Cellular", isOn: $settings.alwaysUntrustCellular)
-                } footer: {
-                    Text("When using cellular data, switch to Global Mode.")
-                }
-                
-                Section {
                     if ssidDrafts.isEmpty && !isEditing {
-                        Text("No trusted SSIDs")
+                        Text("No SSIDs")
                             .foregroundStyle(.secondary)
                     } else {
                         ForEach($ssidDrafts) { $draft in
                             if isEditing {
-                                TextField("SSID", text: $draft.value)
+                                TextField("SSID", text: $draft.ssid)
                                     .autocorrectionDisabled()
                                     .textInputAutocapitalization(.never)
                             } else {
-                                Text(draft.value)
+                                Picker(draft.ssid, selection: $draft.proxyMode) {
+                                    ForEach(ProxyMode.allCases, id: \.self) { mode in
+                                        Text(mode.title).tag(mode)
+                                    }
+                                }
                             }
                         }
                         .onDelete { offsets in
                             ssidDrafts.remove(atOffsets: offsets)
-                            if !isEditing { save() }
                         }
                         .onMove { source, destination in
                             ssidDrafts.move(fromOffsets: source, toOffset: destination)
-                            if !isEditing { save() }
                         }
                     }
-                    
+
                     if !isEditing, let currentSSID, !trimmedSSIDs.contains(currentSSID) {
                         Button {
                             withAnimation {
-                                ssidDrafts.append(TrustedSSIDDraft(value: currentSSID))
+                                ssidDrafts.append(SSIDProxyModeDraft(ssid: currentSSID, proxyMode: .direct))
                             }
-                            save()
                         } label: {
                             Label("Add SSID “\(currentSSID)”", systemImage: "wifi")
                         }
                     }
                 } header: {
-                    Text("Trusted SSIDs")
+                    Text("Wi-Fi")
                 } footer: {
-                    Text("When connected to a trusted SSID, switch to the mode for trusted networks.")
+                    Text("The mode Anywhere switches to when connected to each SSID.")
                 }
             }
-            .navigationTitle("Trusted Network")
+            .navigationTitle("Scenario Mode")
             .toolbar {
                 ToolbarItem {
                     EditButton()
@@ -116,34 +107,41 @@ struct TrustedNetworkView: View {
             .onChange(of: ssidDrafts) {
                 if isEditing {
                     ensureTrailingBlankDraft()
+                } else {
+                    save()
                 }
             }
         }
     }
 
     private func loadInitial() {
-        ssidDrafts = settings.trustedSSIDs.map { TrustedSSIDDraft(value: $0) }
+        ssidDrafts = settings.ssidProxyModes.map { SSIDProxyModeDraft(ssid: $0.ssid, proxyMode: $0.proxyMode) }
     }
-    
+
     private func ensureTrailingBlankDraft() {
-        if ssidDrafts.last?.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != true {
-            ssidDrafts.append(TrustedSSIDDraft(value: ""))
+        if ssidDrafts.last?.ssid.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != true {
+            ssidDrafts.append(SSIDProxyModeDraft(ssid: "", proxyMode: .direct))
         }
     }
-    
+
     private func save() {
         var seen = Set<String>()
-        let reconciled = ssidDrafts.compactMap { draft -> TrustedSSIDDraft? in
-            let trimmed = draft.value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let reconciled = ssidDrafts.compactMap { draft -> SSIDProxyModeDraft? in
+            let trimmed = draft.ssid.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty, seen.insert(trimmed).inserted else { return nil }
             var normalized = draft
-            normalized.value = trimmed
+            normalized.ssid = trimmed
             return normalized
         }
-        ssidDrafts = reconciled
-        settings.trustedSSIDs = reconciled.map(\.value)
+        if ssidDrafts != reconciled {
+            ssidDrafts = reconciled
+        }
+        let ssidProxyModes = reconciled.map { SSIDProxyMode(ssid: $0.ssid, proxyMode: $0.proxyMode) }
+        if settings.ssidProxyModes != ssidProxyModes {
+            settings.ssidProxyModes = ssidProxyModes
+        }
     }
-    
+
     private func refreshCurrentSSID() {
         NEHotspotNetwork.fetchCurrent { network in
             let ssid = network?.ssid

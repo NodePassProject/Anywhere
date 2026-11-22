@@ -45,8 +45,12 @@ package actor TCPConnection: MITMSessionHost {
 
     private nonisolated let requestRecord: RequestLog.Record
 
+    private var policy: SourcePolicy? {
+        stack?.policy(for: source)
+    }
+
     private var bypass: Bool {
-        let resolved = routeTarget.resolved(against: stack?.udpConfig().defaultRouteTarget ?? .direct)
+        let resolved = routeTarget.resolved(against: policy?.defaultRouteTarget ?? .direct)
         if case .direct = resolved { return true }
         return false
     }
@@ -272,9 +276,9 @@ package actor TCPConnection: MITMSessionHost {
 
     private func applyIPRuleMatch() async {
         guard hostIsResolvedDomain, !ruleMatched, !routeIsPinned, phase != .closed,
-              let stack, !stack.connectionRouter.preventDNSLeak.load(ordering: .relaxed),
+              let stack, let policy, !policy.preventDNSLeak,
               let ip = await DNSResolver.localRequests.resolveHost(dstHost),
-              phase != .closed, let match = stack.domainRouter.matchIP(ip)
+              phase != .closed, let match = stack.domainRouter.matchIP(ip, scope: policy.ruleScope)
         else { return }
 
         let router = stack.domainRouter
@@ -307,7 +311,7 @@ package actor TCPConnection: MITMSessionHost {
     }
 
     private var mitmCanInterceptPlaintext: Bool {
-        stack?.mitmEnabled == true
+        policy?.mitmEnabled == true
     }
 
     // MARK: - Protocol sniff
@@ -404,17 +408,17 @@ package actor TCPConnection: MITMSessionHost {
     }
 
     private func applySNI(_ sni: String) {
-        guard let stack else { return }
+        guard let stack, let policy else { return }
         sniffedSNI = sni
 
-        if stack.mitmEnabled, !source.isRemote, stack.mitmPolicy.matches(sni) {
+        if policy.mitmEnabled, stack.mitmPolicy.matches(sni) {
             mitmEnabled = true
             mitmSNI = sni
             return
         }
 
         let router = stack.domainRouter
-        guard let match = router.matchDomain(sni) else {
+        guard let match = router.matchDomain(sni, scope: policy.ruleScope) else {
             return
         }
         if routeIsPinned, match.action != .reject {
@@ -449,7 +453,7 @@ package actor TCPConnection: MITMSessionHost {
     }
 
     private func applyHTTPMITM(authority: String?) {
-        guard let stack, stack.mitmEnabled else { return }
+        guard let stack, policy?.mitmEnabled == true else { return }
         let matchHost = hostIsResolvedDomain ? dstHost : authority
         guard let matchHost, stack.mitmPolicy.matches(matchHost) else { return }
         mitmEnabled = true
@@ -601,7 +605,7 @@ package actor TCPConnection: MITMSessionHost {
     // MARK: - Relay
 
     private func runRelayAndClose(_ connection: ProxyConnection, stream: AnywhereIP.Stream) async {
-        let context = RelayContext(meter: stack?.openTrafficMeter(target: routeTarget))
+        let context = RelayContext(meter: policy.flatMap { stack?.openTrafficMeter(target: routeTarget, policy: $0) })
         await runRelay(connection, stream: stream, context: context)
     }
 
@@ -723,7 +727,9 @@ package actor TCPConnection: MITMSessionHost {
 
     private func acknowledgeReceivedBytes(_ byteCount: Int) {
         guard byteCount > 0 else { return }
-        stack?.addBytesOut(Int64(byteCount), target: routeTarget)
+        if let policy {
+            stack?.addBytesOut(Int64(byteCount), target: routeTarget, policy: policy)
+        }
         requestRecord.addBytesOut(byteCount)
         connection.didConsume(byteCount)
     }
@@ -1152,7 +1158,8 @@ package actor TCPConnection: MITMSessionHost {
     }
 
     private func resolveUpstreamRoute(forDialHost host: String) async -> (route: UpstreamRoute, ruleSetName: String?) {
-        if let router = stack?.domainRouter, let match = router.matchDomain(host),
+        let scope = policy?.ruleScope
+        if let router = stack?.domainRouter, let match = router.matchDomain(host, scope: scope),
            !routeIsPinned || match.action == .reject,
            let applied = upstreamRoute(applying: match, dialHost: host) {
             return applied
@@ -1163,7 +1170,7 @@ package actor TCPConnection: MITMSessionHost {
         }
         if let router = stack?.domainRouter,
            let ip = await ipRuleCandidate(forDialHost: host),
-           let match = router.matchIP(ip),
+           let match = router.matchIP(ip, scope: scope),
            let applied = upstreamRoute(applying: match, dialHost: host) {
             return applied
         }
@@ -1186,7 +1193,7 @@ package actor TCPConnection: MITMSessionHost {
 
     private func ipRuleCandidate(forDialHost host: String) async -> String? {
         if let literal = Self.bareIPLiteral(host) { return literal }
-        guard let stack, !stack.connectionRouter.preventDNSLeak.load(ordering: .relaxed) else { return nil }
+        guard let policy, !policy.preventDNSLeak else { return nil }
         return await DNSResolver.localRequests.resolveHost(host)
     }
 
@@ -1205,10 +1212,10 @@ package actor TCPConnection: MITMSessionHost {
     }
 
     private func defaultUpstreamRoute(as target: RouteTarget = .default) -> UpstreamRoute {
-        guard let config = stack?.udpConfig(), case .proxy = config.defaultRouteTarget else {
+        guard let stack, case .proxy = policy?.defaultRouteTarget else {
             return .route(target: target, configuration: nil)
         }
-        return .route(target: target, configuration: config.configuration)
+        return .route(target: target, configuration: stack.udpConfig().configuration)
     }
 
     // MARK: - Close / abort / teardown

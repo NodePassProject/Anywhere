@@ -10,10 +10,8 @@ import AnywhereCore
 
 package nonisolated struct TunnelSettings: Equatable {
     package var baseProxyMode: ProxyMode = .routed
-    package var trustedNetworkProxyMode: ProxyMode = .direct
-    package var trustedSSIDs: Set<String> = []
-    package var alwaysTrustCellular = false
-    package var alwaysUntrustCellular = false
+    package var cellularProxyMode: ProxyMode?
+    package var ssidProxyModes: [String: ProxyMode] = [:]
     package var blockUDP = false
     package var quicPolicy: QUICPolicy = .blocked
     package var blockWebRTC = true
@@ -21,6 +19,8 @@ package nonisolated struct TunnelSettings: Equatable {
     package var reflectionEnabled = false
     package var hideVPNIcon = false
     package var gatewayEnabled = false
+    package var gatewayDeviceSettings: [GatewayDeviceSettings] = []
+    package var gatewayMITMProfileServerEnabled = false
     package var tunnelIncludedRoutes: [String] = []
     package var tunnelExcludedRoutes: [String] = []
     package var syntheticAddressExcludedDomainSuffixes: [String] = []
@@ -29,10 +29,8 @@ package nonisolated struct TunnelSettings: Equatable {
     package static func load() -> TunnelSettings {
         TunnelSettings(
             baseProxyMode: AWCore.getProxyMode(),
-            trustedNetworkProxyMode: AWCore.getTrustedNetworkProxyMode(),
-            trustedSSIDs: Set(AWCore.getTrustedSSIDs()),
-            alwaysTrustCellular: AWCore.getAlwaysTrustCellular(),
-            alwaysUntrustCellular: AWCore.getAlwaysUntrustCellular(),
+            cellularProxyMode: AWCore.getCellularProxyMode(),
+            ssidProxyModes: Dictionary(AWCore.getSSIDProxyModes().map { ($0.ssid, $0.proxyMode) }, uniquingKeysWith: { first, _ in first }),
             blockUDP: AWCore.getBlockUDP(),
             quicPolicy: AWCore.getQUICPolicy(),
             blockWebRTC: AWCore.getBlockWebRTC(),
@@ -40,6 +38,8 @@ package nonisolated struct TunnelSettings: Equatable {
             reflectionEnabled: AWCore.getReflectionEnabled(),
             hideVPNIcon: AWCore.getHideVPNIcon(),
             gatewayEnabled: AWCore.getGatewayModeEnabled(),
+            gatewayDeviceSettings: AWCore.getGatewayDeviceSettings(),
+            gatewayMITMProfileServerEnabled: AWCore.getGatewayMITMProfileServerEnabled(),
             tunnelIncludedRoutes: AWCore.getTunnelIncludedRoutes(),
             tunnelExcludedRoutes: AWCore.getTunnelExcludedRoutes(),
             syntheticAddressExcludedDomainSuffixes: AWCore.getSyntheticAddressExcludedDomainSuffixes(),

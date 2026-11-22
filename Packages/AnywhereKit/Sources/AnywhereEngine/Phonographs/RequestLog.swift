@@ -174,7 +174,7 @@ package nonisolated final class RequestLog: Sendable {
 
     private let records = Mutex<[Record]>([])
     private let closedCount = ClosedCount()
-    private let defaultRouteTarget = Mutex<RouteTarget>(.direct)
+    private let defaultRouteTargets = Mutex<(host: RouteTarget, devices: [IPAddress: RouteTarget])>((.direct, [:]))
     private let processResolver: SourceProcessResolver
     private let remoteDevices: RemoteDeviceRegistry
 
@@ -183,8 +183,8 @@ package nonisolated final class RequestLog: Sendable {
         self.remoteDevices = remoteDevices
     }
 
-    package func setDefaultRouteTarget(_ target: RouteTarget) {
-        defaultRouteTarget.withLock { $0 = target }
+    package func setDefaultRouteTargets(host: RouteTarget, devices: [IPAddress: RouteTarget]) {
+        defaultRouteTargets.withLock { $0 = (host, devices) }
     }
 
     // MARK: - Recording
@@ -228,7 +228,9 @@ package nonisolated final class RequestLog: Sendable {
             host: host,
             port: port,
             routeTarget: routeTarget,
-            defaultRouteTarget: defaultRouteTarget.withLock { $0 },
+            defaultRouteTarget: defaultRouteTargets.withLock { targets in
+                address.flatMap { targets.devices[$0] } ?? targets.host
+            },
             ruleSetName: ruleSetName,
             process: source?.resolvedProcess,
             device: isOpen ? address.flatMap(remoteDevices.openConnection(from:)) : nil,

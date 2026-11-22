@@ -90,9 +90,16 @@ final class AppSettings {
         }
     }
     
-    var trustedNetworkProxyMode: ProxyMode {
+    var cellularProxyMode: ProxyMode? {
         didSet {
-            AWCore.setTrustedNetworkProxyMode(trustedNetworkProxyMode)
+            AWCore.setCellularProxyMode(cellularProxyMode)
+            AWNotificationCenter.post(.tunnelSettings)
+        }
+    }
+
+    var ssidProxyModes: [SSIDProxyMode] {
+        didSet {
+            AWCore.setSSIDProxyModes(ssidProxyModes)
             AWNotificationCenter.post(.tunnelSettings)
         }
     }
@@ -142,33 +149,6 @@ final class AppSettings {
     var preventDNSLeak: Bool {
         didSet {
             AWCore.setPreventDNSLeak(preventDNSLeak)
-            AWNotificationCenter.post(.tunnelSettings)
-        }
-    }
-    
-    var alwaysTrustCellular: Bool {
-        didSet {
-            AWCore.setAlwaysTrustCellular(alwaysTrustCellular)
-            if alwaysTrustCellular, alwaysUntrustCellular {
-                alwaysUntrustCellular = false
-            }
-            AWNotificationCenter.post(.tunnelSettings)
-        }
-    }
-    
-    var alwaysUntrustCellular: Bool {
-        didSet {
-            AWCore.setAlwaysUntrustCellular(alwaysUntrustCellular)
-            if alwaysUntrustCellular, alwaysTrustCellular {
-                alwaysTrustCellular = false
-            }
-            AWNotificationCenter.post(.tunnelSettings)
-        }
-    }
-    
-    var trustedSSIDs: [String] {
-        didSet {
-            AWCore.setTrustedSSIDs(trustedSSIDs)
             AWNotificationCenter.post(.tunnelSettings)
         }
     }
@@ -340,10 +320,9 @@ final class AppSettings {
         subscriptionDNSUDPServer = AWCore.getSubscriptionDNSUDPServer()
         subscriptionDNSDoHURL = AWCore.getSubscriptionDNSDoHURL()
 
-        alwaysTrustCellular = AWCore.getAlwaysTrustCellular()
-        alwaysUntrustCellular = AWCore.getAlwaysUntrustCellular()
         blockUDP = AWCore.getBlockUDP()
         blockWebRTC = AWCore.getBlockWebRTC()
+        cellularProxyMode = AWCore.getCellularProxyMode()
         echDNSMode = AWCore.getECHDNSMode()
         echDNSUDPServer = AWCore.getECHDNSUDPServer()
         echDNSDoHURL = AWCore.getECHDNSDoHURL()
@@ -361,9 +340,8 @@ final class AppSettings {
         proxyMode = AWCore.getProxyMode()
         quicPolicy = AWCore.getQUICPolicy()
         reflectionEnabled = AWCore.getReflectionEnabled()
+        ssidProxyModes = AWCore.getSSIDProxyModes()
         syntheticAddressExcludedDomainSuffixes = AWCore.getSyntheticAddressExcludedDomainSuffixes()
-        trustedNetworkProxyMode = AWCore.getTrustedNetworkProxyMode()
-        trustedSSIDs = AWCore.getTrustedSSIDs()
         tunnelExcludedRoutes = AWCore.getTunnelExcludedRoutes()
         tunnelIncludedRoutes = AWCore.getTunnelIncludedRoutes()
 

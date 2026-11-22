@@ -54,8 +54,8 @@ struct HomeView: View {
                     Section("Security") {
                         Label(Page.trustedCertificates.name, systemImage: Page.trustedCertificates.symbol)
                             .tag(Page.trustedCertificates)
-                        Label(Page.trustedNetwork.name, systemImage: Page.trustedNetwork.symbol)
-                            .tag(Page.trustedNetwork)
+                        Label(Page.scenarioMode.name, systemImage: Page.scenarioMode.symbol)
+                            .tag(Page.scenarioMode)
                     }
 
                     Section("More") {
@@ -89,8 +89,8 @@ struct HomeView: View {
                     ModulesView()
                 case .trustedCertificates:
                     TrustedCertificatesView()
-                case .trustedNetwork:
-                    TrustedNetworkView()
+                case .scenarioMode:
+                    ScenarioModeView()
                 case .diagnosis:
                     DiagnosisView()
                 case .about:
@@ -155,8 +155,8 @@ struct HomeView: View {
                             TrustedCertificatesView()
                         }
                         
-                        Tab(Page.trustedNetwork.name, systemImage: Page.trustedNetwork.symbol, value: Page.trustedNetwork) {
-                            TrustedNetworkView()
+                        Tab(Page.scenarioMode.name, systemImage: Page.scenarioMode.symbol, value: Page.scenarioMode) {
+                            ScenarioModeView()
                         }
                     } header: {
                         Text("Security")

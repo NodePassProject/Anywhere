@@ -175,8 +175,6 @@ package actor TunnelStack {
     package var packetFlow: NEPacketTunnelFlow?
     package var configuration: ProxyConfiguration?
 
-    package var defaultRouteTarget: RouteTarget = .direct
-
     package struct OutputBufferState {
         package var generation: UInt64 = 0
         package var writer: PacketFlowWriter?
@@ -280,14 +278,14 @@ package actor TunnelStack {
     package nonisolated let datagramIntake = Mutex<AsyncInbox<[InboundDatagram]>?>(nil)
 
     package nonisolated let trafficLedger = TrafficLedger()
-    package nonisolated func openTrafficMeter(target: RouteTarget) -> TrafficMeter {
-        trafficLedger.open(target: target.resolved(against: udpConfig().defaultRouteTarget))
+    package nonisolated func openTrafficMeter(target: RouteTarget, policy: SourcePolicy) -> TrafficMeter {
+        trafficLedger.open(target: target.resolved(against: policy.defaultRouteTarget))
     }
-    package nonisolated func addBytesIn(_ n: Int64, target: RouteTarget) {
-        trafficLedger.add(bytesIn: n, target: target.resolved(against: udpConfig().defaultRouteTarget))
+    package nonisolated func addBytesIn(_ n: Int64, target: RouteTarget, policy: SourcePolicy) {
+        trafficLedger.add(bytesIn: n, target: target.resolved(against: policy.defaultRouteTarget))
     }
-    package nonisolated func addBytesOut(_ n: Int64, target: RouteTarget) {
-        trafficLedger.add(bytesOut: n, target: target.resolved(against: udpConfig().defaultRouteTarget))
+    package nonisolated func addBytesOut(_ n: Int64, target: RouteTarget, policy: SourcePolicy) {
+        trafficLedger.add(bytesOut: n, target: target.resolved(against: policy.defaultRouteTarget))
     }
     package nonisolated func byteCountsSnapshot() -> TrafficByteCounts {
         trafficLedger.snapshot()
@@ -333,45 +331,61 @@ package actor TunnelStack {
     package final class UDPConfig: Sendable {
         package let configuration: ProxyConfiguration?
         package let configurationID: UUID?
-        package let defaultRouteTarget: RouteTarget
-        package let blockUDP: Bool
-        package let quicPolicy: QUICPolicy
-        package let blockWebRTC: Bool
-        package let mitmEnabled: Bool
+        package let hostPolicy: SourcePolicy
+        package let remotePolicy: SourcePolicy
+        package let devicePolicies: [AnywhereIP.IPAddress: SourcePolicy]
+        package let loadedRuleScope: DomainRouter.Scope?
         package let interceptExemptDNSServers: Set<String>
         package let syntheticAddressExcludedDomains: DomainSuffixSet
 
         package init(
             configuration: ProxyConfiguration?,
             configurationID: UUID?,
-            defaultRouteTarget: RouteTarget,
-            blockUDP: Bool,
-            quicPolicy: QUICPolicy,
-            blockWebRTC: Bool,
-            mitmEnabled: Bool,
+            hostPolicy: SourcePolicy,
+            remotePolicy: SourcePolicy,
+            devicePolicies: [AnywhereIP.IPAddress: SourcePolicy],
+            loadedRuleScope: DomainRouter.Scope?,
             interceptExemptDNSServers: Set<String>,
             syntheticAddressExcludedDomains: DomainSuffixSet
         ) {
             self.configuration = configuration
             self.configurationID = configurationID
-            self.defaultRouteTarget = defaultRouteTarget
-            self.blockUDP = blockUDP
-            self.quicPolicy = quicPolicy
-            self.blockWebRTC = blockWebRTC
-            self.mitmEnabled = mitmEnabled
+            self.hostPolicy = hostPolicy
+            self.remotePolicy = remotePolicy
+            self.devicePolicies = devicePolicies
+            self.loadedRuleScope = loadedRuleScope
             self.interceptExemptDNSServers = interceptExemptDNSServers
             self.syntheticAddressExcludedDomains = syntheticAddressExcludedDomains
         }
+
+        package func policy(for address: AnywhereIP.IPAddress, isRemote: Bool) -> SourcePolicy {
+            guard isRemote else { return hostPolicy }
+            return devicePolicies[address] ?? remotePolicy
+        }
+
+        package func honorsRejectMarks(_ policy: SourcePolicy) -> Bool {
+            policy.ruleScope != nil && policy.ruleScope == loadedRuleScope
+        }
     }
+
+    private static let idlePolicy = SourcePolicy(
+        proxyMode: .routed,
+        defaultRouteTarget: .direct,
+        blockUDP: false,
+        quicPolicy: .blocked,
+        blockWebRTC: true,
+        mitmEnabled: false,
+        preventDNSLeak: false
+    )
+
     private let _udpConfig = Mutex(
         UDPConfig(
             configuration: nil,
             configurationID: nil,
-            defaultRouteTarget: .direct,
-            blockUDP: false,
-            quicPolicy: .blocked,
-            blockWebRTC: true,
-            mitmEnabled: false,
+            hostPolicy: idlePolicy,
+            remotePolicy: idlePolicy,
+            devicePolicies: [:],
+            loadedRuleScope: nil,
             interceptExemptDNSServers: [],
             syntheticAddressExcludedDomains: DomainSuffixSet([])
         )
@@ -379,35 +393,100 @@ package actor TunnelStack {
 
     package nonisolated func udpConfig() -> UDPConfig { _udpConfig.withLock { $0 } }
 
+    package nonisolated func policy(for source: RequestSource) -> SourcePolicy {
+        udpConfig().policy(for: source.origin.source.address, isRemote: source.isRemote)
+    }
+
+    package nonisolated func policy(for address: AnywhereIP.IPAddress) -> SourcePolicy {
+        policy(for: address, in: udpConfig())
+    }
+
+    package nonisolated func policy(for address: AnywhereIP.IPAddress, in udpConfig: UDPConfig) -> SourcePolicy {
+        guard !udpConfig.devicePolicies.isEmpty || udpConfig.remotePolicy != udpConfig.hostPolicy else {
+            return udpConfig.hostPolicy
+        }
+        return udpConfig.policy(for: address, isRemote: sourceClassifier.isRemote(address))
+    }
+
     package nonisolated func isDefaultConfiguration(_ id: UUID) -> Bool {
         udpConfig().configurationID == id
+    }
+
+    private var gatewayDeviceSettings: [GatewayDeviceSettings] {
+        settings.gatewayEnabled ? settings.gatewayDeviceSettings : []
+    }
+
+    private func makePolicy(proxyMode: ProxyMode, allowsMITM: Bool) -> SourcePolicy {
+        let appliesMITMAndPurify = proxyMode.appliesMITMAndPurify
+        return SourcePolicy(
+            proxyMode: proxyMode,
+            defaultRouteTarget: proxyMode.sendsDirectly ? .direct : (configuration.map { .proxy($0.id) } ?? .direct),
+            blockUDP: appliesMITMAndPurify && settings.blockUDP,
+            quicPolicy: appliesMITMAndPurify ? settings.quicPolicy : .unblocked,
+            blockWebRTC: appliesMITMAndPurify && settings.blockWebRTC,
+            mitmEnabled: appliesMITMAndPurify && allowsMITM && mitmEnabled,
+            preventDNSLeak: appliesMITMAndPurify ? settings.preventDNSLeak : true
+        )
+    }
+
+    package var hostPolicy: SourcePolicy {
+        makePolicy(proxyMode: proxyMode, allowsMITM: true)
+    }
+
+    private var devicePolicies: [AnywhereIP.IPAddress: SourcePolicy] {
+        var policies: [AnywhereIP.IPAddress: SourcePolicy] = [:]
+        for device in gatewayDeviceSettings {
+            guard let address = SourcePolicy.ipv4Address(device.address) else { continue }
+            policies[address] = makePolicy(proxyMode: device.proxyMode ?? proxyMode, allowsMITM: device.mitmEnabled)
+        }
+        return policies
+    }
+
+    package var loadedRuleScope: DomainRouter.Scope? {
+        Self.loadedRuleScope(settings: settings, hostProxyMode: proxyMode)
+    }
+
+    package static func loadedRuleScope(settings: TunnelSettings, hostProxyMode: ProxyMode) -> DomainRouter.Scope? {
+        let deviceProxyModes = settings.gatewayEnabled ? settings.gatewayDeviceSettings.compactMap(\.proxyMode) : []
+        return SourcePolicy.widestRuleScope(of: [hostProxyMode] + deviceProxyModes)
+    }
+
+    private var mitmMayApply: Bool {
+        proxyMode.appliesMITMAndPurify || gatewayDeviceSettings.contains {
+            $0.mitmEnabled && ($0.proxyMode ?? proxyMode).appliesMITMAndPurify
+        }
     }
 
     package func publishUDPConfig() {
         let snapshot = UDPConfig(
             configuration: configuration,
             configurationID: configuration?.id,
-            defaultRouteTarget: defaultRouteTarget,
-            blockUDP: proxyMode.appliesMITMAndPurify && settings.blockUDP,
-            quicPolicy: proxyMode.appliesMITMAndPurify ? settings.quicPolicy : .unblocked,
-            blockWebRTC: proxyMode.appliesMITMAndPurify && settings.blockWebRTC,
-            mitmEnabled: mitmEnabled,
+            hostPolicy: hostPolicy,
+            remotePolicy: makePolicy(proxyMode: proxyMode, allowsMITM: false),
+            devicePolicies: devicePolicies,
+            loadedRuleScope: loadedRuleScope,
             interceptExemptDNSServers: settings.interceptExemptDNSServers,
             syntheticAddressExcludedDomains: DomainSuffixSet(settings.syntheticAddressExcludedDomainSuffixes)
         )
         _udpConfig.withLock { $0 = snapshot }
+        requestLog.setDefaultRouteTargets(
+            host: snapshot.hostPolicy.defaultRouteTarget,
+            devices: snapshot.devicePolicies.mapValues(\.defaultRouteTarget)
+        )
     }
 
     private let _reflectionEnabled = Atomic<Bool>(false)
     package nonisolated var reflectionEnabled: Bool { _reflectionEnabled.load(ordering: .relaxed) }
 
     package func publishOutboundRoutingContext(configuration: ProxyConfiguration?) {
+        let hostPolicy = hostPolicy
         OutboundConnector.setRoutingContext(OutboundConnector.RoutingContext(
             domainRouter: domainRouter,
             requestLog: requestLog,
-            defaultRouteTarget: defaultRouteTarget,
+            ruleScope: hostPolicy.ruleScope,
+            defaultRouteTarget: hostPolicy.defaultRouteTarget,
             defaultConfiguration: configuration,
-            preventDNSLeak: connectionRouter.preventDNSLeak.load(ordering: .relaxed)
+            preventDNSLeak: hostPolicy.preventDNSLeak
         ))
     }
 
@@ -418,8 +497,17 @@ package actor TunnelStack {
     private let _gatewayEnabled = Atomic<Bool>(false)
     package nonisolated var gatewayEnabled: Bool { _gatewayEnabled.load(ordering: .relaxed) }
 
+    private let _gatewayMITMProfileServerEnabled = Atomic<Bool>(false)
+    package nonisolated var gatewayMITMProfileServerEnabled: Bool {
+        _gatewayMITMProfileServerEnabled.load(ordering: .relaxed)
+    }
+
     package func publishGatewayEnabled() {
         _gatewayEnabled.store(settings.gatewayEnabled, ordering: .relaxed)
+        _gatewayMITMProfileServerEnabled.store(
+            settings.gatewayEnabled && settings.gatewayMITMProfileServerEnabled,
+            ordering: .relaxed
+        )
     }
 
     package struct UDPFlowKey: Hashable, CustomStringConvertible {
@@ -521,10 +609,6 @@ package actor TunnelStack {
         settings = TunnelSettings.load()
         DNSHosts.shared.invalidate()
         proxyMode = Self.effectiveProxyMode(settings: settings, network: networkContext)
-        connectionRouter.preventDNSLeak.store(skipsLocalIPRuleLookup, ordering: .relaxed)
-
-        defaultRouteTarget = proxyMode.sendsDirectly ? .direct : .proxy(configuration.id)
-        requestLog.setDefaultRouteTarget(defaultRouteTarget)
 
         loadMITMSetting()
 
@@ -535,7 +619,7 @@ package actor TunnelStack {
         publishGatewayEnabled()
         publishOutboundRoutingContext(configuration: configuration)
 
-        if let scope = Self.routingScope(for: proxyMode) {
+        if let scope = loadedRuleScope {
             if let precompiledRouting, precompiledRouting.scope == scope {
                 domainRouter.install(precompiledRouting)
             } else {
@@ -547,28 +631,13 @@ package actor TunnelStack {
     }
 
     package static func effectiveProxyMode(settings: TunnelSettings, network: NetworkContext) -> ProxyMode {
-        if network.isWiFi, let ssid = network.ssid, settings.trustedSSIDs.contains(ssid) {
-            return settings.trustedNetworkProxyMode
+        if network.isWiFi, let ssid = network.ssid, let proxyMode = settings.ssidProxyModes[ssid] {
+            return proxyMode
         }
-        if network.isCellular, settings.alwaysTrustCellular {
-            return settings.trustedNetworkProxyMode
-        }
-        if network.isCellular, settings.alwaysUntrustCellular {
-            return .global
+        if network.isCellular, let proxyMode = settings.cellularProxyMode {
+            return proxyMode
         }
         return settings.baseProxyMode
-    }
-
-    package static func routingScope(for mode: ProxyMode) -> DomainRouter.Scope? {
-        switch mode {
-        case .routed: .allRules
-        case .global, .direct: .adBlockOnly
-        case .strictGlobal, .strictDirect: nil
-        }
-    }
-
-    package var skipsLocalIPRuleLookup: Bool {
-        proxyMode.appliesMITMAndPurify ? settings.preventDNSLeak : true
     }
 
     package func computeEffectiveProxyMode() -> ProxyMode {
@@ -576,7 +645,7 @@ package actor TunnelStack {
     }
 
     package func loadMITMSetting() {
-        guard proxyMode.appliesMITMAndPurify,
+        guard mitmMayApply,
               let data = AWCore.getMITMData(),
               let snapshot = MITMBinaryReader.decode(data),
               snapshot.enabled else {

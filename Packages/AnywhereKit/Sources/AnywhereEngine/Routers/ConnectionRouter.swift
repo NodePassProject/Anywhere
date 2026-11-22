@@ -27,8 +27,6 @@ package nonisolated final class ConnectionRouter: Sendable {
     package let syntheticAddressPool: SyntheticAddressPool
     package let domainRouter: DomainRouter
 
-    package let preventDNSLeak = Atomic(false)
-
     private struct RejectedIPs {
         var v4: Set<UInt32> = []
         var v6: Set<SIMD16<UInt8>> = []
@@ -45,9 +43,10 @@ package nonisolated final class ConnectionRouter: Sendable {
         self.domainRouter = domainRouter
     }
 
-    package func decision(forIP ip: String) -> RouteDecision {
+    package func decision(forIP ip: String, policy: SourcePolicy) -> RouteDecision {
+        let scope = policy.ruleScope
         guard SyntheticAddressPool.isSyntheticAddress(ip) else {
-            guard let match = domainRouter.matchIP(ip) else {
+            guard let match = domainRouter.matchIP(ip, scope: scope) else {
                 return RouteDecision(host: ip, hostIsResolvedDomain: false, action: .route(target: .default, configuration: nil, ruleSetName: nil))
             }
             return RouteDecision(
@@ -62,16 +61,16 @@ package nonisolated final class ConnectionRouter: Sendable {
         }
         let domain = entry.domain
 
-        let match: DomainRouter.Match?
+        let verdict: DomainRouter.Match?
         if entry.verdictVersion == domainRouter.currentRulesVersion {
-            match = entry.verdict
+            verdict = entry.verdict
         } else {
             let versioned = domainRouter.matchDomainVersioned(domain)
-            match = versioned.match
-            syntheticAddressPool.cacheVerdict(domain: domain, match: match, version: versioned.version)
+            verdict = versioned.match
+            syntheticAddressPool.cacheVerdict(domain: domain, match: verdict, version: versioned.version)
         }
 
-        if let match {
+        if let match = verdict?.honored(in: scope) {
             return RouteDecision(
                 host: domain,
                 hostIsResolvedDomain: true,
@@ -79,9 +78,9 @@ package nonisolated final class ConnectionRouter: Sendable {
             )
         }
 
-        if !preventDNSLeak.load(ordering: .relaxed) {
+        if !policy.preventDNSLeak, scope != nil {
             if let resolvedIP = DNSResolver.localRequests.cachedIPs(for: domain)?.first {
-                if let match = domainRouter.matchIP(resolvedIP) {
+                if let match = domainRouter.matchIP(resolvedIP, scope: scope) {
                     return RouteDecision(
                         host: domain,
                         hostIsResolvedDomain: true,
@@ -182,15 +181,15 @@ package nonisolated final class ConnectionRouter: Sendable {
 
     // MARK: - Sniffed host
 
-    package func action(forSniffedHost host: String) -> RouteDecision.Action? {
-        guard let match = domainRouter.matchDomain(host) else { return nil }
+    package func action(forSniffedHost host: String, scope: DomainRouter.Scope?) -> RouteDecision.Action? {
+        guard let match = domainRouter.matchDomain(host, scope: scope) else { return nil }
         return action(for: match)
     }
 
     // MARK: - Source process
 
-    package func action(forProcess process: TunnelRequestProcess) -> RouteDecision.Action? {
-        guard let match = domainRouter.matchProcess(process) else { return nil }
+    package func action(forProcess process: TunnelRequestProcess, scope: DomainRouter.Scope?) -> RouteDecision.Action? {
+        guard let match = domainRouter.matchProcess(process, scope: scope) else { return nil }
         return action(for: match)
     }
 

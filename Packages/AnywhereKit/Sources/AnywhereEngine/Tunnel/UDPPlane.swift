@@ -123,9 +123,12 @@ package actor UDPPlane {
 
     private func openFlow(for datagram: InboundDatagram, udpConfig: TunnelStack.UDPConfig) -> UDPFlow? {
         let destination = datagram.destination
-        if destination.port == 53 || udpConfig.blockUDP { return nil }
-        if destination.port == 443 && udpConfig.quicPolicy.blocksAllQUIC { return nil }
-        if udpConfig.blockWebRTC && TunnelStack.isSTUNMessage(datagram.payload) { return nil }
+        let policy = udpConfig.devicePolicies.isEmpty
+            ? udpConfig.hostPolicy
+            : stack.policy(for: datagram.source.address, in: udpConfig)
+        if destination.port == 53 || policy.blockUDP { return nil }
+        if destination.port == 443 && policy.quicPolicy.blocksAllQUIC { return nil }
+        if policy.blockWebRTC && TunnelStack.isSTUNMessage(datagram.payload) { return nil }
         guard let flow = flows[TunnelStack.UDPFlowKey(datagram)], !flow.isClosed else { return nil }
         return flow
     }
@@ -225,31 +228,33 @@ package actor UDPPlane {
         let dstPort = datagram.destination.port
 
         let udpConfig = stack.udpConfig()
+        let flowKey = TunnelStack.UDPFlowKey(datagram)
+        let source = source ?? stack.requestSource(for: flowKey.origin)
+        let policy = udpConfig.policy(for: datagram.source.address, isRemote: source.isRemote)
 
         if dstPort == 53 {
             if let destination = TunnelStack.dnsDestination(
                 for: dstAddress.description, exempting: udpConfig.interceptExemptDNSServers
             ) {
-                if await handleDNSQuery(datagram, destination: destination, udpConfig: udpConfig) {
+                if await handleDNSQuery(datagram, destination: destination, udpConfig: udpConfig, policy: policy) {
                     return
                 }
             }
         }
 
-        if udpConfig.blockUDP && dstPort != 53 {
+        if policy.blockUDP && dstPort != 53 {
             stack.sendICMPPortUnreachable(rejecting: datagram)
             return
         }
 
         let isQUIC = Self.isQUIC(payload, port: dstPort)
-        let flowKey = TunnelStack.UDPFlowKey(datagram)
 
-        if isQUIC && udpConfig.quicPolicy.blocksAllQUIC {
+        if isQUIC && policy.quicPolicy.blocksAllQUIC {
             blockQUIC(datagram, flowKey: flowKey, cause: .policy)
             return
         }
 
-        if udpConfig.blockWebRTC && TunnelStack.isSTUNMessage(payload) {
+        if policy.blockWebRTC && TunnelStack.isSTUNMessage(payload) {
             stack.sendICMPPortUnreachable(rejecting: datagram)
             return
         }
@@ -266,20 +271,19 @@ package actor UDPPlane {
             return
         }
 
-        if stack.isRejectMarked(dstAddress) {
+        if stack.isRejectMarked(dstAddress, from: datagram.source.address) {
             return
         }
 
         guard let defaultConfiguration = udpConfig.configuration else { return }
 
-        let source = source ?? stack.requestSource(for: flowKey.origin)
         guard stack.admits(source) else { return }
         if case .unresolved = source.process, stack.domainRouter.hasProcessRules,
            deferUntilProcessResolved(datagram, flowKey: flowKey, source: source) {
             return
         }
 
-        let decision = stack.connectionRouter.decision(forIP: dstAddress.description)
+        let decision = stack.connectionRouter.decision(forIP: dstAddress.description, policy: policy)
 
         let dstHost = decision.host
 
@@ -303,7 +307,7 @@ package actor UDPPlane {
         }
 
         var routeIsPinned = false
-        if let process = source.resolvedProcess, let action = stack.connectionRouter.action(forProcess: process) {
+        if let process = source.resolvedProcess, let action = stack.connectionRouter.action(forProcess: process, scope: policy.ruleScope) {
             switch action {
             case .route(let target, let configuration, let matchedRuleSet):
                 routeTarget = target
@@ -335,7 +339,7 @@ package actor UDPPlane {
         }
 
         if let sniffedServerName,
-           let action = stack.connectionRouter.action(forSniffedHost: sniffedServerName) {
+           let action = stack.connectionRouter.action(forSniffedHost: sniffedServerName, scope: policy.ruleScope) {
             switch action {
             case .route(let target, let configuration, let matchedRuleSet):
                 if !routeIsPinned {
@@ -355,7 +359,7 @@ package actor UDPPlane {
 
         let policyHost = sniffedServerName ?? dstHost
 
-        if isQUIC, blocksQUIC(to: policyHost, isRemote: source.isRemote, udpConfig: udpConfig) {
+        if isQUIC, blocksQUIC(to: policyHost, policy: policy) {
             blockQUIC(datagram, flowKey: flowKey, cause: .mitm(host: policyHost))
             return
         }
@@ -365,7 +369,7 @@ package actor UDPPlane {
             return
         }
 
-        if isQUIC, blocksQUIC(routedTo: routeTarget, udpConfig: udpConfig) {
+        if isQUIC, blocksQUIC(routedTo: routeTarget, policy: policy) {
             blockQUIC(datagram, flowKey: flowKey, cause: .proxied(routeTarget))
             return
         }
@@ -391,31 +395,33 @@ package actor UDPPlane {
 
     // MARK: - QUIC policy
 
-    private func blocksQUIC(to host: String, isRemote: Bool, udpConfig: TunnelStack.UDPConfig) -> Bool {
-        udpConfig.quicPolicy.blocksQUIC(
-            mitmListed: udpConfig.mitmEnabled && !isRemote && stack.mitmPolicy.matches(host)
+    private func blocksQUIC(to host: String, policy: SourcePolicy) -> Bool {
+        policy.quicPolicy.blocksQUIC(
+            mitmListed: policy.mitmEnabled && stack.mitmPolicy.matches(host)
         )
     }
 
-    private func blocksQUIC(routedTo routeTarget: RouteTarget, udpConfig: TunnelStack.UDPConfig) -> Bool {
-        udpConfig.quicPolicy.blocksQUIC(
-            isProxied: routeTarget.resolved(against: udpConfig.defaultRouteTarget).configurationID != nil
+    private func blocksQUIC(routedTo routeTarget: RouteTarget, policy: SourcePolicy) -> Bool {
+        policy.quicPolicy.blocksQUIC(
+            isProxied: routeTarget.resolved(against: policy.defaultRouteTarget).configurationID != nil
         )
     }
 
     private func revalidateQUIC() {
         let udpConfig = stack.udpConfig()
-        for (key, block) in quicBlocks where !stillBlocks(block.cause, udpConfig: udpConfig) {
+        for (key, block) in quicBlocks
+        where !stillBlocks(block.cause, policy: stack.policy(for: key.source.address, in: udpConfig)) {
             quicBlocks.removeValue(forKey: key)
         }
         for (key, flow) in flows where flow.isQUIC {
             let host = flow.sniffedHost ?? flow.dstHost
+            let policy = stack.policy(for: key.source.address, in: udpConfig)
             let cause: QUICBlock.Cause
-            if udpConfig.quicPolicy.blocksAllQUIC {
+            if policy.quicPolicy.blocksAllQUIC {
                 cause = .policy
-            } else if blocksQUIC(to: host, isRemote: stack.sourceClassifier.isRemote(key.source.address), udpConfig: udpConfig) {
+            } else if blocksQUIC(to: host, policy: policy) {
                 cause = .mitm(host: host)
-            } else if blocksQUIC(routedTo: flow.routeTarget, udpConfig: udpConfig) {
+            } else if blocksQUIC(routedTo: flow.routeTarget, policy: policy) {
                 cause = .proxied(flow.routeTarget)
             } else {
                 continue
@@ -426,11 +432,11 @@ package actor UDPPlane {
         }
     }
 
-    private func stillBlocks(_ cause: QUICBlock.Cause, udpConfig: TunnelStack.UDPConfig) -> Bool {
+    private func stillBlocks(_ cause: QUICBlock.Cause, policy: SourcePolicy) -> Bool {
         switch cause {
-        case .policy: return udpConfig.quicPolicy.blocksAllQUIC
-        case .mitm(let host): return blocksQUIC(to: host, isRemote: false, udpConfig: udpConfig)
-        case .proxied(let routeTarget): return blocksQUIC(routedTo: routeTarget, udpConfig: udpConfig)
+        case .policy: return policy.quicPolicy.blocksAllQUIC
+        case .mitm(let host): return blocksQUIC(to: host, policy: policy)
+        case .proxied(let routeTarget): return blocksQUIC(routedTo: routeTarget, policy: policy)
         case .rejected: return true
         }
     }
@@ -692,7 +698,8 @@ package actor UDPPlane {
     private func handleDNSQuery(
         _ datagram: InboundDatagram,
         destination: TunnelStack.DNSDestination,
-        udpConfig: TunnelStack.UDPConfig
+        udpConfig: TunnelStack.UDPConfig,
+        policy: SourcePolicy
     ) async -> Bool {
         let payload = datagram.payload
         guard let parsed = payload.withUnsafeBytes({ ptr -> (domain: String, qtype: UInt16)? in
@@ -711,8 +718,8 @@ package actor UDPPlane {
             return sendNODATA(answering: datagram, qtype: qtype)
         }
 
-        let (ruleMatch, rulesVersion) = stack.connectionRouter.dnsVerdict(forDomain: domain)
-        if let ruleMatch, case .reject = ruleMatch.action {
+        let (verdict, rulesVersion) = stack.connectionRouter.dnsVerdict(forDomain: domain)
+        if let ruleMatch = verdict?.honored(in: policy.ruleScope), case .reject = ruleMatch.action {
             if stack.connectionRouter.shouldLogDNSReject(domain: domain) {
                 stack.requestLog.record(
                     source: stack.requestSource(for: TunnelStack.UDPFlowKey(datagram).origin),
@@ -741,7 +748,7 @@ package actor UDPPlane {
 
         guard qtype == 1 else {
             if destination == .anywhereResolver {
-                if await forwardToUpstreamResolver(datagram) {
+                if await forwardToUpstreamResolver(datagram, policy: policy) {
                     return true
                 }
                 return sendNODATA(answering: datagram, qtype: qtype)
@@ -759,7 +766,7 @@ package actor UDPPlane {
                 )
             }
             if destination == .anywhereResolver {
-                if await forwardToUpstreamResolver(datagram) {
+                if await forwardToUpstreamResolver(datagram, policy: policy) {
                     return true
                 }
                 return sendNODATA(answering: datagram, qtype: qtype)
@@ -767,7 +774,7 @@ package actor UDPPlane {
             return false
         }
 
-        let offset = stack.syntheticAddressPool.allocate(domain: domain, verdict: ruleMatch, verdictVersion: rulesVersion)
+        let offset = stack.syntheticAddressPool.allocate(domain: domain, verdict: verdict, verdictVersion: rulesVersion)
         let ipv4 = SyntheticAddressPool.ipv4Bytes(offset: offset)
         return sendAddressAnswer(
             answering: datagram,
@@ -777,7 +784,7 @@ package actor UDPPlane {
         )
     }
 
-    private func forwardToUpstreamResolver(_ datagram: InboundDatagram) async -> Bool {
+    private func forwardToUpstreamResolver(_ datagram: InboundDatagram, policy: SourcePolicy) async -> Bool {
         let udpConfig = stack.udpConfig()
         guard let defaultConfiguration = udpConfig.configuration else { return false }
 
@@ -796,7 +803,7 @@ package actor UDPPlane {
             flows.removeValue(forKey: flowKey)
         }
 
-        let decision = stack.connectionRouter.decision(forIP: upstream)
+        let decision = stack.connectionRouter.decision(forIP: upstream, policy: policy)
 
         var flowConfiguration = defaultConfiguration
         var routeTarget: RouteTarget = .default

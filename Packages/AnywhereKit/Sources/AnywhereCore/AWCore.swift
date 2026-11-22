@@ -94,8 +94,6 @@ package nonisolated enum AWCore {
             .subscriptionDNSUDPServer: DNSUpstream.defaultUDPServer,
             .syntheticAddressExcludedDomainSuffixes: [String](),
             .trustedCertificateSHA256s: [String](),
-            .trustedNetworkProxyMode: ProxyMode.direct.rawValue,
-            .trustedSSIDs: [String](),
         ])
         return environment
     }()
@@ -121,11 +119,10 @@ package nonisolated enum AWCore {
         case activeConfiguration
         case allowInsecure
         case alwaysOnEnabled
-        case alwaysTrustCellular
-        case alwaysUntrustCellular
         case blockUDP
         case blockWebRTC
         case bypassCountryCode
+        case cellularProxyMode
         case chainLatencyResults
         case detailRevealed
         case echDNSDoHURL
@@ -134,6 +131,8 @@ package nonisolated enum AWCore {
         case experimentalEnabled
         case fallbackDNSMode
         case fallbackDNSServer
+        case gatewayDeviceSettings
+        case gatewayMITMProfileServerEnabled
         case gatewayModeEnabled
         case hideVPNIcon
         case homeColorScheme
@@ -161,13 +160,12 @@ package nonisolated enum AWCore {
         case selectedChainId
         case selectedConfigurationId
         case showVoyagerCard
+        case ssidProxyModes
         case subscriptionDNSDoHURL
         case subscriptionDNSMode
         case subscriptionDNSUDPServer
         case syntheticAddressExcludedDomainSuffixes
         case trustedCertificateSHA256s
-        case trustedNetworkProxyMode
-        case trustedSSIDs
         case tunnelExcludeAPNs
         case tunnelExcludeCellularServices
         case tunnelExcludeDeviceCommunication
@@ -399,6 +397,35 @@ package nonisolated enum AWCore {
 
     package static func setGatewayModeEnabled(_ value: Bool) {
         store.set(value, forKey: .gatewayModeEnabled)
+    }
+
+    package static func getGatewayMITMProfileServerEnabled() -> Bool {
+        store.bool(forKey: .gatewayMITMProfileServerEnabled)
+    }
+
+    package static func setGatewayMITMProfileServerEnabled(_ value: Bool) {
+        store.set(value, forKey: .gatewayMITMProfileServerEnabled)
+    }
+
+    package static func getGatewayDeviceSettings() -> [GatewayDeviceSettings] {
+        let entries = store.object(forKey: .gatewayDeviceSettings) as? [[String: Any]] ?? []
+        return entries.compactMap { entry in
+            guard let address = entry["address"] as? String else { return nil }
+            return GatewayDeviceSettings(
+                address: address,
+                proxyMode: (entry["proxyMode"] as? String).flatMap(ProxyMode.init),
+                mitmEnabled: entry["mitmEnabled"] as? Bool ?? false
+            )
+        }
+    }
+
+    package static func setGatewayDeviceSettings(_ gatewayDeviceSettings: [GatewayDeviceSettings]) {
+        let entries = gatewayDeviceSettings.map { settings in
+            var entry: [String: Any] = ["address": settings.address, "mitmEnabled": settings.mitmEnabled]
+            entry["proxyMode"] = settings.proxyMode?.rawValue
+            return entry
+        }
+        store.set(entries, forKey: .gatewayDeviceSettings)
     }
 
     package static func getTunnelIncludedRoutes() -> [String] {
@@ -660,37 +687,24 @@ package nonisolated enum AWCore {
         store.set(fingerprints, forKey: .trustedCertificateSHA256s)
     }
 
-    package static func getTrustedSSIDs() -> [String] {
-        store.stringArray(forKey: .trustedSSIDs) ?? []
+    package static func getCellularProxyMode() -> ProxyMode? {
+        store.string(forKey: .cellularProxyMode).flatMap(ProxyMode.init)
     }
 
-    package static func setTrustedSSIDs(_ ssids: [String]) {
-        store.set(ssids, forKey: .trustedSSIDs)
+    package static func setCellularProxyMode(_ proxyMode: ProxyMode?) {
+        store.set(proxyMode?.rawValue, forKey: .cellularProxyMode)
     }
 
-    package static func getTrustedNetworkProxyMode() -> ProxyMode {
-        let proxyMode = ProxyMode(rawValue: store.string(forKey: .trustedNetworkProxyMode)!) ?? .direct
-        return [ProxyMode.direct, ProxyMode.strictDirect].contains(proxyMode) ? proxyMode : .direct
+    package static func getSSIDProxyModes() -> [SSIDProxyMode] {
+        let entries = store.object(forKey: .ssidProxyModes) as? [[String: String]] ?? []
+        return entries.compactMap { entry in
+            guard let ssid = entry["ssid"], let proxyMode = entry["proxyMode"].flatMap(ProxyMode.init) else { return nil }
+            return SSIDProxyMode(ssid: ssid, proxyMode: proxyMode)
+        }
     }
 
-    package static func setTrustedNetworkProxyMode(_ proxyMode: ProxyMode) {
-        store.set(proxyMode.rawValue, forKey: .trustedNetworkProxyMode)
-    }
-
-    package static func getAlwaysTrustCellular() -> Bool {
-        store.bool(forKey: .alwaysTrustCellular)
-    }
-
-    package static func setAlwaysTrustCellular(_ value: Bool) {
-        store.set(value, forKey: .alwaysTrustCellular)
-    }
-
-    package static func getAlwaysUntrustCellular() -> Bool {
-        store.bool(forKey: .alwaysUntrustCellular)
-    }
-
-    package static func setAlwaysUntrustCellular(_ value: Bool) {
-        store.set(value, forKey: .alwaysUntrustCellular)
+    package static func setSSIDProxyModes(_ ssidProxyModes: [SSIDProxyMode]) {
+        store.set(ssidProxyModes.map { ["ssid": $0.ssid, "proxyMode": $0.proxyMode.rawValue] }, forKey: .ssidProxyModes)
     }
 
     package static func getExperimentalEnabled() -> Bool {
@@ -801,6 +815,26 @@ package nonisolated enum AWCore {
 
     private static func migrateLegacySettings(_ store: any SettingsStore) {
         migratePlainDNSToUDP(store)
+        migrateTrustedNetworks(store)
+    }
+
+    private static func migrateTrustedNetworks(_ store: any SettingsStore) {
+        if let ssids = store.stringArray(forKey: "trustedSSIDs") {
+            if !ssids.isEmpty, store.object(forKey: .ssidProxyModes) == nil {
+                store.set(ssids.map { ["ssid": $0, "proxyMode": ProxyMode.direct.rawValue] }, forKey: .ssidProxyModes)
+            }
+            store.removeObject(forKey: "trustedSSIDs")
+        }
+
+        if store.object(forKey: .cellularProxyMode) == nil {
+            if store.bool(forKey: "alwaysTrustCellular") {
+                store.set(ProxyMode.direct.rawValue, forKey: .cellularProxyMode)
+            } else if store.bool(forKey: "alwaysUntrustCellular") {
+                store.set(ProxyMode.global.rawValue, forKey: .cellularProxyMode)
+            }
+        }
+        store.removeObject(forKey: "alwaysTrustCellular")
+        store.removeObject(forKey: "alwaysUntrustCellular")
     }
 
     /// Nov 2026: the "Plain" DNS mode was renamed to "UDP".
