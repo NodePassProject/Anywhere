@@ -28,6 +28,11 @@ package nonisolated final class DomainRouter: Sendable {
         var entryIndex: UInt16
     }
 
+    package enum Scope: Sendable {
+        case allRules
+        case adBlockOnly
+    }
+
     package struct Match: Sendable {
         package let action: RouteTarget
         package let ruleSetName: String?
@@ -112,8 +117,8 @@ package nonisolated final class DomainRouter: Sendable {
         _ = replaceRoutingState(with: RoutingState())
     }
 
-    package func loadRoutingConfiguration() {
-        let newState = Self.makeRoutingState()
+    package func loadRoutingConfiguration(scope: Scope) {
+        let newState = Self.makeRoutingState(scope: scope)
         _ = replaceRoutingState(with: newState)
     }
     
@@ -127,26 +132,27 @@ package nonisolated final class DomainRouter: Sendable {
     }
 
     package struct CompiledRouting: Sendable {
+        package let scope: Scope
         fileprivate let state: RoutingState
     }
 
     @concurrent
-    package func compileRoutingConfiguration() async -> CompiledRouting {
-        CompiledRouting(state: Self.makeRoutingState())
+    package func compileRoutingConfiguration(scope: Scope) async -> CompiledRouting {
+        CompiledRouting(scope: scope, state: Self.makeRoutingState(scope: scope))
     }
 
     package func install(_ compiled: CompiledRouting) {
         _ = replaceRoutingState(with: compiled.state)
     }
 
-    private static func makeRoutingState() -> RoutingState {
+    private static func makeRoutingState(scope: Scope) -> RoutingState {
         var state = RoutingState()
         guard let data = AWCore.getRoutingData() else { return state }
 
         do {
             let unresolvedEntries = try data.withUnsafeBytes { raw -> [Int] in
                 let base = raw.bindMemory(to: UInt8.self)
-                var reader = RoutingBinaryReader(bytes: base, data: data)
+                var reader = RoutingBinaryReader(bytes: base, data: data, scope: scope)
                 try reader.run(state: &state)
                 state.matcher.finalize(base: base)
                 return reader.unresolvedEntries
@@ -168,6 +174,7 @@ package nonisolated final class DomainRouter: Sendable {
     private struct RoutingBinaryReader {
         let bytes: UnsafeBufferPointer<UInt8>
         let data: Data
+        let scope: Scope
         private var cursor = 0
         private var count: Int { bytes.count }
         
@@ -175,9 +182,10 @@ package nonisolated final class DomainRouter: Sendable {
         private var legacyDefaultTargetId: UUID?
         package private(set) var unresolvedEntries: [Int] = []
 
-        init(bytes: UnsafeBufferPointer<UInt8>, data: Data) {
+        init(bytes: UnsafeBufferPointer<UInt8>, data: Data, scope: Scope) {
             self.bytes = bytes
             self.data = data
+            self.scope = scope
         }
 
         mutating func run(state: inout RoutingState) throws(AnywhereError) {
@@ -222,7 +230,11 @@ package nonisolated final class DomainRouter: Sendable {
         private mutating func readEntry(state: inout RoutingState, entryIndex: UInt16) throws(AnywhereError) {
             let tier = try readTier()
             let action = try readAction(configurations: state.configurationMap)
-            if case .proxy(let id) = action, state.configurationMap[id] == nil {
+            let isIncluded = switch scope {
+            case .allRules: true
+            case .adBlockOnly: tier == .adBlock && action == .reject
+            }
+            if isIncluded, case .proxy(let id) = action, state.configurationMap[id] == nil {
                 unresolvedEntries.append(Int(entryIndex))
             }
             let payload = RulePayload(action: action, entryIndex: entryIndex)
@@ -236,7 +248,7 @@ package nonisolated final class DomainRouter: Sendable {
                 let length = Int(try u16())
                 let valueStart = cursor
                 try advance(length)
-                if let type = RoutingRuleType(rawValue: Int(typeByte)) {
+                if isIncluded, let type = RoutingRuleType(rawValue: Int(typeByte)) {
                     if type == .ipCIDR, !reservedV4 {
                         state.reserveCIDRv4(tierIndex: Int(tier.rawValue), additionalPrefixes: reserveHint)
                         reservedV4 = true

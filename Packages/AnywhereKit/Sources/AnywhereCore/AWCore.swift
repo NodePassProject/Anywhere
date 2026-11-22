@@ -86,7 +86,7 @@ package nonisolated enum AWCore {
             .localRequestDNSUDPServer: DNSUpstream.defaultUDPServer,
             .proxyDNSDoHURL: DNSUpstream.defaultDoHURL,
             .proxyDNSUDPServer: DNSUpstream.defaultUDPServer,
-            .proxyMode: ProxyMode.rule.rawValue,
+            .proxyMode: ProxyMode.routed.rawValue,
             .quicPolicy: QUICPolicy.automatic.rawValue,
             .remnawaveHWID: UUID().uuidString,
             .showVoyagerCard: true,
@@ -94,6 +94,7 @@ package nonisolated enum AWCore {
             .subscriptionDNSUDPServer: DNSUpstream.defaultUDPServer,
             .syntheticAddressExcludedDomainSuffixes: [String](),
             .trustedCertificateSHA256s: [String](),
+            .trustedNetworkProxyMode: ProxyMode.direct.rawValue,
             .trustedSSIDs: [String](),
         ])
         return environment
@@ -165,6 +166,7 @@ package nonisolated enum AWCore {
         case subscriptionDNSUDPServer
         case syntheticAddressExcludedDomainSuffixes
         case trustedCertificateSHA256s
+        case trustedNetworkProxyMode
         case trustedSSIDs
         case tunnelExcludeAPNs
         case tunnelExcludeCellularServices
@@ -324,7 +326,7 @@ package nonisolated enum AWCore {
 
     // Settings
     package static func getProxyMode() -> ProxyMode {
-        ProxyMode(rawValue: store.string(forKey: .proxyMode)!) ?? .rule
+        ProxyMode(rawValue: store.string(forKey: .proxyMode)!) ?? .routed
     }
     
     package static func setProxyMode(_ proxyMode: ProxyMode) {
@@ -666,6 +668,15 @@ package nonisolated enum AWCore {
         store.set(ssids, forKey: .trustedSSIDs)
     }
 
+    package static func getTrustedNetworkProxyMode() -> ProxyMode {
+        let proxyMode = ProxyMode(rawValue: store.string(forKey: .trustedNetworkProxyMode)!) ?? .direct
+        return [ProxyMode.direct, ProxyMode.strictDirect].contains(proxyMode) ? proxyMode : .direct
+    }
+
+    package static func setTrustedNetworkProxyMode(_ proxyMode: ProxyMode) {
+        store.set(proxyMode.rawValue, forKey: .trustedNetworkProxyMode)
+    }
+
     package static func getAlwaysTrustCellular() -> Bool {
         store.bool(forKey: .alwaysTrustCellular)
     }
@@ -783,6 +794,7 @@ package nonisolated enum AWCore {
             throw AnywhereError.store(.corrupted(.settings, detail: nil))
         }
         store.merge(Dictionary(uniqueKeysWithValues: Key.allCases.map { ($0.rawValue, values[$0.rawValue]) }))
+        migrateLegacySettings(store)
     }
 
     // MARK: - Legacy Migrations

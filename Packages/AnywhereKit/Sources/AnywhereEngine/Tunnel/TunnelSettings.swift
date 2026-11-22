@@ -9,7 +9,8 @@ import Foundation
 import AnywhereCore
 
 package nonisolated struct TunnelSettings: Equatable {
-    package var baseProxyMode: ProxyMode = .rule
+    package var baseProxyMode: ProxyMode = .routed
+    package var trustedNetworkProxyMode: ProxyMode = .direct
     package var trustedSSIDs: Set<String> = []
     package var alwaysTrustCellular = false
     package var alwaysUntrustCellular = false
@@ -28,6 +29,7 @@ package nonisolated struct TunnelSettings: Equatable {
     package static func load() -> TunnelSettings {
         TunnelSettings(
             baseProxyMode: AWCore.getProxyMode(),
+            trustedNetworkProxyMode: AWCore.getTrustedNetworkProxyMode(),
             trustedSSIDs: Set(AWCore.getTrustedSSIDs()),
             alwaysTrustCellular: AWCore.getAlwaysTrustCellular(),
             alwaysUntrustCellular: AWCore.getAlwaysUntrustCellular(),

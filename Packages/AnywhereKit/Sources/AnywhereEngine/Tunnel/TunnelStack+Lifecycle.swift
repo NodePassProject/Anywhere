@@ -33,8 +33,9 @@ extension TunnelStack {
         self.udpPlane = udpPlane
 
         var precompiledRouting: DomainRouter.CompiledRouting?
-        if Self.effectiveProxyMode(settings: TunnelSettings.load(), network: networkContext) == .rule {
-            precompiledRouting = await domainRouter.compileRoutingConfiguration()
+        let startingMode = Self.effectiveProxyMode(settings: TunnelSettings.load(), network: networkContext)
+        if let scope = Self.routingScope(for: startingMode) {
+            precompiledRouting = await domainRouter.compileRoutingConfiguration(scope: scope)
         }
 
         guard phase == .starting, epoch == startEpoch else {
@@ -313,7 +314,7 @@ extension TunnelStack {
             submitPlaneCommand(.revalidateQUIC)
         }
         if new.preventDNSLeak != old.preventDNSLeak {
-            connectionRouter.preventDNSLeak.store(new.preventDNSLeak, ordering: .relaxed)
+            connectionRouter.preventDNSLeak.store(skipsLocalIPRuleLookup, ordering: .relaxed)
         }
         if new.reflectionEnabled != old.reflectionEnabled {
             publishReflectionEnabled()
@@ -337,9 +338,9 @@ extension TunnelStack {
 
     private func handleRoutingChanged() async {
         guard phase == .running else { return }
-        guard proxyMode == .rule else { return }
-        let compiled = await domainRouter.compileRoutingConfiguration()
-        guard phase == .running, proxyMode == .rule else { return }
+        guard let scope = Self.routingScope(for: proxyMode) else { return }
+        let compiled = await domainRouter.compileRoutingConfiguration(scope: scope)
+        guard phase == .running, Self.routingScope(for: proxyMode) == scope else { return }
         domainRouter.install(compiled)
         connectionRouter.clearRejectMarks()
     }

@@ -6763,6 +6763,64 @@
         }
       }
     },
+    "Direct Mode" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الوضع المباشر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direct Mode"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modo directo"
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حالت مستقیم"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прямой режим"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doğrudan Mod"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chế độ trực tiếp"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直連模式"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直连模式"
+          }
+        }
+      }
+    },
     "Disable" : {
       "localizations" : {
         "ar" : {
@@ -9648,6 +9706,64 @@
         }
       }
     },
+    "Global" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عام"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Global"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Global"
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سراسری"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Глобальный"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Küresel"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toàn cục"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全局"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全局"
+          }
+        }
+      }
+    },
     "Global Mode" : {
       "localizations" : {
         "ar" : {
@@ -9692,13 +9808,13 @@
             "value" : "Chế độ toàn cục"
           }
         },
-        "zh-Hans" : {
+        "zh-HK" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "全局模式"
           }
         },
-        "zh-HK" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "全局模式"
@@ -16104,64 +16220,6 @@
         }
       }
     },
-    "Proxy Mode" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "وضع البروكسي"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Proxy Mode"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modo proxy"
-          }
-        },
-        "fa" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "حالت پروکسی"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Режим прокси"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Proxy Modu"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chế độ proxy"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "代理模式"
-          }
-        },
-        "zh-HK" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "代理模式"
-          }
-        }
-      }
-    },
     "Proxy Type" : {
       "localizations" : {
         "ar" : {
@@ -18555,6 +18613,122 @@
         }
       }
     },
+    "Routed" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "موجَّه"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Routed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enrutado"
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مسیریابی‌شده"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "По правилам"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yönlendirilmiş"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Định tuyến"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分流"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分流"
+          }
+        }
+      }
+    },
+    "Routed Mode" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الوضع الموجَّه"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Routed Mode"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modo enrutado"
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حالت مسیریابی‌شده"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Режим «По правилам»"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yönlendirilmiş Mod"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chế độ định tuyến"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分流模式"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分流模式"
+          }
+        }
+      }
+    },
     "Routing" : {
       "localizations" : {
         "ar" : {
@@ -19898,6 +20072,64 @@
         }
       }
     },
+    "Sets the mode Anywhere runs in." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يضبط الوضع الذي يعمل به Anywhere."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sets the mode Anywhere runs in."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Establece el modo en el que funciona Anywhere."
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حالتی را که Anywhere در آن کار می‌کند تنظیم می‌کند."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Устанавливает режим работы Anywhere."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anywhere’in çalışacağı modu ayarlar."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đặt chế độ hoạt động của Anywhere."
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定 Anywhere 的運作模式。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置 Anywhere 的运行模式。"
+          }
+        }
+      }
+    },
     "SHA-256 Fingerprint" : {
       "localizations" : {
         "ar" : {
@@ -20325,6 +20557,122 @@
     },
     "Stream Up" : {
       "shouldTranslate" : false
+    },
+    "Strict Direct" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مباشر صارم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strict Direct"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Directo estricto"
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مستقیم سخت‌گیرانه"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Строгий прямой"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Katı Doğrudan"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trực tiếp nghiêm ngặt"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "嚴格直連"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "严格直连"
+          }
+        }
+      }
+    },
+    "Strict Global" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عام صارم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strict Global"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Global estricto"
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سراسری سخت‌گیرانه"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Строгий глобальный"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Katı Küresel"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toàn cục nghiêm ngặt"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "嚴格全局"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "严格全局"
+          }
+        }
+      }
     },
     "Subscribe" : {
       "localizations" : {
@@ -20851,6 +21199,64 @@
         }
       }
     },
+    "Switched to %@ Mode." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم التبديل إلى وضع %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switched to %@ Mode."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiado al modo %@."
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "به حالت %@ تغییر یافت."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переключено на режим «%@»."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ moduna geçildi."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã chuyển sang chế độ %@."
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已切換至%@模式。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已切换到%@模式。"
+          }
+        }
+      }
+    },
     "Switched to %@." : {
       "localizations" : {
         "ar" : {
@@ -20909,176 +21315,118 @@
         }
       }
     },
-    "Switched to Global Mode." : {
+    "Switches between Routed Mode and Direct Mode." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تم التبديل إلى الوضع العام."
+            "value" : "يبدّل بين الوضع الموجَّه والوضع المباشر."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Switched to Global Mode."
+            "value" : "Switches between Routed Mode and Direct Mode."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cambiado a modo global."
+            "value" : "Cambia entre el modo enrutado y el modo directo."
           }
         },
         "fa" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "به حالت سراسری تغییر یافت."
+            "value" : "بین حالت مسیریابی‌شده و حالت مستقیم جابه‌جا می‌شود."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Переключено на глобальный режим."
+            "value" : "Переключает между режимом «По правилам» и прямым режимом."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Küresel Moda geçildi."
+            "value" : "Yönlendirilmiş Mod ile Doğrudan Mod arasında geçiş yapar."
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Đã chuyển sang chế độ toàn cục."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已切换到全局模式。"
+            "value" : "Chuyển giữa chế độ định tuyến và chế độ trực tiếp."
           }
         },
         "zh-HK" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已切換至全局模式。"
+            "value" : "在分流模式與直連模式之間切換。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在分流模式和直连模式之间切换。"
           }
         }
       }
     },
-    "Switched to Proxy Mode." : {
+    "Switches between Routed Mode and Global Mode." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تم التبديل إلى وضع البروكسي."
+            "value" : "يبدّل بين الوضع الموجَّه والوضع العام."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Switched to Proxy Mode."
+            "value" : "Switches between Routed Mode and Global Mode."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cambiado a modo proxy."
+            "value" : "Cambia entre el modo enrutado y el modo global."
           }
         },
         "fa" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "به حالت پروکسی تغییر یافت."
+            "value" : "بین حالت مسیریابی‌شده و حالت سراسری جابه‌جا می‌شود."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Переключено на режим прокси."
+            "value" : "Переключает между режимом «По правилам» и глобальным режимом."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Proxy Moduna geçildi."
+            "value" : "Yönlendirilmiş Mod ile Küresel Mod arasında geçiş yapar."
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Đã chuyển sang chế độ proxy."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已切换到代理模式。"
+            "value" : "Chuyển giữa chế độ định tuyến và chế độ toàn cục."
           }
         },
         "zh-HK" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已切換至代理模式。"
-          }
-        }
-      }
-    },
-    "Switches between Proxy Mode and Global Mode." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يبدّل بين وضع البروكسي والوضع العام."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Switches between Proxy Mode and Global Mode."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambia entre el modo proxy y el modo global."
-          }
-        },
-        "fa" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "بین حالت پروکسی و حالت سراسری جابه‌جا می‌شود."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Переключает между режимом прокси и глобальным режимом."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Proxy Modu ile Küresel Mod arasında geçiş yapar."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chuyển giữa chế độ proxy và chế độ toàn cục."
+            "value" : "在分流模式與全局模式之間切換。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在代理模式和全局模式之间切换。"
-          }
-        },
-        "zh-HK" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在代理模式與全局模式之間切換。"
+            "value" : "在分流模式和全局模式之间切换。"
           }
         }
       }
@@ -21546,6 +21894,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "代理鏈「%@」無法使用，因為其中一個代理已不存在。"
+          }
+        }
+      }
+    },
+    "The mode Anywhere switches to on trusted networks." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الوضع الذي ينتقل إليه Anywhere على الشبكات الموثوقة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The mode Anywhere switches to on trusted networks."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modo al que cambia Anywhere en redes de confianza."
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حالتی که Anywhere در شبکه‌های مورد اعتماد به آن تغییر می‌کند."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Режим, на который Anywhere переключается в доверенных сетях."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anywhere’in güvenilir ağlarda geçtiği mod."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chế độ mà Anywhere chuyển sang khi ở mạng tin cậy."
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "處於受信任的網絡時，Anywhere 切換至的模式。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "处于受信任的网络时，Anywhere 切换到的模式。"
           }
         }
       }
@@ -24548,176 +24954,176 @@
     "WebSocket" : {
       "shouldTranslate" : false
     },
-    "When connected to a trusted SSID, enable Direct Mode." : {
+    "When connected to a trusted SSID, switch to the mode for trusted networks." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "عند الاتصال بشبكة SSID موثوقة، يتم تفعيل الوضع المباشر."
+            "value" : "عند الاتصال بشبكة SSID موثوقة، يتم التبديل إلى وضع الشبكات الموثوقة."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "When connected to a trusted SSID, enable Direct Mode."
+            "value" : "When connected to a trusted SSID, switch to the mode for trusted networks."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cuando se conecta a un SSID de confianza, se activa el Modo directo."
+            "value" : "Cuando se conecta a un SSID de confianza, se cambia al modo para redes de confianza."
           }
         },
         "fa" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "هنگام اتصال به یک SSID مورد اعتماد، حالت مستقیم فعال می‌شود."
+            "value" : "هنگام اتصال به یک SSID مورد اعتماد، به حالت شبکه‌های مورد اعتماد تغییر می‌کند."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "При подключении к доверенному SSID включается Прямой режим."
+            "value" : "При подключении к доверенному SSID включается режим для доверенных сетей."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Güvenilir bir SSID’ye bağlanıldığında Doğrudan Mod etkinleştirilir."
+            "value" : "Güvenilir bir SSID’ye bağlanıldığında güvenilir ağlar için seçilen moda geçilir."
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Khi kết nối với SSID tin cậy, bật Chế độ trực tiếp."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "连接到受信任的 SSID 时，启用直连模式。"
+            "value" : "Khi kết nối với SSID tin cậy, chuyển sang chế độ dành cho mạng tin cậy."
           }
         },
         "zh-HK" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "連接受信任的 SSID 時，啟用直連模式。"
+            "value" : "連接受信任的 SSID 時，切換至受信任網絡的模式。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接到受信任的 SSID 时，切换到受信任网络的模式。"
           }
         }
       }
     },
-    "When using cellular data, enable Direct Mode." : {
+    "When using cellular data, switch to Global Mode." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "عند استخدام البيانات الخلوية، يتم تفعيل الوضع المباشر."
+            "value" : "عند استخدام البيانات الخلوية، يتم التبديل إلى الوضع العام."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "When using cellular data, enable Direct Mode."
+            "value" : "When using cellular data, switch to Global Mode."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cuando se usan datos móviles, se activa el Modo directo."
+            "value" : "Cuando se usan datos móviles, se cambia al modo global."
           }
         },
         "fa" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "هنگام استفاده از داده تلفن همراه، حالت مستقیم فعال می‌شود."
+            "value" : "هنگام استفاده از داده تلفن همراه، به حالت سراسری تغییر می‌کند."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "При использовании сотовых данных включается Прямой режим."
+            "value" : "При использовании сотовых данных включается глобальный режим."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hücresel veri kullanılırken Doğrudan Mod etkinleştirilir."
+            "value" : "Hücresel veri kullanılırken Küresel Moda geçilir."
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Khi sử dụng dữ liệu di động, bật Chế độ trực tiếp."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用蜂窝数据时，启用直连模式。"
+            "value" : "Khi sử dụng dữ liệu di động, chuyển sang chế độ toàn cục."
           }
         },
         "zh-HK" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用流動數據時，啟用直連模式。"
+            "value" : "使用流動數據時，切換至全局模式。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用蜂窝数据时，切换到全局模式。"
           }
         }
       }
     },
-    "When using cellular data, enable Global Mode." : {
+    "When using cellular data, switch to the mode for trusted networks." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "عند استخدام البيانات الخلوية، يتم تفعيل الوضع العام."
+            "value" : "عند استخدام البيانات الخلوية، يتم التبديل إلى وضع الشبكات الموثوقة."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "When using cellular data, enable Global Mode."
+            "value" : "When using cellular data, switch to the mode for trusted networks."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cuando se usan datos móviles, se activa el Modo global."
+            "value" : "Cuando se usan datos móviles, se cambia al modo para redes de confianza."
           }
         },
         "fa" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "هنگام استفاده از داده تلفن همراه، حالت سراسری فعال می‌شود."
+            "value" : "هنگام استفاده از داده تلفن همراه، به حالت شبکه‌های مورد اعتماد تغییر می‌کند."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "При использовании сотовых данных включается Глобальный режим."
+            "value" : "При использовании сотовых данных включается режим для доверенных сетей."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hücresel veri kullanılırken Küresel Mod etkinleştirilir."
+            "value" : "Hücresel veri kullanılırken güvenilir ağlar için seçilen moda geçilir."
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Khi sử dụng dữ liệu di động, bật Chế độ toàn cục."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用蜂窝数据时，启用全局模式。"
+            "value" : "Khi sử dụng dữ liệu di động, chuyển sang chế độ dành cho mạng tin cậy."
           }
         },
         "zh-HK" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用流動數據時，啟用全局模式。"
+            "value" : "使用流動數據時，切換至受信任網絡的模式。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用蜂窝数据时，切换到受信任网络的模式。"
           }
         }
       }

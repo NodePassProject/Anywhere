@@ -49,7 +49,7 @@ struct AnywhereAppShortcuts: AppShortcutsProvider {
                 "Switch \(.applicationName) mode"
             ],
             shortTitle: "Set Mode",
-            systemImageName: "arrow.triangle.branch"
+            systemImageName: "arrow.trianglehead.branch"
         )
         AppShortcut(
             intent: RefreshSubscriptionIntent(),

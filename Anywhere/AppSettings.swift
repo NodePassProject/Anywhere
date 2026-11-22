@@ -90,9 +90,11 @@ final class AppSettings {
         }
     }
     
-    var isGlobalMode: Bool {
-        get { proxyMode == .global }
-        set { proxyMode = newValue ? .global : .rule }
+    var trustedNetworkProxyMode: ProxyMode {
+        didSet {
+            AWCore.setTrustedNetworkProxyMode(trustedNetworkProxyMode)
+            AWNotificationCenter.post(.tunnelSettings)
+        }
     }
 
     var tunnelExcludedRoutes: [String] {
@@ -360,6 +362,7 @@ final class AppSettings {
         quicPolicy = AWCore.getQUICPolicy()
         reflectionEnabled = AWCore.getReflectionEnabled()
         syntheticAddressExcludedDomainSuffixes = AWCore.getSyntheticAddressExcludedDomainSuffixes()
+        trustedNetworkProxyMode = AWCore.getTrustedNetworkProxyMode()
         trustedSSIDs = AWCore.getTrustedSSIDs()
         tunnelExcludedRoutes = AWCore.getTunnelExcludedRoutes()
         tunnelIncludedRoutes = AWCore.getTunnelIncludedRoutes()

@@ -35,15 +35,25 @@ struct TrustedNetworkView: View {
             @Bindable var settings = settings
             Form {
                 Section {
+                    Picker("Mode", selection: $settings.trustedNetworkProxyMode) {
+                        ForEach([ProxyMode.direct, ProxyMode.strictDirect], id: \.self) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                } footer: {
+                    Text("The mode Anywhere switches to on trusted networks.")
+                }
+
+                Section {
                     Toggle("Always Trust Cellular", isOn: $settings.alwaysTrustCellular)
                 } footer: {
-                    Text("When using cellular data, enable Direct Mode.")
+                    Text("When using cellular data, switch to the mode for trusted networks.")
                 }
                 
                 Section {
                     Toggle("Always Untrust Cellular", isOn: $settings.alwaysUntrustCellular)
                 } footer: {
-                    Text("When using cellular data, enable Global Mode.")
+                    Text("When using cellular data, switch to Global Mode.")
                 }
                 
                 Section {
@@ -83,7 +93,7 @@ struct TrustedNetworkView: View {
                 } header: {
                     Text("Trusted SSIDs")
                 } footer: {
-                    Text("When connected to a trusted SSID, enable Direct Mode.")
+                    Text("When connected to a trusted SSID, switch to the mode for trusted networks.")
                 }
             }
             .navigationTitle("Trusted Network")

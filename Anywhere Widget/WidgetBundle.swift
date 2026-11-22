@@ -13,6 +13,7 @@ import AnywhereCore
 struct AnywhereWidgetBundle: WidgetBundle {
     var body: some Widget {
         VPNToggleControl()
-        ModeToggleControl()
+        GlobalModeToggleControl()
+        DirectModeToggleControl()
     }
 }

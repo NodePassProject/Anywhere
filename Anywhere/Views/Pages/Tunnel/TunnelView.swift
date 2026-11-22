@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import WidgetKit
 import AnywhereCore
 import AnywhereData
 
@@ -40,6 +41,24 @@ struct TunnelView: View {
                         DNSSettingsView()
                     } label: {
                         TextWithColorfulIcon(title: "DNS", systemName: "rectangle.and.text.magnifyingglass", foregroundStyle: .white, backgroundStyle: .blue.gradient)
+                    }
+                }
+
+                Section {
+                    Picker(selection: $appSettings.proxyMode) {
+                        ForEach(ProxyMode.allCases, id: \.self) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    } label: {
+                        TextWithColorfulIcon(title: "Mode", systemName: "gearshape.2.fill", foregroundStyle: .white, backgroundStyle: .purple.gradient)
+                    }
+                    .onChange(of: appSettings.proxyMode) {
+                        ControlCenter.shared.reloadControls(ofKind: "com.argsment.Anywhere.Widget.GlobalModeToggle")
+                        ControlCenter.shared.reloadControls(ofKind: "com.argsment.Anywhere.Widget.DirectModeToggle")
+                    }
+                } footer: {
+                    if let summary = appSettings.proxyMode.summary {
+                        Text(summary)
                     }
                 }
             }

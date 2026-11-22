@@ -213,7 +213,7 @@ package actor TunnelStack {
 
     package var settings = TunnelSettings()
 
-    package var proxyMode: ProxyMode = .rule
+    package var proxyMode: ProxyMode = .routed
 
     package var networkContext = NetworkContext()
 
@@ -388,9 +388,9 @@ package actor TunnelStack {
             configuration: configuration,
             configurationID: configuration?.id,
             defaultRouteTarget: defaultRouteTarget,
-            blockUDP: settings.blockUDP,
-            quicPolicy: settings.quicPolicy,
-            blockWebRTC: settings.blockWebRTC,
+            blockUDP: proxyMode.appliesMITMAndPurify && settings.blockUDP,
+            quicPolicy: proxyMode.appliesMITMAndPurify ? settings.quicPolicy : .unblocked,
+            blockWebRTC: proxyMode.appliesMITMAndPurify && settings.blockWebRTC,
             mitmEnabled: mitmEnabled,
             interceptExemptDNSServers: settings.interceptExemptDNSServers,
             syntheticAddressExcludedDomains: DomainSuffixSet(settings.syntheticAddressExcludedDomainSuffixes)
@@ -520,10 +520,10 @@ package actor TunnelStack {
     ) {
         settings = TunnelSettings.load()
         DNSHosts.shared.invalidate()
-        connectionRouter.preventDNSLeak.store(settings.preventDNSLeak, ordering: .relaxed)
         proxyMode = Self.effectiveProxyMode(settings: settings, network: networkContext)
+        connectionRouter.preventDNSLeak.store(skipsLocalIPRuleLookup, ordering: .relaxed)
 
-        defaultRouteTarget = proxyMode == .direct ? .direct : .proxy(configuration.id)
+        defaultRouteTarget = proxyMode.sendsDirectly ? .direct : .proxy(configuration.id)
         requestLog.setDefaultRouteTarget(defaultRouteTarget)
 
         loadMITMSetting()
@@ -535,11 +535,11 @@ package actor TunnelStack {
         publishGatewayEnabled()
         publishOutboundRoutingContext(configuration: configuration)
 
-        if proxyMode == .rule {
-            if let precompiledRouting {
+        if let scope = Self.routingScope(for: proxyMode) {
+            if let precompiledRouting, precompiledRouting.scope == scope {
                 domainRouter.install(precompiledRouting)
             } else {
-                domainRouter.loadRoutingConfiguration()
+                domainRouter.loadRoutingConfiguration(scope: scope)
             }
         } else {
             domainRouter.reset()
@@ -548,10 +548,10 @@ package actor TunnelStack {
 
     package static func effectiveProxyMode(settings: TunnelSettings, network: NetworkContext) -> ProxyMode {
         if network.isWiFi, let ssid = network.ssid, settings.trustedSSIDs.contains(ssid) {
-            return .direct
+            return settings.trustedNetworkProxyMode
         }
         if network.isCellular, settings.alwaysTrustCellular {
-            return .direct
+            return settings.trustedNetworkProxyMode
         }
         if network.isCellular, settings.alwaysUntrustCellular {
             return .global
@@ -559,12 +559,25 @@ package actor TunnelStack {
         return settings.baseProxyMode
     }
 
+    package static func routingScope(for mode: ProxyMode) -> DomainRouter.Scope? {
+        switch mode {
+        case .routed: .allRules
+        case .global, .direct: .adBlockOnly
+        case .strictGlobal, .strictDirect: nil
+        }
+    }
+
+    package var skipsLocalIPRuleLookup: Bool {
+        proxyMode.appliesMITMAndPurify ? settings.preventDNSLeak : true
+    }
+
     package func computeEffectiveProxyMode() -> ProxyMode {
         Self.effectiveProxyMode(settings: settings, network: networkContext)
     }
 
     package func loadMITMSetting() {
-        guard let data = AWCore.getMITMData(),
+        guard proxyMode.appliesMITMAndPurify,
+              let data = AWCore.getMITMData(),
               let snapshot = MITMBinaryReader.decode(data),
               snapshot.enabled else {
             _mitmEnabled.store(false, ordering: .relaxed)

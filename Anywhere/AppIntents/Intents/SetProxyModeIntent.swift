@@ -13,7 +13,7 @@ import AnywhereData
 struct SetProxyModeIntent: AppIntent {
     static let title: LocalizedStringResource = "Set Mode"
     static let description = IntentDescription(
-        "Switches between Proxy Mode and Global Mode."
+        "Sets the mode Anywhere runs in."
     )
 
     static var parameterSummary: some ParameterSummary {
@@ -28,11 +28,6 @@ struct SetProxyModeIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         settings.proxyMode = mode.proxyMode
-        switch mode {
-        case .rule:
-            return .result(dialog: "Switched to Proxy Mode.")
-        case .global:
-            return .result(dialog: "Switched to Global Mode.")
-        }
+        return .result(dialog: "Switched to \(mode.proxyMode.title) Mode.")
     }
 }

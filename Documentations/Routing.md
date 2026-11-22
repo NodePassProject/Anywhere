@@ -29,10 +29,12 @@ authoring, the `.arrs` import format, and the exact matching semantics.
 
 ## How it works
 
-Routing rules apply only in **Rule** mode. In **Global** mode every connection
-takes the default route and the rule tables are not even loaded; in **Direct**
-mode everything bypasses the proxy. The **default route** is the selected
-chain, else the selected configuration, else the tunnel's active
+Routing rules apply only in **Routed** mode. In **Global** mode every
+connection takes the default route, and in **Direct** mode everything bypasses
+the proxy; both still honor MITM and Purify, so only the ad-block rule set is
+loaded. **Strict Global** and **Strict Direct** are their untouched
+counterparts: no rule tables, no MITM, no Purify. The **default route** is the
+selected chain, else the selected configuration, else the tunnel's active
 configuration.
 
 Whenever routing configuration changes, the app compiles assignments, custom
@@ -406,8 +408,9 @@ deeper suffix wins within the tier regardless of set order.
 
 ## Behavior reference
 
-- **Rule mode only.** Global mode routes everything through the default
-  target without consulting rules; Direct mode bypasses the proxy entirely.
+- **Routed mode only.** Global and Strict Global modes route everything
+  through the default target without consulting rules; Direct and Strict
+  Direct modes bypass the proxy entirely.
 - **Domain rules win.** A connection with a known host (synthetic-address DNS
   or sniffed SNI) is classified by suffix/keyword rules; CIDR rules apply to
   literal-IP traffic and, unless Prevent DNS Leak is on, to unmatched domains

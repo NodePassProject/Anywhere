@@ -1,5 +1,5 @@
 //
-//  ModeToggleControl.swift
+//  GlobalModeToggleControl.swift
 //  Anywhere
 //
 //  Created by NodePassProject on 6/26/26.
@@ -10,29 +10,31 @@ import SwiftUI
 import WidgetKit
 import AnywhereCore
 
-struct ModeToggleControl: ControlWidget {
+struct GlobalModeToggleControl: ControlWidget {
+    nonisolated static let kind = "com.argsment.Anywhere.Widget.GlobalModeToggle"
+
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(
-            kind: "com.argsment.Anywhere.Widget.ModeToggle",
-            provider: ProxyModeProvider()
+            kind: Self.kind,
+            provider: GlobalModeProvider()
         ) { isGlobal in
             ControlWidgetToggle(
                 "Mode",
                 isOn: isGlobal,
-                action: SwitchModeIntent()
+                action: SwitchGlobalModeIntent()
             ) { isGlobal in
                 Label(
-                    isGlobal ? "Global Mode" : "Proxy Mode",
-                    image: isGlobal ? "anywhere.global" : "anywhere.proxy"
+                    isGlobal ? "Global Mode" : "Routed Mode",
+                    systemImage: (isGlobal ? ProxyMode.global : .routed).symbol
                 )
             }
         }
-        .displayName("Switch Mode")
-        .description("Switches between Proxy Mode and Global Mode.")
+        .displayName("Global Mode")
+        .description("Switches between Routed Mode and Global Mode.")
     }
 }
 
-struct ProxyModeProvider: ControlValueProvider {
+struct GlobalModeProvider: ControlValueProvider {
     var previewValue: Bool { false }
 
     func currentValue() async throws -> Bool {
@@ -40,7 +42,7 @@ struct ProxyModeProvider: ControlValueProvider {
     }
 }
 
-struct SwitchModeIntent: SetValueIntent {
+struct SwitchGlobalModeIntent: SetValueIntent {
     static let title: LocalizedStringResource = "Switch Mode"
     static let isDiscoverable = false
 
@@ -48,8 +50,9 @@ struct SwitchModeIntent: SetValueIntent {
     var value: Bool
 
     func perform() async throws -> some IntentResult {
-        AWCore.setProxyMode(value ? .global : .rule)
+        AWCore.setProxyMode(value ? .global : .routed)
         AWNotificationCenter.post(.tunnelSettings)
+        ControlCenter.shared.reloadControls(ofKind: DirectModeToggleControl.kind)
         return .result()
     }
 }

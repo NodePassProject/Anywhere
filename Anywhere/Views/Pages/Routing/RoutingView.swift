@@ -7,7 +7,6 @@
 
 import SwiftUI
 import UniformTypeIdentifiers
-import WidgetKit
 import AnywhereCore
 import AnywhereData
 
@@ -35,15 +34,6 @@ struct RoutingView: View {
         NavigationStack {
             List {
                 Section {
-                    Toggle(isOn: Binding(
-                        get: { appSettings.isGlobalMode },
-                        set: {
-                            appSettings.isGlobalMode = $0
-                            ControlCenter.shared.reloadControls(ofKind: "com.argsment.Anywhere.Widget.VPNToggle")
-                        }
-                    )) {
-                        TextWithColorfulIcon(title: "Global Mode", systemName: "arrow.triangle.merge", foregroundStyle: .white, backgroundStyle: .orange.gradient)
-                    }
                     Picker(selection: Binding(
                         get: { routingRuleSetStore.bypassCountryCode },
                         set: { operations.routingRuleSets.setBypassCountryCode($0) }
@@ -55,7 +45,6 @@ struct RoutingView: View {
                     } label: {
                         TextWithColorfulIcon(title: "Country Bypass", systemName: "globe.americas.fill", foregroundStyle: .white, backgroundStyle: .blue.gradient)
                     }
-                    .disabled(appSettings.isGlobalMode)
                 }
                 Section {
                     ForEach(routingRuleSetStore.builtInServiceRuleSets) { ruleSet in
@@ -64,7 +53,6 @@ struct RoutingView: View {
                         }
                     }
                 }
-                .disabled(appSettings.isGlobalMode)
                 if !routingRuleSetStore.customRuleSets.isEmpty {
                     Section {
                         ForEach(routingRuleSetStore.customRuleSets) { customRuleSet in
@@ -77,7 +65,6 @@ struct RoutingView: View {
                             operations.routingRuleSets.moveCustomRuleSets(fromOffsets: source, toOffset: destination)
                         }
                     }
-                    .disabled(appSettings.isGlobalMode)
                 }
             }
             .listRowSpacing(8)
