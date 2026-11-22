@@ -10,6 +10,7 @@ import Security
 
 package protocol MITMCertificateStorage: Sendable {
     func generatePrivateKey() throws -> SecKey
+    func writePrivateKey(_ key: SecKey) throws
     func readPrivateKey() throws -> SecKey
     func deletePrivateKey()
     func writeCertificate(_ data: Data) throws

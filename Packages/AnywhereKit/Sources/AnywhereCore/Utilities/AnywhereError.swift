@@ -34,6 +34,9 @@ package nonisolated enum AnywhereError: Error {
         case publicKeyExportFailed
         case invalidPublicKey
         case asn1ParseFailed(detail: String)
+        case importFailed(status: OSStatus)
+        case incorrectPassword
+        case unusableAuthority(detail: String)
     }
     
     // MARK: Diagnostics
@@ -544,6 +547,9 @@ nonisolated extension AnywhereError.Certificate {
         case .publicKeyExportFailed: "public key export failed"
         case .invalidPublicKey: "invalid public key"
         case .asn1ParseFailed(let detail): "ASN.1 parse failed: \(detail)"
+        case .importFailed(let status): "certificate import failed (OSStatus \(status))"
+        case .incorrectPassword: "incorrect certificate password"
+        case .unusableAuthority(let detail): "certificate cannot be used as a certificate authority: \(detail)"
         }
     }
 }

@@ -34,8 +34,10 @@ package nonisolated enum X509Builder {
             try encodeSubjectKeyIdentifier(spki: spki),
         ])
 
+        let scheme = SignatureScheme(privateKey: privateKey)
         let tbs = encodeTBSCertificate(
             serial: normalizeSerial(serial),
+            signatureAlgorithm: scheme.algorithmIdentifier,
             issuer: subject,
             validity: encodeValidity(notBefore: notBefore, notAfter: notAfter),
             subject: subject,
@@ -43,8 +45,8 @@ package nonisolated enum X509Builder {
             extensions: extensions
         )
 
-        let signature = try sign(privateKey: privateKey, data: tbs)
-        return encodeCertificate(tbs: tbs, signature: signature)
+        let signature = try sign(privateKey: privateKey, scheme: scheme, data: tbs)
+        return encodeCertificate(tbs: tbs, signatureAlgorithm: scheme.algorithmIdentifier, signature: signature)
     }
 
     package static func buildLeafCertificate(
@@ -68,17 +70,22 @@ package nonisolated enum X509Builder {
         let subject = encodeName(commonName: cnHostname, organization: "Anywhere")
         let validity = encodeValidity(notBefore: notBefore, notAfter: notAfter)
 
-        let extensions = encodeExtensions([
+        var extensionList = [
             encodeBasicConstraintsLeaf(),
             encodeKeyUsage(keyCertSign: false, cRLSign: false, digitalSignature: true),
             encodeExtendedKeyUsageServerAuth(),
             try encodeSubjectKeyIdentifier(spki: leafSPKI),
-            encodeAuthorityKeyIdentifier(keyIdentifier: caComponents.subjectKeyIdentifier),
-            encodeSubjectAltName(hostname: hostname),
-        ])
+        ]
+        if let keyIdentifier = caComponents.subjectKeyIdentifier {
+            extensionList.append(encodeAuthorityKeyIdentifier(keyIdentifier: keyIdentifier))
+        }
+        extensionList.append(encodeSubjectAltName(hostname: hostname))
+        let extensions = encodeExtensions(extensionList)
 
+        let scheme = SignatureScheme(privateKey: caPrivateKey)
         let tbs = encodeTBSCertificate(
             serial: normalizeSerial(serial),
+            signatureAlgorithm: scheme.algorithmIdentifier,
             issuer: caComponents.subjectDN,
             validity: validity,
             subject: subject,
@@ -86,8 +93,8 @@ package nonisolated enum X509Builder {
             extensions: extensions
         )
 
-        let signature = try sign(privateKey: caPrivateKey, data: tbs)
-        return encodeCertificate(tbs: tbs, signature: signature)
+        let signature = try sign(privateKey: caPrivateKey, scheme: scheme, data: tbs)
+        return encodeCertificate(tbs: tbs, signatureAlgorithm: scheme.algorithmIdentifier, signature: signature)
     }
 
     package static func buildSigningCertificate(
@@ -106,15 +113,20 @@ package nonisolated enum X509Builder {
         let caComponents = try parseCAComponents(certificateDER: caCertificateDER)
         let subject = encodeName(commonName: commonName, organization: "Anywhere")
 
-        let extensions = encodeExtensions([
+        var extensionList = [
             encodeBasicConstraintsLeaf(),
             encodeKeyUsage(keyCertSign: false, cRLSign: false, digitalSignature: true),
             try encodeSubjectKeyIdentifier(spki: spki),
-            encodeAuthorityKeyIdentifier(keyIdentifier: caComponents.subjectKeyIdentifier),
-        ])
+        ]
+        if let keyIdentifier = caComponents.subjectKeyIdentifier {
+            extensionList.append(encodeAuthorityKeyIdentifier(keyIdentifier: keyIdentifier))
+        }
+        let extensions = encodeExtensions(extensionList)
 
+        let scheme = SignatureScheme(privateKey: caPrivateKey)
         let tbs = encodeTBSCertificate(
             serial: normalizeSerial(serial),
+            signatureAlgorithm: scheme.algorithmIdentifier,
             issuer: caComponents.subjectDN,
             validity: encodeValidity(notBefore: notBefore, notAfter: notAfter),
             subject: subject,
@@ -122,8 +134,8 @@ package nonisolated enum X509Builder {
             extensions: extensions
         )
 
-        let signature = try sign(privateKey: caPrivateKey, data: tbs)
-        return encodeCertificate(tbs: tbs, signature: signature)
+        let signature = try sign(privateKey: caPrivateKey, scheme: scheme, data: tbs)
+        return encodeCertificate(tbs: tbs, signatureAlgorithm: scheme.algorithmIdentifier, signature: signature)
     }
 
     // MARK: - CMS Profile Signing
@@ -146,7 +158,8 @@ package nonisolated enum X509Builder {
         )
         let attributes = derSortedSetOf([contentTypeAttr, messageDigestAttr])
 
-        let signature = try sign(privateKey: signerPrivateKey, data: ASN1.set(attributes))
+        let scheme = SignatureScheme(privateKey: signerPrivateKey)
+        let signature = try sign(privateKey: signerPrivateKey, scheme: scheme, data: ASN1.set(attributes))
         let signedAttrs = ASN1.contextSpecific(tag: 0, constructed: true, content: attributes)
 
         var signerInfo = Data()
@@ -154,7 +167,7 @@ package nonisolated enum X509Builder {
         signerInfo.append(ASN1.sequence(issuer + serial))
         signerInfo.append(digestAlgorithm)
         signerInfo.append(signedAttrs)
-        signerInfo.append(algorithmECDSAWithSHA256)
+        signerInfo.append(scheme.algorithmIdentifier)
         signerInfo.append(ASN1.octetString(signature))
 
         let eContent = ASN1.contextSpecific(tag: 0, constructed: true, content: ASN1.octetString(profileData))
@@ -486,16 +499,38 @@ package nonisolated enum X509Builder {
         return encodeExtension(oid: ASN1OID.authorityKeyIdentifier, critical: false, value: value)
     }
 
-    // MARK: - Algorithm Identifier
+    // MARK: - Signature Scheme
 
-    private static let algorithmECDSAWithSHA256: Data = {
-        ASN1.sequence(ASN1OID.ecdsaWithSHA256)
-    }()
+    private enum SignatureScheme {
+        case ecdsaSHA256
+        case rsaSHA256
+
+        init(privateKey: SecKey) {
+            let attributes = SecKeyCopyAttributes(privateKey) as? [String: Any]
+            let keyType = attributes?[kSecAttrKeyType as String] as? String
+            self = keyType == (kSecAttrKeyTypeRSA as String) ? .rsaSHA256 : .ecdsaSHA256
+        }
+
+        var algorithmIdentifier: Data {
+            switch self {
+            case .ecdsaSHA256: ASN1.sequence(ASN1OID.ecdsaWithSHA256)
+            case .rsaSHA256: ASN1.sequence(ASN1OID.sha256WithRSAEncryption + ASN1.null)
+            }
+        }
+
+        var keyAlgorithm: SecKeyAlgorithm {
+            switch self {
+            case .ecdsaSHA256: .ecdsaSignatureMessageX962SHA256
+            case .rsaSHA256: .rsaSignatureMessagePKCS1v15SHA256
+            }
+        }
+    }
 
     // MARK: - TBSCertificate
 
     private static func encodeTBSCertificate(
         serial: Data,
+        signatureAlgorithm: Data,
         issuer: Data,
         validity: Data,
         subject: Data,
@@ -507,7 +542,7 @@ package nonisolated enum X509Builder {
         let versionWrapped = ASN1.contextSpecific(tag: 0, constructed: true, content: versionInner)
         tbs.append(versionWrapped)
         tbs.append(ASN1.rawInteger(serial))
-        tbs.append(algorithmECDSAWithSHA256)
+        tbs.append(signatureAlgorithm)
         tbs.append(issuer)
         tbs.append(validity)
         tbs.append(subject)
@@ -519,20 +554,19 @@ package nonisolated enum X509Builder {
 
     // MARK: - Outer Certificate
 
-    private static func encodeCertificate(tbs: Data, signature: Data) -> Data {
+    private static func encodeCertificate(tbs: Data, signatureAlgorithm: Data, signature: Data) -> Data {
         var inner = Data()
         inner.append(tbs)
-        inner.append(algorithmECDSAWithSHA256)
+        inner.append(signatureAlgorithm)
         inner.append(ASN1.bitString(unusedBits: 0, content: signature))
         return ASN1.sequence(inner)
     }
 
     // MARK: - Signing
 
-    private static func sign(privateKey: SecKey, data: Data) throws -> Data {
+    private static func sign(privateKey: SecKey, scheme: SignatureScheme, data: Data) throws -> Data {
         var error: Unmanaged<CFError>?
-        let algorithm: SecKeyAlgorithm = .ecdsaSignatureMessageX962SHA256
-        guard let signature = SecKeyCreateSignature(privateKey, algorithm, data as CFData, &error) as Data? else {
+        guard let signature = SecKeyCreateSignature(privateKey, scheme.keyAlgorithm, data as CFData, &error) as Data? else {
             let cfError = error?.takeRetainedValue()
             throw AnywhereError.certificate(.signingFailed(detail: cfError.flatMap { CFErrorCopyDescription($0) as String? } ?? "unknown"))
         }
@@ -543,7 +577,7 @@ package nonisolated enum X509Builder {
 
     private struct CAComponents {
         let subjectDN: Data
-        let subjectKeyIdentifier: Data
+        let subjectKeyIdentifier: Data?
     }
 
     private static func parseCAComponents(certificateDER: Data) throws -> CAComponents {
@@ -559,12 +593,18 @@ package nonisolated enum X509Builder {
         try tbsParser.skipNext()
         let subjectDN = try tbsParser.readNextWithHeader(expectedTag: 0x30)
         try tbsParser.skipNext()
-        let extensionsBlob = try tbsParser.readExplicitContextSpecific(tag: 3)
-        let keyIdentifier = try extractSKIFromExtensions(extensionsBlob)
+        var keyIdentifier: Data?
+        while !tbsParser.isAtEnd {
+            guard try tbsParser.peekTag() == 0xA3 else {
+                try tbsParser.skipNext()
+                continue
+            }
+            keyIdentifier = try extractSKIFromExtensions(try tbsParser.readExplicitContextSpecific(tag: 3))
+        }
         return CAComponents(subjectDN: subjectDN, subjectKeyIdentifier: keyIdentifier)
     }
 
-    private static func extractSKIFromExtensions(_ blob: Data) throws -> Data {
+    private static func extractSKIFromExtensions(_ blob: Data) throws -> Data? {
         var parser = ASN1Parser(data: blob)
         let sequence = try parser.readSequence()
         var sequenceParser = ASN1Parser(data: sequence)
@@ -584,7 +624,7 @@ package nonisolated enum X509Builder {
                 return try ASN1Parser.contentOf(identifier)
             }
         }
-        throw AnywhereError.certificate(.asn1ParseFailed(detail: "CA cert missing SubjectKeyIdentifier"))
+        return nil
     }
 
     private static func extractSubjectPublicKey(spki: Data) throws -> Data {
@@ -665,6 +705,8 @@ nonisolated private enum ASN1 {
         emit(tag: 0x02, content: content)
     }
 
+    static let null = Data([0x05, 0x00])
+
     static func boolean(_ value: Bool) -> Data {
         emit(tag: 0x01, content: Data([value ? 0xFF : 0x00]))
     }
@@ -730,6 +772,7 @@ nonisolated private enum ASN1OID {
     static let ecPublicKey = Data([0x06, 0x07, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x02, 0x01])
     static let prime256v1  = Data([0x06, 0x08, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x03, 0x01, 0x07])
     static let ecdsaWithSHA256 = Data([0x06, 0x08, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x04, 0x03, 0x02])
+    static let sha256WithRSAEncryption = Data([0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x0B])
     static let serverAuth  = Data([0x06, 0x08, 0x2B, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x01])
 
     static let data             = Data([0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x07, 0x01])

@@ -81,47 +81,107 @@ package nonisolated final class MITMCertificateStore: Sendable {
         cachedCA.withLock { cache in deleteUnlocked(&cache) }
     }
 
+    // MARK: - Import
+
+    @discardableResult
+    package func importCA(pkcs12: Data, password: String) throws -> CA {
+        let imported = try decodePKCS12(pkcs12, password: password)
+        do {
+            try evaluateTestLeaf(ca: imported, anchoredToCA: true)
+        } catch {
+            throw AnywhereError.certificate(.unusableAuthority(detail: AnywhereError.describe(error)))
+        }
+        return try cachedCA.withLock { cache in
+            deleteUnlocked(&cache)
+            do {
+                try writePrivateKeyUnlocked(imported.privateKey)
+                try writeCertificateUnlocked(imported.certificateDER)
+                return try loadCAUnlocked()
+            } catch {
+                deleteUnlocked(&cache)
+                throw error
+            }
+        }
+    }
+
+    private func decodePKCS12(_ data: Data, password: String) throws -> CA {
+        let options: [String: Any] = [
+            kSecImportExportPassphrase as String: password,
+            kSecImportToMemoryOnly as String: true,
+        ]
+        var result: CFArray?
+        let status = SecPKCS12Import(data as CFData, options as CFDictionary, &result)
+        guard status == errSecSuccess else {
+            throw AnywhereError.certificate(status == errSecAuthFailed ? .incorrectPassword : .importFailed(status: status))
+        }
+        for item in (result as? [[String: Any]]) ?? [] {
+            guard let value = item[kSecImportItemIdentity as String] as CFTypeRef?,
+                  CFGetTypeID(value) == SecIdentityGetTypeID() else { continue }
+            let identity = value as! SecIdentity
+            var certificate: SecCertificate?
+            var privateKey: SecKey?
+            guard SecIdentityCopyCertificate(identity, &certificate) == errSecSuccess, let certificate,
+                  SecIdentityCopyPrivateKey(identity, &privateKey) == errSecSuccess, let privateKey else { continue }
+            return (privateKey, SecCertificateCopyData(certificate) as Data)
+        }
+        throw AnywhereError.certificate(.missingCAComponents)
+    }
+
     // MARK: - Trust State
 
     package func isCATrusted() -> Bool {
-        guard let (caPrivateKey, caCertificateDER) = loadCA() else {
+        guard let ca = loadCA() else {
             return false
         }
         if let isTrusted = storage?.isTrusted {
             return isTrusted
         }
+        return (try? evaluateTestLeaf(ca: ca, anchoredToCA: false)) != nil
+    }
 
+    package func certificateName() -> String? {
+        guard let certificateDER = loadCA()?.certificateDER,
+              let certificate = SecCertificateCreateWithData(nil, certificateDER as CFData) else {
+            return nil
+        }
+        return SecCertificateCopySubjectSummary(certificate) as String?
+    }
+
+    private func evaluateTestLeaf(ca: CA, anchoredToCA: Bool) throws {
         let testHost = "anywhere-mitm-trust-check.invalid"
         let leafKey = P256.Signing.PrivateKey()
         let now = Date()
 
-        let leafDER: Data
-        do {
-            leafDER = try X509Builder.buildLeafCertificate(
-                leafPublicKey: leafKey.publicKey,
-                caPrivateKey: caPrivateKey,
-                caCertificateDER: caCertificateDER,
-                hostname: testHost,
-                serial: randomSerial(),
-                notBefore: now.addingTimeInterval(-60),
-                notAfter: now.addingTimeInterval(60 * 60)
-            )
-        } catch {
-            return false
-        }
+        let leafDER = try X509Builder.buildLeafCertificate(
+            leafPublicKey: leafKey.publicKey,
+            caPrivateKey: ca.privateKey,
+            caCertificateDER: ca.certificateDER,
+            hostname: testHost,
+            serial: randomSerial(),
+            notBefore: now.addingTimeInterval(-60),
+            notAfter: now.addingTimeInterval(60 * 60)
+        )
 
         guard let leafCertificate = SecCertificateCreateWithData(nil, leafDER as CFData),
-              let caCertificate = SecCertificateCreateWithData(nil, caCertificateDER as CFData) else {
-            return false
+              let caCertificate = SecCertificateCreateWithData(nil, ca.certificateDER as CFData) else {
+            throw AnywhereError.certificate(.asn1ParseFailed(detail: "Certificate could not be decoded"))
         }
 
         var trust: SecTrust?
         let policy = SecPolicyCreateSSL(true, testHost as CFString)
         let chain: [SecCertificate] = [leafCertificate, caCertificate]
         let status = SecTrustCreateWithCertificates(chain as CFArray, policy, &trust)
-        guard status == errSecSuccess, let trust else { return false }
+        guard status == errSecSuccess, let trust else {
+            throw AnywhereError.certificate(.keychainReadFailed(status: status))
+        }
+        if anchoredToCA {
+            SecTrustSetAnchorCertificates(trust, [caCertificate] as CFArray)
+            SecTrustSetAnchorCertificatesOnly(trust, true)
+        }
         var error: CFError?
-        return SecTrustEvaluateWithError(trust, &error)
+        guard SecTrustEvaluateWithError(trust, &error) else {
+            throw error ?? AnywhereError.certificate(.missingCAComponents)
+        }
     }
 
     // MARK: - Export
@@ -329,6 +389,25 @@ package nonisolated final class MITMCertificateStore: Sendable {
         return key
     }
 
+    private func writePrivateKeyUnlocked(_ key: SecKey) throws {
+        if let storage {
+            try storage.writePrivateKey(key)
+            return
+        }
+        deletePrivateKey()
+        let attributes: [String: Any] = [
+            kSecClass as String: kSecClassKey,
+            kSecValueRef as String: key,
+            kSecAttrApplicationTag as String: Self.privateKeyTag,
+            kSecAttrAccessGroup as String: Self.accessGroup,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+        ]
+        let status = SecItemAdd(attributes as CFDictionary, nil)
+        guard status == errSecSuccess else {
+            throw AnywhereError.certificate(.keychainWriteFailed(status: status))
+        }
+    }
+
     private func readPrivateKeyUnlocked() throws -> SecKey {
         if let storage {
             return try storage.readPrivateKey()
@@ -336,7 +415,6 @@ package nonisolated final class MITMCertificateStore: Sendable {
         let query: [String: Any] = [
             kSecClass as String: kSecClassKey,
             kSecAttrApplicationTag as String: Self.privateKeyTag,
-            kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
             kSecReturnRef as String: true,
             kSecAttrAccessGroup as String: Self.accessGroup,
         ]

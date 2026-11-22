@@ -20,13 +20,16 @@ final class MITMCertificateController {
 
     private(set) var hasCA: Bool = false
     private(set) var isTrusted: Bool = false
+    private(set) var name: String?
 
     init() {
         (hasCA, isTrusted) = currentState()
+        name = store.certificateName()
     }
 
     func refresh() {
         let (exists, trustedNow) = currentState()
+        name = store.certificateName()
         guard exists != hasCA || trustedNow != isTrusted else { return }
         hasCA = exists
         isTrusted = trustedNow
@@ -41,6 +44,13 @@ final class MITMCertificateController {
     func regenerate() throws {
         _ = try store.regenerate()
         refresh()
+    }
+
+    func importCertificate(_ data: Data, password: String) throws {
+        _ = try store.importCA(pkcs12: data, password: password)
+        (hasCA, isTrusted) = currentState()
+        name = store.certificateName()
+        AWNotificationCenter.post(.mitm)
     }
 
     func delete() {
@@ -67,7 +77,13 @@ struct MITMCertificateView: View {
 
     @Environment(MITMCertificateController.self) private var controller
 
+    private static let defaultName = "Anywhere Root Certificate"
+
     @State private var isExportingCertificate = false
+    @State private var isImporting = false
+    @State private var pendingImport: Data?
+    @State private var importPassword = ""
+    @State private var showImportPassword = false
     @State private var showRegenerateConfirm = false
     @State private var showDeleteConfirm = false
     @State private var errorMessage: String?
@@ -101,16 +117,10 @@ struct MITMCertificateView: View {
 
             if controller.hasCA {
                 Section {
-                    HStack {
-                        TextWithColorfulIcon(title: "Install Certificate", systemName: "square.and.arrow.down", foregroundStyle: .white, backgroundStyle: .blue.gradient)
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.bold())
-                            .foregroundStyle(.tertiary)
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture {
+                    Button {
                         installProfile()
+                    } label: {
+                        Label("Install Certificate", systemImage: "square.and.arrow.down")
                     }
                 }
 
@@ -118,19 +128,19 @@ struct MITMCertificateView: View {
                     Button {
                         prepareCerExport()
                     } label: {
-                        Text("Export Certificate")
+                        Label("Export Certificate", systemImage: "square.and.arrow.up")
                     }
 
                     Button {
                         showRegenerateConfirm = true
                     } label: {
-                        Text("Regenerate Certificate")
+                        Label("Regenerate Certificate", systemImage: "arrow.clockwise")
                     }
 
                     Button(role: .destructive) {
                         showDeleteConfirm = true
                     } label: {
-                        Text("Delete Certificate")
+                        Label("Delete Certificate", systemImage: "trash")
                     }
                 }
             } else {
@@ -143,6 +153,12 @@ struct MITMCertificateView: View {
                         }
                     } label: {
                         Label("Generate Certificate", systemImage: "plus")
+                    }
+
+                    Button {
+                        isImporting = true
+                    } label: {
+                        Label("Import Certificate", systemImage: "square.and.arrow.down")
                     }
                 }
             }
@@ -159,6 +175,20 @@ struct MITMCertificateView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Any previously installed MITM profile will stop working until you re-install the new certificate.")
+        }
+        .fileImporter(isPresented: $isImporting, allowedContentTypes: [.pkcs12]) { result in
+            handleImportedFile(result)
+        }
+        .alert("Import Certificate", isPresented: $showImportPassword) {
+            SecureField("Password", text: $importPassword)
+            Button("Import") {
+                importCertificate()
+            }
+            Button("Cancel", role: .cancel) {
+                clearPendingImport()
+            }
+        } message: {
+            Text("Enter the password for the certificate file.")
         }
         .alert("Delete Certificate", isPresented: $showDeleteConfirm) {
             Button("Delete", role: .destructive) {
@@ -213,11 +243,47 @@ struct MITMCertificateView: View {
 
     private var badgeSubtitle: String {
         if !controller.hasCA {
-            return String(localized: "Generate a certificate to begin.")
+            return String(localized: "Generate or import a certificate to begin.")
         }
         return controller.isTrusted
-            ? String(localized: "Anywhere Root Certificate is installed and trusted.")
+            ? String(localized: "\(controller.name ?? Self.defaultName) is installed and trusted.")
             : String(localized: "Install the profile and trust in Settings to use MITM.")
+    }
+
+    // MARK: - Import
+
+    private func handleImportedFile(_ result: Result<URL, Error>) {
+        do {
+            let url = try result.get()
+            let accessing = url.startAccessingSecurityScopedResource()
+            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+            pendingImport = try Data(contentsOf: url)
+            importPassword = ""
+            showImportPassword = true
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func importCertificate() {
+        defer { clearPendingImport() }
+        guard let data = pendingImport else { return }
+        do {
+            try controller.importCertificate(data, password: importPassword)
+        } catch AnywhereError.certificate(.incorrectPassword) {
+            errorMessage = String(localized: "Incorrect password.")
+        } catch AnywhereError.certificate(.importFailed) {
+            errorMessage = String(localized: "Invalid certificate file.")
+        } catch AnywhereError.certificate(.unusableAuthority(let detail)) {
+            errorMessage = String(localized: "This certificate cannot be used as a root certificate.") + "\n" + detail
+        } catch {
+            errorMessage = String(describing: error)
+        }
+    }
+
+    private func clearPendingImport() {
+        pendingImport = nil
+        importPassword = ""
     }
 
     // MARK: - Export
