@@ -76,6 +76,12 @@ nonisolated extension QUICTuning {
         ackThreshold: 2,
         disableActiveMigration: false
     )
+
+    package static let xhttp: QUICTuning = {
+        var tuning = QUICTuning.http3
+        tuning.cc = .bbr
+        return tuning
+    }()
     
     package static func hysteria(congestionControl: HysteriaCongestionControl, uploadMbps: Int) -> QUICTuning {
         switch congestionControl {

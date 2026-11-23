@@ -31,6 +31,7 @@ package nonisolated final class XHTTPH3RequestStream: Sendable {
 
     private struct WeakMultiplexer { weak var value: HTTP3Multiplexer? }
     private let multiplexerBox: Mutex<WeakMultiplexer>
+    private let waitsForStreamCredit: Bool
 
     private struct State: PhaseHolding {
         var phase: Phase = .idle
@@ -57,8 +58,9 @@ package nonisolated final class XHTTPH3RequestStream: Sendable {
 
     // MARK: - Init
 
-    package init(multiplexer: HTTP3Multiplexer) {
+    package init(multiplexer: HTTP3Multiplexer, waitsForStreamCredit: Bool = false) {
         self.multiplexerBox = Mutex(WeakMultiplexer(value: multiplexer))
+        self.waitsForStreamCredit = waitsForStreamCredit
         let (responseStream, responseSignal) = AsyncThrowingStream.makeStream(of: Int.self)
         self.responseSignal = responseSignal
         self.responseTask = Task {
@@ -87,10 +89,23 @@ package nonisolated final class XHTTPH3RequestStream: Sendable {
             }
         )
 
-        guard let sid = await multiplexer.openStream(events: events) else {
-            let error: AnywhereError = multiplexer.isRetired
-                ? .proxy(.http3, .connectionClosed(detail: "Session retiring"))
-                : .proxy(.http3, .streamIDsExhausted)
+        let wait: HTTP3Multiplexer.StreamOpenWait? = waitsForStreamCredit
+            ? HTTP3Multiplexer.StreamOpenWait(owner: ObjectIdentifier(self)) { [weak self] in
+                self?.state.withLock { $0.phase == .closed } ?? true
+            }
+            : nil
+        guard let sid = await multiplexer.openStream(events: events, waitingForCredit: wait) else {
+            if state.withLock({ $0.phase == .closed }) {
+                throw AnywhereError.proxy(.http3, .streamClosed)
+            }
+            let error: Error
+            if Task.isCancelled {
+                error = CancellationError()
+            } else if multiplexer.isRetired {
+                error = AnywhereError.proxy(.http3, .connectionClosed(detail: "Session retiring"))
+            } else {
+                error = AnywhereError.proxy(.http3, .streamIDsExhausted)
+            }
             handleStreamError(error)
             throw error
         }
@@ -332,7 +347,11 @@ package nonisolated final class XHTTPH3RequestStream: Sendable {
     }
 
     private func detachFromMultiplexer(sid: Int64?, code: HTTP3ErrorCode) {
-        guard let multiplexer = multiplexerBox.withLock({ $0.value }), let sid else { return }
+        guard let multiplexer = multiplexerBox.withLock({ $0.value }) else { return }
+        guard let sid else {
+            if waitsForStreamCredit { multiplexer.cancelStreamOpen(owner: ObjectIdentifier(self)) }
+            return
+        }
         multiplexer.removeStream(sid)
         multiplexer.shutdownStream(sid, code: code)
     }

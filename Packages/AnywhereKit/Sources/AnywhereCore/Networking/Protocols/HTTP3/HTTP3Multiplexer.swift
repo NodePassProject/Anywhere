@@ -39,6 +39,24 @@ package nonisolated final class HTTP3Multiplexer: Multiplexer, Sendable {
         }
     }
 
+    package struct StreamOpenWait: Sendable {
+        package let owner: ObjectIdentifier
+        package let isAbandoned: @Sendable () -> Bool
+
+        package init(owner: ObjectIdentifier, isAbandoned: @escaping @Sendable () -> Bool) {
+            self.owner = owner
+            self.isAbandoned = isAbandoned
+        }
+    }
+
+    private struct StreamOpenWaiter {
+        let id: UInt64
+        let owner: ObjectIdentifier
+        let events: StreamEvents
+        let continuation: CheckedContinuation<Int64?, Never>
+        let deadline: DeadlineToken
+    }
+
     // MARK: - Properties
 
     private let quic: QUICConnection
@@ -52,6 +70,10 @@ package nonisolated final class HTTP3Multiplexer: Multiplexer, Sendable {
         var startedStreams = 0
         var isStreamBlocked = false
         var pendingGoaway = false
+
+        var peerBidiStreamWindow: UInt64?
+        var streamOpenWaiters: [StreamOpenWaiter] = []
+        var nextStreamOpenWaiterID: UInt64 = 0
 
         var isDrainedIdle: Bool {
             phase == .draining && streams.isEmpty && startedStreams == 0 && reservedStreams == 0
@@ -78,7 +100,11 @@ package nonisolated final class HTTP3Multiplexer: Multiplexer, Sendable {
     package var peerSupportsExtendedConnect: Bool { state.withLock { $0.peerSupportsExtendedConnect } }
     package var peerSupportsH3Datagram: Bool { state.withLock { $0.peerSupportsH3Datagram } }
 
+    package var peerBidiStreamWindow: UInt64? { state.withLock { $0.peerBidiStreamWindow } }
+
     private let maxConcurrentStreams = 512
+
+    private static let streamCreditTimeout: Duration = .seconds(10)
 
     private static let maxServerControlBufferBytes = 64 * 1024
 
@@ -164,15 +190,89 @@ package nonisolated final class HTTP3Multiplexer: Multiplexer, Sendable {
 
     // MARK: - Stream Creation
 
-    package func openStream(events: StreamEvents) async -> Int64? {
-        self.state.withLock { session in
-            guard session.phase == .ready else { return nil }
-            guard let sid = self.quic.openBidiStream() else {
-                session.isStreamBlocked = true
-                return nil
+    package func openStream(events: StreamEvents, waitingForCredit wait: StreamOpenWait? = nil) async -> Int64? {
+        guard let wait else {
+            return self.state.withLock { session in
+                guard session.phase == .ready else { return nil }
+                guard session.streamOpenWaiters.isEmpty, let sid = self.quic.openBidiStream() else {
+                    session.isStreamBlocked = true
+                    return nil
+                }
+                session.streams[sid] = events
+                return sid
             }
-            session.streams[sid] = events
-            return sid
+        }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Int64?, Never>) in
+                let settled: Int64?? = self.state.withLock { session in
+                    guard session.phase == .ready, !Task.isCancelled, !wait.isAbandoned() else { return .some(nil) }
+                    if session.streamOpenWaiters.isEmpty, let sid = self.quic.openBidiStream() {
+                        session.streams[sid] = events
+                        return .some(sid)
+                    }
+                    let id = session.nextStreamOpenWaiterID
+                    session.nextStreamOpenWaiterID &+= 1
+                    let deadline = TickScheduler.shared.schedule(in: Self.streamCreditTimeout, precision: .relaxed) { [weak self] in
+                        self?.removeStreamOpenWaiter { $0.id == id }
+                    }
+                    session.streamOpenWaiters.append(
+                        StreamOpenWaiter(
+                            id: id,
+                            owner: wait.owner,
+                            events: events,
+                            continuation: continuation,
+                            deadline: deadline
+                        )
+                    )
+                    return nil
+                }
+                if let settled { continuation.resume(returning: settled) }
+            }
+        } onCancel: {
+            self.cancelStreamOpen(owner: wait.owner)
+        }
+    }
+
+    package func cancelStreamOpen(owner: ObjectIdentifier) {
+        removeStreamOpenWaiter { $0.owner == owner }
+    }
+
+    private func removeStreamOpenWaiter(where matches: (StreamOpenWaiter) -> Bool) {
+        let waiter: StreamOpenWaiter? = state.withLock { session in
+            guard let index = session.streamOpenWaiters.firstIndex(where: matches) else { return nil }
+            return session.streamOpenWaiters.remove(at: index)
+        }
+        guard let waiter else { return }
+        waiter.deadline.cancel()
+        waiter.continuation.resume(returning: nil)
+    }
+
+    private func handleBidiCredit() {
+        let opened: [(waiter: StreamOpenWaiter, sid: Int64)] = state.withLock { session in
+            guard session.phase == .ready else { return [] }
+            var opened: [(waiter: StreamOpenWaiter, sid: Int64)] = []
+            while !session.streamOpenWaiters.isEmpty, let sid = self.quic.openBidiStream() {
+                let waiter = session.streamOpenWaiters.removeFirst()
+                session.streams[sid] = waiter.events
+                opened.append((waiter, sid))
+            }
+            return opened
+        }
+        for (waiter, sid) in opened {
+            waiter.deadline.cancel()
+            waiter.continuation.resume(returning: sid)
+        }
+    }
+
+    private func failStreamOpenWaiters() {
+        let waiters: [StreamOpenWaiter] = state.withLock { session in
+            let waiters = session.streamOpenWaiters
+            session.streamOpenWaiters.removeAll()
+            return waiters
+        }
+        for waiter in waiters {
+            waiter.deadline.cancel()
+            waiter.continuation.resume(returning: nil)
         }
     }
 
@@ -229,6 +329,7 @@ package nonisolated final class HTTP3Multiplexer: Multiplexer, Sendable {
         case .drainingFail:
             throw AnywhereError.proxy(.http3, .connectionClosed(detail: "Session draining (GOAWAY)"))
         case .closedFail:
+            try await readyTask.value
             throw AnywhereError.proxy(.http3, .connectionClosed(detail: "Session closed"))
         case .beginAndPark:
             startConnection()
@@ -249,6 +350,9 @@ package nonisolated final class HTTP3Multiplexer: Multiplexer, Sendable {
             handlers.streamTermination = { [weak self] streamID, error, cause in
                 self?.handleStreamTermination(streamID: streamID, error: error, cause: cause)
             }
+            handlers.bidiCredit = { [weak self] _ in
+                self?.handleBidiCredit()
+            }
         }
 
         Task { [self] in
@@ -258,10 +362,12 @@ package nonisolated final class HTTP3Multiplexer: Multiplexer, Sendable {
                 failSession(error)
                 return
             }
+            let bidiStreamWindow = quic.availableBidiStreams
             self.openControlStreams()
 
             let outcome: (ready: Bool, goaway: (activeStreams: Int, shouldClose: Bool)?) = state.withLock { session in
                 guard session.transition(to: .ready) else { return (false, nil) }
+                session.peerBidiStreamWindow = bidiStreamWindow
                 guard session.pendingGoaway else { return (true, nil) }
                 session.pendingGoaway = false
                 guard session.transition(to: .draining) else { return (true, nil) }
@@ -382,6 +488,7 @@ package nonisolated final class HTTP3Multiplexer: Multiplexer, Sendable {
             case .fail(let error):
                 failSession(error)
             case .goaway(_, let shouldClose):
+                failStreamOpenWaiters()
                 if shouldClose {
                     close()
                 }
@@ -507,6 +614,7 @@ package nonisolated final class HTTP3Multiplexer: Multiplexer, Sendable {
         }
         guard let (victims, onClose) = teardown else { return }
 
+        failStreamOpenWaiters()
         readySignal.finish(throwing: error)
 
         for sink in victims {

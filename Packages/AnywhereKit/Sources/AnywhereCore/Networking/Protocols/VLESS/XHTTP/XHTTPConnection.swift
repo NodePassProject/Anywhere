@@ -113,6 +113,7 @@ package nonisolated final class XHTTPConnection: Sendable {
 
         package var h3Download: XHTTPH3RequestStream?
         package var h3Upload: XHTTPH3RequestStream?
+        package var h3PendingPost: XHTTPH3RequestStream?
 
         package var sharedH2Download: XHTTPH2Stream?
         package var sharedH2Upload: XHTTPH2Stream?
@@ -415,6 +416,7 @@ package nonisolated final class XHTTPConnection: Sendable {
         let teardown = state.withLock { state -> (
             h3Download: XHTTPH3RequestStream?,
             h3Upload: XHTTPH3RequestStream?,
+            h3PendingPost: XHTTPH3RequestStream?,
             h3Session: HTTP3Multiplexer?,
             sharedH2Download: XHTTPH2Stream?,
             sharedH2Upload: XHTTPH2Stream?,
@@ -428,6 +430,8 @@ package nonisolated final class XHTTPConnection: Sendable {
             state.h2DataBuffer.removeAll()
             let h3DownloadStream = state.h3Download
             let h3UploadStream = state.h3Upload
+            let h3PendingPostStream = state.h3PendingPost
+            state.h3PendingPost = nil
             let h3Session = state.h3Multiplexer
             let sharedH2DownloadStream = state.sharedH2Download
             let sharedH2UploadStream = state.sharedH2Upload
@@ -443,6 +447,7 @@ package nonisolated final class XHTTPConnection: Sendable {
             return (
                 h3DownloadStream,
                 h3UploadStream,
+                h3PendingPostStream,
                 h3Session,
                 sharedH2DownloadStream,
                 sharedH2UploadStream,
@@ -458,6 +463,7 @@ package nonisolated final class XHTTPConnection: Sendable {
         teardown.upload?.cancel()
         teardown.h3Download?.close()
         teardown.h3Upload?.close()
+        teardown.h3PendingPost?.close()
         teardown.sharedH2Download?.close()
         teardown.sharedH2Upload?.close()
         if let lease = teardown.lease {
@@ -510,7 +516,12 @@ package nonisolated final class XHTTPConnection: Sendable {
 
 package nonisolated protocol XHTTPXMUXMultiplexerPoolable: AnyObject, Sendable {
     var isPoolClosed: Bool { get }
+    var poolSessionLimit: Int? { get }
     func poolClose()
+}
+
+nonisolated extension XHTTPXMUXMultiplexerPoolable {
+    package var poolSessionLimit: Int? { nil }
 }
 
 package nonisolated final class XHTTPXMUXMultiplexerLease: Sendable {
@@ -547,6 +558,8 @@ package nonisolated final class XHTTPXMUXMultiplexerManager: Sendable {
 
     private let newConnection: @Sendable () async -> XHTTPXMUXMultiplexerPoolable?
 
+    private let dialingSessionLimit: Int?
+
     private enum Phase: PhaseTransitionable {
         case dialing, ready
 
@@ -570,6 +583,13 @@ package nonisolated final class XHTTPXMUXMultiplexerManager: Sendable {
         var dialTask: Task<XHTTPXMUXMultiplexerPoolable?, Never>?
         var dialWaiters: [(id: UInt64, cont: AsyncStream<Never>.Continuation)] = []
 
+        func hasSessionCapacity(concurrency: Int, dialingSessionLimit: Int?) -> Bool {
+            if concurrency > 0, openUsage >= concurrency { return false }
+            let limit = phase == .dialing ? dialingSessionLimit : connection?.poolSessionLimit
+            if let limit, openUsage >= limit { return false }
+            return true
+        }
+
         func isRetired(now: TimeInterval) -> Bool {
             if phase == .dialing { return false }
             if connection?.isPoolClosed == true { return true }
@@ -581,6 +601,7 @@ package nonisolated final class XHTTPXMUXMultiplexerManager: Sendable {
 
     private struct PoolState {
         var entries: [UInt64: ClientEntry] = [:]
+        var learnedSessionLimit: Int?
         var nextID: UInt64 = 0
         var nextWaiterID: UInt64 = 0
     }
@@ -592,9 +613,11 @@ package nonisolated final class XHTTPXMUXMultiplexerManager: Sendable {
     fileprivate init(
         config: XHTTPXMUXMultiplexerConfiguration,
         newConnection: @escaping @Sendable () async -> XHTTPXMUXMultiplexerPoolable?,
+        dialingSessionLimit: Int? = nil,
         registry: XHTTPXMUXMultiplexerRegistry? = nil,
         registryKey: XHTTPXMUXMultiplexerRegistry.Key? = nil
     ) {
+        self.dialingSessionLimit = dialingSessionLimit
         self.config = config
         self.concurrency = config.maxConcurrency.random()
         self.connections = config.maxConnections.random()
@@ -620,17 +643,19 @@ package nonisolated final class XHTTPXMUXMultiplexerManager: Sendable {
 
         enum Decision {
             case ready(XHTTPXMUXMultiplexerPoolable, UInt64)
-            case dialOrJoin(UInt64)
+            case dialOrJoin(UInt64, countedReuse: Bool)
         }
         let decision: Decision = pool.withLock { pool in
-            if let id = selectReusable(in: pool.entries, now: now) {
+            let dialingLimit = pool.learnedSessionLimit ?? dialingSessionLimit
+            if let id = selectReusable(in: pool.entries, dialingSessionLimit: dialingLimit, now: now) {
                 pool.entries[id]!.openUsage += 1
-                if pool.entries[id]!.leftUsage > 0 { pool.entries[id]!.leftUsage -= 1 }
+                let countedReuse = pool.entries[id]!.leftUsage > 0
+                if countedReuse { pool.entries[id]!.leftUsage -= 1 }
                 switch pool.entries[id]!.phase {
                 case .ready:
                     return .ready(pool.entries[id]!.connection!, id)
                 case .dialing:
-                    return .dialOrJoin(id)
+                    return .dialOrJoin(id, countedReuse: countedReuse)
                 }
             }
 
@@ -647,18 +672,32 @@ package nonisolated final class XHTTPXMUXMultiplexerManager: Sendable {
             entry.openUsage = 1
             entry.dialTask = Task { [weak self] in await self?.performDial(for: id) ?? nil }
             pool.entries[id] = entry
-            return .dialOrJoin(id)
+            return .dialOrJoin(id, countedReuse: false)
         }
 
         switch decision {
         case .ready(let connection, let id):
             return makeLease(connection, id)
-        case .dialOrJoin(let id):
+        case .dialOrJoin(let id, let countedReuse):
             guard let connection = await joinDial(id: id) else {
                 releaseSlot(id)
                 return nil
             }
+            if relinquishOverbookedSlot(id, countedReuse: countedReuse) {
+                return await acquire()
+            }
             return makeLease(connection, id)
+        }
+    }
+
+    private func relinquishOverbookedSlot(_ id: UInt64, countedReuse: Bool) -> Bool {
+        pool.withLock { pool in
+            guard let entry = pool.entries[id],
+                  let limit = entry.connection?.poolSessionLimit,
+                  entry.openUsage > limit else { return false }
+            pool.entries[id]!.openUsage -= 1
+            if countedReuse { pool.entries[id]!.leftUsage += 1 }
+            return true
         }
     }
 
@@ -705,6 +744,9 @@ package nonisolated final class XHTTPXMUXMultiplexerManager: Sendable {
             if let connection, pool.entries[id] != nil {
                 pool.entries[id]!.connection = connection
                 pool.entries[id]!.transition(to: .ready)
+                if !connection.isPoolClosed, let limit = connection.poolSessionLimit {
+                    pool.learnedSessionLimit = limit
+                }
                 adopted = true
             } else {
                 pool.entries[id] = nil
@@ -717,11 +759,17 @@ package nonisolated final class XHTTPXMUXMultiplexerManager: Sendable {
         return adopted ? connection : nil
     }
 
-    private func selectReusable(in entries: [UInt64: ClientEntry], now: TimeInterval) -> UInt64? {
+    private func selectReusable(
+        in entries: [UInt64: ClientEntry],
+        dialingSessionLimit: Int?,
+        now: TimeInterval
+    ) -> UInt64? {
         let live = entries.filter { !$0.value.isRetired(now: now) }
         if live.isEmpty { return nil }
         if connections > 0 && live.count < connections { return nil }
-        let eligible = concurrency > 0 ? live.filter { $0.value.openUsage < concurrency } : live
+        let eligible = live.filter {
+            $0.value.hasSessionCapacity(concurrency: concurrency, dialingSessionLimit: dialingSessionLimit)
+        }
         return eligible.keys.randomElement()
     }
 
@@ -793,6 +841,7 @@ package nonisolated final class XHTTPXMUXMultiplexerRegistry: Sendable {
         key endpoint: String,
         chain: [ProxyConfiguration] = [],
         config: XHTTPXMUXMultiplexerConfiguration,
+        dialingSessionLimit: Int? = nil,
         makeFactory: () -> (@Sendable () async -> XHTTPXMUXMultiplexerPoolable?)
     ) -> XHTTPXMUXMultiplexerManager {
         let key = Key(endpoint: endpoint, chain: chain)
@@ -800,7 +849,8 @@ package nonisolated final class XHTTPXMUXMultiplexerRegistry: Sendable {
         return managers.withLock { managers in
             if let existing = managers[key] { return existing }
             let manager = XHTTPXMUXMultiplexerManager(
-                config: config, newConnection: factory, registry: self, registryKey: key
+                config: config, newConnection: factory, dialingSessionLimit: dialingSessionLimit,
+                registry: self, registryKey: key
             )
             managers[key] = manager
             return manager
@@ -835,7 +885,17 @@ nonisolated extension XHTTPXMUXMultiplexerRegistry: TransportPool {
 }
 
 extension HTTP3Multiplexer: XHTTPXMUXMultiplexerPoolable {
+    package nonisolated static let assumedPeerBidiStreamWindow: UInt64 = 100
+    package nonisolated static let streamsBudgetedPerSession: UInt64 = 2
+
+    package nonisolated static func poolSessionLimit(forPeerBidiStreamWindow window: UInt64) -> Int {
+        Int(clamping: max(1, window / streamsBudgetedPerSession))
+    }
+
     package nonisolated var isPoolClosed: Bool { isClosed }
+    package nonisolated var poolSessionLimit: Int? {
+        Self.poolSessionLimit(forPeerBidiStreamWindow: peerBidiStreamWindow ?? Self.assumedPeerBidiStreamWindow)
+    }
     package nonisolated func poolClose() { close() }
 }
 

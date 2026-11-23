@@ -29,7 +29,7 @@ extension XHTTPConnection {
         case .combined:
             switch mode {
             case .streamOne:
-                let stream = XHTTPH3RequestStream(multiplexer: multiplexer)
+                let stream = XHTTPH3RequestStream(multiplexer: multiplexer, waitsForStreamCredit: true)
                 state.withLock { $0.h3Download = stream }
                 let headers = h3RequestHeaderBlock(method: "POST", includeMeta: false)
                 do {
@@ -49,7 +49,7 @@ extension XHTTPConnection {
     }
 
     private func openH3UploadStream(multiplexer: HTTP3Multiplexer) async throws {
-        let upload = XHTTPH3RequestStream(multiplexer: multiplexer)
+        let upload = XHTTPH3RequestStream(multiplexer: multiplexer, waitsForStreamCredit: true)
         state.withLock { $0.h3Upload = upload }
         xmuxLease?.noteRequest()
         let headers = h3UploadHeaderBlock(seq: nil, contentLength: nil)
@@ -61,7 +61,7 @@ extension XHTTPConnection {
     }
 
     private func setupH3Download(multiplexer: HTTP3Multiplexer) async throws {
-        let stream = XHTTPH3RequestStream(multiplexer: multiplexer)
+        let stream = XHTTPH3RequestStream(multiplexer: multiplexer, waitsForStreamCredit: true)
         state.withLock { $0.h3Download = stream }
         xmuxLease?.noteRequest()
         let headers = h3RequestHeaderBlock(method: "GET", includeMeta: true)
@@ -94,7 +94,16 @@ extension XHTTPConnection {
         let dataFields = uplinkDataFields(for: data)
         let bodyInHeaders = !dataFields.isEmpty
         let bodyLength = bodyInHeaders ? 0 : data.count
-        let stream = XHTTPH3RequestStream(multiplexer: multiplexer)
+        let stream = XHTTPH3RequestStream(multiplexer: multiplexer, waitsForStreamCredit: true)
+        let registered: Bool = state.withLock { state in
+            guard state.phase != .cancelled else { return false }
+            state.h3PendingPost = stream
+            return true
+        }
+        guard registered else {
+            throw AnywhereError.proxy(.xhttp, .connectionClosed(detail: nil))
+        }
+        defer { state.withLock { if $0.h3PendingPost === stream { $0.h3PendingPost = nil } } }
         let headers = h3UploadHeaderBlock(seq: seq, contentLength: bodyLength, uplinkData: dataFields)
 
         if !bodyInHeaders, !data.isEmpty {

@@ -343,19 +343,32 @@ nonisolated extension ProxyClient {
         let serverName = endpoint.serverName
         let useResolvedAddress = useResolvedAddressForDirectDial
         let key = "h3|\(host)|\(port)|\(serverName)"
-        let manager = XHTTPXMUXMultiplexerRegistry.shared.manager(key: key, chain: chain, config: xmux) {
+        let manager = XHTTPXMUXMultiplexerRegistry.shared.manager(
+            key: key,
+            chain: chain,
+            config: xmux,
+            dialingSessionLimit:
+                HTTP3Multiplexer.poolSessionLimit(
+                    forPeerBidiStreamWindow: HTTP3Multiplexer.assumedPeerBidiStreamWindow
+                )
+        ) {
             { () async -> XHTTPXMUXMultiplexerPoolable? in
-                try? await ProxyClient.withChainTunnel(
+                let session = try? await ProxyClient.withChainTunnel(
                     through: chain,
                     to: (host, port),
                     delivering: .udp,
                     useResolvedAddressForDirectDial: useResolvedAddress
                 ) { tunnel in
                     HTTP3Multiplexer(
-                        host: host, port: port, serverName: serverName,
+                        host: host,
+                        port: port,
+                        serverName: serverName,
+                        tuning: .xhttp,
                         transport: tunnel.map { ProxyConnectionDatagramTransport(connection: $0) }
                     )
                 }
+                try? await session?.ensureReady()
+                return session
             }
         }
         guard let lease = await manager.acquire(), let session = lease.connection as? HTTP3Multiplexer else {
@@ -569,7 +582,15 @@ nonisolated extension ProxyClient {
         route: XHTTPLegRoute
     ) async throws -> XHTTPDialedTransport {
         let makeSession: (String, QUICDatagramTransport?) -> XHTTPDialedTransport = { host, transport in
-            .http3(HTTP3Multiplexer(host: host, port: endpoint.port, serverName: endpoint.serverName, transport: transport))
+            .http3(
+                HTTP3Multiplexer(
+                    host: host,
+                    port: endpoint.port,
+                    serverName: endpoint.serverName,
+                    tuning: .xhttp,
+                    transport: transport
+                )
+            )
         }
         switch route {
         case .direct:
