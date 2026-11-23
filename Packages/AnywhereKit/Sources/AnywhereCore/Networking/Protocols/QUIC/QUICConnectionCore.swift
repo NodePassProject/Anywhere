@@ -220,6 +220,12 @@ package nonisolated final class QUICConnectionCore: QUICPublishingState {
     package static let maxUDPPayload = 1452
     package static let chainedMaxUDPPayload = 1200
 
+    #if os(macOS)
+    package static let maxStreamSendBufferSize = 32 * 1024 * 1024
+    #else
+    package static let maxStreamSendBufferSize = 4 * 1024 * 1024
+    #endif
+
     package final class DatagramStage {
         package typealias Run = (carrier: QUICDatagramCarrier?, datagrams: [Data])
 
@@ -319,7 +325,7 @@ package nonisolated final class QUICConnectionCore: QUICPublishingState {
         coarseTimerToken?.cancel()
     }
 
-    package var lastScheduledExpiry: UInt64 = 0
+    package var armedExpiry = UInt64.max
 
     package func currentTimestamp() -> QUICInstant {
         QUICInstant(nanoseconds: MonotonicClock.nanoseconds)

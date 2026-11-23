@@ -132,7 +132,7 @@ extension QUICConnectionCore {
 
     package func handleTimerFired() {
         guard phase != .closed, let engine else { return }
-        lastScheduledExpiry = 0
+        armedExpiry = UInt64.max
         engine.handleTimeout(now: currentTimestamp())
         drainEngineEvents(engine)
         writeToUDP()
@@ -141,18 +141,12 @@ extension QUICConnectionCore {
     package func rescheduleTimer() {
         guard let engine, let retransmitTimer, phase != .closed else { return }
         let expiry = engine.nextTimeout?.nanoseconds ?? UInt64.max
-        if expiry == lastScheduledExpiry { return }
-        lastScheduledExpiry = expiry
-        guard expiry != UInt64.max else {
-            retransmitTimer.parkUntilRearmed()
-            cancelCoarseTimer()
-            return
-        }
+        guard expiry < armedExpiry else { return }
+        armedExpiry = expiry
+        cancelCoarseTimer()
         let now = currentTimestamp().nanoseconds
         let remaining = expiry > now ? expiry - now : 0
         if remaining >= Self.coarseTimeoutHorizon {
-            retransmitTimer.parkUntilRearmed()
-            cancelCoarseTimer()
             coarseTimerToken = TickScheduler.shared.schedule(
                 Deadline(at: MonotonicClock.Instant(nanoseconds: expiry), precision: .relaxed)
             ) { [weak owner] in
@@ -162,7 +156,6 @@ extension QUICConnectionCore {
                 }
             }
         } else {
-            cancelCoarseTimer()
             retransmitTimer.arm(
                 at: MonotonicClock.Instant(nanoseconds: expiry),
                 precision: remaining >= Self.promptTimeoutHorizon ? .prompt : .exact

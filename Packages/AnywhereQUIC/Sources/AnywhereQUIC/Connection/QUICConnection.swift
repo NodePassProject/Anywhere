@@ -26,11 +26,18 @@ public final class QUICConnection: Sendable {
         congestionController: sending any QUICCongestionController = QUICNewRenoCongestionController(),
         now: QUICInstant
     ) {
-        core = Mutex(ConnectionCore(
-            settings: settings, transportParameters: transportParameters,
-            destinationID: destinationID, sourceID: sourceID, path: path,
-            tls: tls, congestionController: congestionController, now: now
-        ))
+        core = Mutex(
+            ConnectionCore(
+                settings: settings,
+                transportParameters: transportParameters,
+                destinationID: destinationID,
+                sourceID: sourceID,
+                path: path,
+                tls: tls,
+                congestionController: congestionController,
+                now: now
+            )
+        )
     }
 
     public var settings: QUICSettings { core.withLock { $0.settings } }

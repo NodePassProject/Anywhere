@@ -425,7 +425,7 @@ package nonisolated final class VLESSEncryptionClient {
         let (relayBlock, nfsKey) = try buildRelayBlock(iv: iv)
         let nfsAEAD = VLESSEncryptionAEAD(context: iv, key: nfsKey, useAES: useAES)
 
-        let mlkemPriv = try MLKEM768.PrivateKey()
+        let mlkemPriv = try MLKEM768.PrivateKey.seeded()
         let x25519Priv = Curve25519.KeyAgreement.PrivateKey()
         var pfsPublic = Data()
         pfsPublic.append(mlkemPriv.publicKey.rawRepresentation)

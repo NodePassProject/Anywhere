@@ -117,12 +117,20 @@ nonisolated extension QUICTuning {
         }
     }
     
+    #if os(macOS)
+    private static let nowhereMaxStreamWindow: UInt64 = 64 * 1024 * 1024
+    private static let nowhereMaxWindow: UInt64 = 512 * 1024 * 1024
+    #else
+    private static let nowhereMaxStreamWindow: UInt64 = 16 * 1024 * 1024
+    private static let nowhereMaxWindow: UInt64 = 32 * 1024 * 1024
+    #endif
+
     package static let nowhere = QUICTuning(
         cc: .bbr,
-        maxStreamWindow: 16 * 1024 * 1024,
-        maxWindow: 32 * 1024 * 1024,
-        initialMaxData: 8 * 1024 * 1024,
-        initialMaxStreamDataBidiLocal: 4 * 1024 * 1024,
+        maxStreamWindow: nowhereMaxStreamWindow,
+        maxWindow: nowhereMaxWindow,
+        initialMaxData: nowhereMaxWindow,
+        initialMaxStreamDataBidiLocal: 512 * 1024,
         initialMaxStreamDataBidiRemote: 0,
         initialMaxStreamDataUni: 0,
         initialMaxStreamsBidi: 0,

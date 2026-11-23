@@ -10,6 +10,9 @@ import Foundation
 public final class QUICBBRCongestionController: QUICCongestionController {
     private static let highGain = 2.885
     private static let gains: [Double] = [1.25, 0.75, 1, 1, 1, 1, 1, 1]
+    private static let aggregationWindowRounds: UInt64 = 5
+    private static let aggregationLimit: Nanoseconds = 25 * Time.millisecond
+    private static let aggregationEpochLimit: UInt64 = 1 << 30
 
     enum Mode {
         case startup
@@ -36,6 +39,10 @@ public final class QUICBBRCongestionController: QUICCongestionController {
     private var recoveryUntil: QUICInstant?
     private var packetConservation = false
     private var idleRestart = false
+    private var aggregationEpochStart: Nanoseconds = 0
+    private var aggregationEpochDelivered: UInt64 = 0
+    private var aggregationExcess: (current: UInt64, previous: UInt64) = (0, 0)
+    private var aggregationRounds: UInt64 = 0
 
     public init() { }
 
@@ -56,6 +63,10 @@ public final class QUICBBRCongestionController: QUICCongestionController {
         self.recoveryUntil = nil
         self.packetConservation = false
         self.idleRestart = false
+        self.aggregationEpochStart = now.nanoseconds
+        self.aggregationEpochDelivered = 0
+        self.aggregationExcess = (0, 0)
+        self.aggregationRounds = 0
         self.updatePacing(&state)
     }
 
@@ -109,6 +120,12 @@ public final class QUICBBRCongestionController: QUICCongestionController {
                 }
             }
         }
+        self.updateAggregation(
+            delivered: summary.bytesDelivered,
+            isNewRound: isNewRound,
+            state: state,
+            now: now.nanoseconds
+        )
         let expired = Time.elapsed(self.minRTTStamp, 10 * Time.second, now.nanoseconds)
         if let rtt = summary.rtt {
             let sample = rtt.clampedNanoseconds
@@ -175,7 +192,7 @@ public final class QUICBBRCongestionController: QUICCongestionController {
                 state.bytesInFlight.addingClamped(summary.bytesDelivered)
             )
         } else {
-            let target = self.targetWindow(gain: 2, state: state)
+            let target = self.targetWindow(gain: 2, state: state).addingClamped(self.aggregationAllowance)
             let totalDelivered = summary.deliveryRate?.totalDelivered ?? 0
             if self.isPipeFull {
                 state.congestionWindow = Swift.min(target, state.congestionWindow.addingClamped(summary.bytesDelivered))
@@ -199,9 +216,9 @@ public final class QUICBBRCongestionController: QUICCongestionController {
         if self.recoveryUntil == nil {
             self.priorWindow = state.congestionWindow
             self.packetConservation = true
-            self.recoveryUntil = now
             state.congestionWindow = state.bytesInFlight.addingClamped(summary.bytesDelivered)
         }
+        self.recoveryUntil = now
         state.congestionWindow = Swift.max(
             UInt64(4 * state.maxSendUDPPayloadSize),
             state.congestionWindow.subtractingClamped(summary.bytesLost)
@@ -223,6 +240,43 @@ public final class QUICBBRCongestionController: QUICCongestionController {
         }
         let bdp = gain * Double(self.bandwidth) * Double(self.minRTT) / 1e9
         return CongestionMath.integer(bdp).addingClamped(UInt64(3 * state.sendQuantum))
+    }
+
+    private var aggregationAllowance: UInt64 {
+        guard self.isPipeFull, self.bandwidth > 0 else {
+            return 0
+        }
+        let limit = CongestionMath.integer(Double(self.bandwidth) * Double(Self.aggregationLimit) / 1e9)
+        return Swift.min(Swift.max(self.aggregationExcess.current, self.aggregationExcess.previous), limit)
+    }
+
+    private func updateAggregation(
+        delivered: UInt64,
+        isNewRound: Bool,
+        state: QUICCongestionState,
+        now: Nanoseconds
+    ) {
+        guard self.bandwidth > 0 else {
+            return
+        }
+        if isNewRound {
+            self.aggregationRounds += 1
+            if self.aggregationRounds >= Self.aggregationWindowRounds {
+                self.aggregationRounds = 0
+                self.aggregationExcess = (0, self.aggregationExcess.current)
+            }
+        }
+        let elapsed = now.subtractingClamped(self.aggregationEpochStart)
+        var expected = CongestionMath.integer(Double(self.bandwidth) * Double(elapsed) / 1e9)
+        if self.aggregationEpochDelivered <= expected
+            || self.aggregationEpochDelivered.addingClamped(delivered) >= Self.aggregationEpochLimit {
+            self.aggregationEpochDelivered = 0
+            self.aggregationEpochStart = now
+            expected = 0
+        }
+        self.aggregationEpochDelivered = self.aggregationEpochDelivered.addingClamped(delivered)
+        let excess = Swift.min(self.aggregationEpochDelivered.subtractingClamped(expected), state.congestionWindow)
+        self.aggregationExcess.current = Swift.max(self.aggregationExcess.current, excess)
     }
 
     private func updatePacing(_ state: inout QUICCongestionState) {

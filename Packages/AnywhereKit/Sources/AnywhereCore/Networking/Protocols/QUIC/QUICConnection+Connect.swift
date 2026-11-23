@@ -206,6 +206,7 @@ extension QUICConnectionCore {
             pmtudProbes: probes,
             isPMTUDEnabled: transport == nil,
             keepAliveTimeout: .nanoseconds(Int64(tuning.keepAliveTimeout)),
+            maxStreamSendBufferSize: Self.maxStreamSendBufferSize,
             localConnectionIDLength: 16,
             maxPendingDatagrams: Self.maxPendingDatagrams
         )

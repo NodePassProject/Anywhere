@@ -47,8 +47,11 @@ package nonisolated final class TLSRecordConnection: Sendable {
     }
     
     private let sendChain = SerialSender()
-    package func chainedSend(_ body: @escaping @Sendable () async throws -> Void) async throws {
-        try await sendChain.run(body)
+    package func chainedSend(
+        startingImmediately: Bool = false,
+        _ body: @escaping @Sendable () async throws -> Void
+    ) async throws {
+        try await sendChain.run(startingImmediately: startingImmediately, body)
     }
     
     package func enqueueChainedSend(_ body: @escaping @Sendable () async throws -> Void) {
@@ -245,7 +248,8 @@ package nonisolated final class TLSRecordConnection: Sendable {
     }
 
     package func send(contentsOf parts: [Data]) async throws {
-        try await chainedSend { [self] in
+        let fitsOneRecord = parts.reduce(0) { $0 + $1.count } <= Self.maxRecordPlaintext
+        try await chainedSend(startingImmediately: fitsOneRecord) { [self] in
             guard let connection else { throw AnywhereError.tls(.record(.connectionUnavailable)) }
             let record = try buildTLSRecords(for: parts)
             try await connection.send(record)

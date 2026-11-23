@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import Synchronization
 
 package nonisolated enum NowhereNetwork: String, Codable, CaseIterable, Sendable {
     case tcp
@@ -69,6 +70,27 @@ package nonisolated struct NowhereConfiguration: Codable, Hashable, Sendable {
 }
 
 package nonisolated struct NowhereRuntimeConfiguration: Hashable, Sendable {
+    private struct DerivedKeys: Sendable {
+        let auth: NowhereProtocol.AuthKey
+        let morph: NowhereMorph.Keys
+    }
+
+    private static let keyCacheLimit = 32
+    private static let keyCache = Mutex<[String: DerivedKeys]>([:])
+
+    private static func derivedKeys(for sharedKey: String) -> DerivedKeys {
+        keyCache.withLock { cache in
+            if let keys = cache[sharedKey] { return keys }
+            let keys = DerivedKeys(
+                auth: NowhereProtocol.deriveAuthKey(sharedKey: sharedKey),
+                morph: NowhereMorph.deriveKeys(sharedKey: sharedKey)
+            )
+            if cache.count >= keyCacheLimit { cache.removeAll(keepingCapacity: true) }
+            cache[sharedKey] = keys
+            return keys
+        }
+    }
+
     package let proxyHost: String
     package let connectHost: String
     package let proxyPort: UInt16
@@ -95,8 +117,9 @@ package nonisolated struct NowhereRuntimeConfiguration: Hashable, Sendable {
         network = configuration.network
         morph = configuration.morph
         morphPrelude = configuration.morphPrelude
-        authKey = NowhereProtocol.deriveAuthKey(sharedKey: configuration.key)
-        morphKeys = configuration.morph ? NowhereMorph.deriveKeys(sharedKey: configuration.key) : nil
+        let keys = Self.derivedKeys(for: configuration.key)
+        authKey = keys.auth
+        morphKeys = configuration.morph ? keys.morph : nil
     }
 
     package var tlsConfiguration: TLSConfiguration {

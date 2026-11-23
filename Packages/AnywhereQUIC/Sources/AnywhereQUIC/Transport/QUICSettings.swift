@@ -12,7 +12,6 @@ public struct QUICSettings: Sendable {
     public static let maximumUDPPayloadSize = 65527
     public static let defaultPMTUDProbes: [UInt16] = [1454 - 48, 1390 - 48, 1280 - 48, 1492 - 48]
     public static let defaultACKThreshold = 2
-    public static let defaultMaxStreamSendBufferSize = 4 * 1024 * 1024
 
     public var initialRTT: Duration
     public var maxSendUDPPayloadSize: Int
@@ -37,7 +36,7 @@ public struct QUICSettings: Sendable {
         pmtudProbes: [UInt16] = QUICSettings.defaultPMTUDProbes,
         isPMTUDEnabled: Bool = true,
         keepAliveTimeout: Duration? = nil,
-        maxStreamSendBufferSize: Int = QUICSettings.defaultMaxStreamSendBufferSize,
+        maxStreamSendBufferSize: Int = 4 * 1024 * 1024,
         localConnectionIDLength: Int = 8,
         maxPendingDatagrams: Int = QUICConnection.maximumPendingDatagrams
     ) {

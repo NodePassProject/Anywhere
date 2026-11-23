@@ -66,29 +66,52 @@ package nonisolated final class SerialSender: Sendable {
     private final class Core: Sendable {
         private static let compactHeadThreshold = 32
 
+        private enum Admission {
+            case rejected
+            case queued
+            case starts(round: UInt64)
+        }
+
         private struct State {
             var jobs: [Job] = []
             var head = 0
             var isDraining = false
             var isCancelled = false
+            var round: UInt64 = 0
             var drain: Task<Void, Never>?
         }
 
         private let state = Mutex(State())
 
-        func submit(_ job: Job) {
-            let accepted = state.withLock { state -> Bool in
-                guard !state.isCancelled else { return false }
+        func submit(_ job: Job, startingImmediately: Bool) {
+            let admission = state.withLock { state -> Admission in
+                guard !state.isCancelled else { return .rejected }
                 state.jobs.append(job)
-                if !state.isDraining {
-                    state.isDraining = true
-                    state.drain = Task { await self.drain() }
-                }
-                return true
+                guard !state.isDraining else { return .queued }
+                state.isDraining = true
+                state.round &+= 1
+                return .starts(round: state.round)
             }
-            if !accepted {
+            switch admission {
+            case .rejected:
                 job.completion.resolve(.failure(AnywhereError.transport(.terminated)))
+            case .queued:
+                break
+            case .starts(let round):
+                let drain = startDrain(immediately: startingImmediately)
+                let cancelled = state.withLock { state -> Bool in
+                    if state.isDraining, state.round == round { state.drain = drain }
+                    return state.isCancelled
+                }
+                if cancelled { drain.cancel() }
             }
+        }
+
+        private func startDrain(immediately: Bool) -> Task<Void, Never> {
+            if immediately, #available(iOS 26.0, macOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *) {
+                return Task.immediate { await self.drain(yieldingAfterFirstJob: true) }
+            }
+            return Task { await self.drain(yieldingAfterFirstJob: false) }
         }
 
         func cancel() {
@@ -100,14 +123,22 @@ package nonisolated final class SerialSender: Sendable {
             drain?.cancel()
         }
 
-        private func drain() async {
-            while let job = next() {
+        private func drain(yieldingAfterFirstJob: Bool) async {
+            guard var job = next() else { return }
+            var yields = yieldingAfterFirstJob
+            while true {
                 do {
                     try await job.body()
                     job.completion.resolve(.success(()))
                 } catch {
                     job.completion.resolve(.failure(error))
                 }
+                guard let following = next() else { return }
+                if yields {
+                    yields = false
+                    await Task.yield()
+                }
+                job = following
             }
         }
 
@@ -146,11 +177,16 @@ package nonisolated final class SerialSender: Sendable {
 
     package func submit(_ body: @escaping @Sendable () async throws -> Void) -> Pending {
         let completion = Completion()
-        core.submit(Job(body: body, completion: completion))
+        core.submit(Job(body: body, completion: completion), startingImmediately: false)
         return Pending(completion: completion)
     }
 
-    package func run(_ body: @escaping @Sendable () async throws -> Void) async throws {
-        try await submit(body).value()
+    package func run(
+        startingImmediately: Bool = false,
+        _ body: @escaping @Sendable () async throws -> Void
+    ) async throws {
+        let completion = Completion()
+        core.submit(Job(body: body, completion: completion), startingImmediately: startingImmediately)
+        try await completion.wait()
     }
 }
