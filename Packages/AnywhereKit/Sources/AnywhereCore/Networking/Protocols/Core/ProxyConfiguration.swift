@@ -292,6 +292,13 @@ package nonisolated struct ProxyConfiguration: Identifiable, Hashable, Codable, 
         return outboundProtocol.upstreamNetwork(for: downstream)
     }
 
+    package var relaysUDP: Bool {
+        guard outboundProtocol != .rfc else { return false }
+        guard let chain, !chain.isEmpty else { return true }
+        guard let lastDeliver = upstreamNetwork(for: .udp) else { return false }
+        return (try? ProxyClient.computeChainHopNetworks(chain: chain, lastDeliver: lastDeliver).get()) != nil
+    }
+
     package init(
         id: UUID = UUID(),
         name: String,

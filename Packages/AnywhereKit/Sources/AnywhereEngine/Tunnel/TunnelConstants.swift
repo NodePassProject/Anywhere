@@ -110,6 +110,11 @@ package nonisolated enum TunnelConstants {
     package static let quicSnifferDatagramLimit = 4
     package static let udpPendingSniffMaxBytes = 8 * 1024
 
+    // MARK: - QUIC Fallback
+
+    package static let quicFallbackGrace: TimeInterval = 0.5
+    package static let quicFallbackWindow: TimeInterval = 3
+
     // MARK: - Synthetic Address Pool
     
     package static let syntheticAddressPoolBaseIPv4: UInt32 = 0xC612_0000

@@ -19,6 +19,7 @@ package nonisolated struct QUICClientHelloSniffer {
     package static let minimumInitialDatagramSize = 1200
     package static let defaultBufferLimit = 8192
     package static let defaultDatagramLimit = 4
+    private static let fixedBit: UInt8 = 0x40
 
     private let bufferLimit: Int
     private let datagramLimit: Int
@@ -35,6 +36,11 @@ package nonisolated struct QUICClientHelloSniffer {
     package static func looksLikeClientInitial(_ datagram: Data) -> Bool {
         datagram.count >= Self.minimumInitialDatagramSize && QUICInitialPeek.hasSupportedLongHeader(datagram)
             || GQUICClientHello.looksLikeClientHello(datagram)
+    }
+
+    package static func mayBeQUIC(_ datagram: Data) -> Bool {
+        guard let first = datagram.first else { return false }
+        return first >= Self.fixedBit || GQUICClientHello.hasPublicHeader(datagram)
     }
 
     package mutating func feed(_ datagram: Data) -> State {

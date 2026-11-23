@@ -539,6 +539,7 @@ package actor TunnelStack {
 
     package nonisolated let tcpPressureLog = Mutex(PressureEventThrottle(scope: .tcp, message: "Connection table full"))
     package nonisolated let tcpConnections = Mutex(TCPConnectionTable())
+    package nonisolated let quicFallback = QUICFallbackTracker()
 
     package nonisolated func removeTCPConnection(_ id: ObjectIdentifier) {
         tcpConnections.withLock { $0.remove(id) }

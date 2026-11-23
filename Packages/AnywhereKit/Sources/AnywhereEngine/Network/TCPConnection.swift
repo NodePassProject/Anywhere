@@ -410,6 +410,9 @@ package actor TCPConnection: MITMSessionHost {
     private func applySNI(_ sni: String) {
         guard let stack, let policy else { return }
         sniffedSNI = sni
+        if policy.quicPolicy == .automatic {
+            stack.quicFallback.noteTCP(host: sni, port: dstPort)
+        }
 
         if policy.mitmEnabled, stack.mitmPolicy.matches(sni) {
             mitmEnabled = true

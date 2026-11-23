@@ -57,7 +57,7 @@ package actor UDPPlane {
         enum Cause {
             case policy
             case mitm(host: String)
-            case proxied(RouteTarget)
+            case proxied(RouteTarget, host: String?)
             case rejected
         }
         let cause: Cause
@@ -127,9 +127,9 @@ package actor UDPPlane {
             ? udpConfig.hostPolicy
             : stack.policy(for: datagram.source.address, in: udpConfig)
         if destination.port == 53 || policy.blockUDP { return nil }
-        if destination.port == 443 && policy.quicPolicy.blocksAllQUIC { return nil }
         if policy.blockWebRTC && TunnelStack.isSTUNMessage(datagram.payload) { return nil }
         guard let flow = flows[TunnelStack.UDPFlowKey(datagram)], !flow.isClosed else { return nil }
+        if flow.isQUIC && policy.quicPolicy.blocksAllQUIC { return nil }
         return flow
     }
 
@@ -247,7 +247,8 @@ package actor UDPPlane {
             return
         }
 
-        let isQUIC = Self.isQUIC(payload, port: dstPort)
+        let liveFlow = flows[flowKey].flatMap { $0.isClosed ? nil : $0 }
+        let isQUIC = liveFlow?.isQUIC ?? Self.isQUIC(payload, port: dstPort)
 
         if isQUIC && policy.quicPolicy.blocksAllQUIC {
             blockQUIC(datagram, flowKey: flowKey, cause: .policy)
@@ -370,8 +371,11 @@ package actor UDPPlane {
         }
 
         if isQUIC, blocksQUIC(routedTo: routeTarget, policy: policy) {
-            blockQUIC(datagram, flowKey: flowKey, cause: .proxied(routeTarget))
-            return
+            let probedHost = flowConfiguration.relaysUDP ? policyHost : nil
+            guard let probedHost, admitsQUIC(datagram, to: probedHost) else {
+                blockQUIC(datagram, flowKey: flowKey, cause: .proxied(routeTarget, host: probedHost))
+                return
+            }
         }
 
         guard makeRoomForNewFlow() else { return }
@@ -407,6 +411,13 @@ package actor UDPPlane {
         )
     }
 
+    private func admitsQUIC(_ datagram: InboundDatagram, to host: String) -> Bool {
+        let port = datagram.destination.port
+        return QUICClientHelloSniffer.looksLikeClientInitial(datagram.payload)
+            ? stack.quicFallback.admitsQUIC(host: host, port: port)
+            : stack.quicFallback.isQUICOnly(host: host, port: port)
+    }
+
     private func revalidateQUIC() {
         let udpConfig = stack.udpConfig()
         for (key, block) in quicBlocks
@@ -421,8 +432,9 @@ package actor UDPPlane {
                 cause = .policy
             } else if blocksQUIC(to: host, policy: policy) {
                 cause = .mitm(host: host)
-            } else if blocksQUIC(routedTo: flow.routeTarget, policy: policy) {
-                cause = .proxied(flow.routeTarget)
+            } else if blocksQUIC(routedTo: flow.routeTarget, policy: policy),
+                      !stack.quicFallback.isQUICOnly(host: host, port: key.destination.port) {
+                cause = .proxied(flow.routeTarget, host: host)
             } else {
                 continue
             }
@@ -436,13 +448,15 @@ package actor UDPPlane {
         switch cause {
         case .policy: return policy.quicPolicy.blocksAllQUIC
         case .mitm(let host): return blocksQUIC(to: host, policy: policy)
-        case .proxied(let routeTarget): return blocksQUIC(routedTo: routeTarget, policy: policy)
+        case .proxied(let routeTarget, _): return blocksQUIC(routedTo: routeTarget, policy: policy)
         case .rejected: return true
         }
     }
 
     private static func isQUIC(_ payload: Data, port: UInt16) -> Bool {
-        port == 443 || QUICClientHelloSniffer.looksLikeClientInitial(payload)
+        port == 443
+            ? QUICClientHelloSniffer.mayBeQUIC(payload)
+            : QUICClientHelloSniffer.looksLikeClientInitial(payload)
     }
 
     private func blockQUIC(_ datagram: InboundDatagram, flowKey: TunnelStack.UDPFlowKey, cause: QUICBlock.Cause) {
@@ -466,6 +480,10 @@ package actor UDPPlane {
         guard var block = quicBlocks[flowKey] else { return false }
         let now = MonotonicClock.now
         guard now <= block.deadline else {
+            quicBlocks.removeValue(forKey: flowKey)
+            return false
+        }
+        if case .proxied(_, let host?) = block.cause, admitsQUIC(datagram, to: host) {
             quicBlocks.removeValue(forKey: flowKey)
             return false
         }

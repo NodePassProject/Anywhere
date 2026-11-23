@@ -194,6 +194,9 @@ extension TunnelStack {
         }
         
         guard let nativeConnection = pending.accept() else { return nil }
+        if policy.quicPolicy == .automatic {
+            quicFallback.noteTCP(host: dstHost, port: dstPort)
+        }
         let delegate = TCPConnection(
             stack: self,
             connection: nativeConnection,
