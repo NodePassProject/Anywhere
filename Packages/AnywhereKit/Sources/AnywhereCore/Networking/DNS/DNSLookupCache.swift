@@ -75,15 +75,6 @@ package nonisolated final class DNSLookupCache<Key: Hashable & Sendable, Value: 
         _ = join(key, from: upstream, forceFresh: false, lookup: lookup)
     }
 
-    @discardableResult
-    package func flush() -> Int {
-        state.withLock { state in
-            let count = state.entries.count
-            Self.reset(&state)
-            return count
-        }
-    }
-
     // MARK: - Internal
 
     private func join(_ key: Key, from upstream: DNSUpstream, forceFresh: Bool, lookup: @escaping Lookup) -> Join {

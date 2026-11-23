@@ -36,10 +36,6 @@ package nonisolated final class ECHResolver: Sendable {
         }
     }
 
-    package func flush() {
-        cache.flush()
-    }
-
     // MARK: - Internal
 
     private func lookup(_ host: String, upstream: DNSUpstream) async -> (payload: Data, ttl: UInt32)? {

@@ -507,11 +507,15 @@ package nonisolated final class QUICDatagramEngine: Sendable {
         }
 
         let receiver = Receiver(descriptor: descriptor, obfuscator: obfuscator, sink: sink, terminated: terminated)
+        let pathLost = pathLost
         let socket = SocketReadinessBridge(
             descriptor: descriptor,
             queue: executor.queue,
             onReadable: { receiver.handleReadable() },
-            onWritable: {}
+            onWritable: {},
+            onPathLost: {
+                if pathLost.claim() { sink.waiting(EADDRNOTAVAIL) }
+            }
         )
         receiver.attach(
             socket: socket,

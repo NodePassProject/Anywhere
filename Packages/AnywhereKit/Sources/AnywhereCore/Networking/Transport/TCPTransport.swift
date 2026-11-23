@@ -412,7 +412,8 @@ package nonisolated final class TCPTransportEngine: Sendable {
                 descriptor: descriptor,
                 queue: queue,
                 onReadable: { [weak self] in self?.handleReadable() },
-                onWritable: { [weak self] in self?.handleWritable(descriptor) }
+                onWritable: { [weak self] in self?.handleWritable(descriptor) },
+                onPathLost: { [weak self] in self?.handlePathLost(descriptor) }
             )
             if code == 0 {
                 establish(socket, &state)
@@ -457,18 +458,22 @@ package nonisolated final class TCPTransportEngine: Sendable {
         let socket = state.attempts.remove(at: index)
         let code = SocketAddress.option(descriptor, SOL_SOCKET, SO_ERROR)
         guard code == 0 else {
-            socket.close()
-            state.lastFailure = code
-            if state.attempts.isEmpty, !startAttempt(&state) {
-                return fail(&state, code: state.lastFailure, operation: .connect)
-            }
-            if case .connected = state.phase {
-                return flush(&state)
-            }
-            return nil
+            return abandonAttempt(socket, code: code, &state)
         }
         establish(socket, &state)
         return flush(&state)
+    }
+
+    private func abandonAttempt(_ socket: SocketReadinessBridge, code: Int32, _ state: inout State) -> Resumptions? {
+        socket.close()
+        state.lastFailure = code
+        if state.attempts.isEmpty, !startAttempt(&state) {
+            return fail(&state, code: state.lastFailure, operation: .connect)
+        }
+        if case .connected = state.phase {
+            return flush(&state)
+        }
+        return nil
     }
 
     // MARK: Events
@@ -494,6 +499,21 @@ package nonisolated final class TCPTransportEngine: Sendable {
                 return settleAttempt(descriptor, &state)
             case .connected(let socket) where socket.descriptor == descriptor:
                 return flush(&state)
+            case .connected, .failed, .closed:
+                return nil
+            }
+        }
+        resumptions?.resume()
+    }
+
+    private func handlePathLost(_ descriptor: Int32) {
+        let resumptions: Resumptions? = state.withLock { state in
+            switch state.phase {
+            case .connecting:
+                guard let index = state.attempts.firstIndex(where: { $0.descriptor == descriptor }) else { return nil }
+                return abandonAttempt(state.attempts.remove(at: index), code: EADDRNOTAVAIL, &state)
+            case .connected(let socket) where socket.descriptor == descriptor:
+                return fail(&state, code: EADDRNOTAVAIL, operation: .receive)
             case .connected, .failed, .closed:
                 return nil
             }

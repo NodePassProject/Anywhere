@@ -404,8 +404,6 @@ open nonisolated class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked 
     // MARK: - Path Monitoring
 
     private func resolveAndUpdateNetworkContext(_ path: Network.NWPath) async {
-        DNSResolver.proxies.flush()
-        ECHResolver.shared.flush()
         tunnelStack.sourceClassifier.invalidate()
 
         let primaryType = path.availableInterfaces.first?.type

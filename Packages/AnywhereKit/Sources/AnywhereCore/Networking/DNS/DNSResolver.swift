@@ -104,10 +104,6 @@ package nonisolated final class DNSResolver: Sendable {
         await blockingBridge.translateAddress(address)
     }
 
-    package func flush() {
-        cache.flush()
-    }
-
     // MARK: - Internal
 
     private func lookup(

@@ -195,7 +195,8 @@ package nonisolated final class UDPTransportEngine: Sendable {
                     descriptor: descriptor,
                     queue: queue,
                     onReadable: { [weak self] in self?.handleReadable() },
-                    onWritable: {}
+                    onWritable: {},
+                    onPathLost: { [weak self] in self?.handlePathLost() }
                 ))
                 return
             }
@@ -286,6 +287,18 @@ package nonisolated final class UDPTransportEngine: Sendable {
                 return nil
             }
         }
+    }
+
+    private func handlePathLost() {
+        let pending: CheckedContinuation<Data, any Error>? = state.withLock { state in
+            guard case .connected(let socket) = state.phase else { return nil }
+            socket.close()
+            state.phase = .failed(EADDRNOTAVAIL)
+            let pending = state.pendingRead
+            state.pendingRead = nil
+            return pending
+        }
+        pending?.resume(throwing: AnywhereError.socketFailure(EADDRNOTAVAIL, operation: .receive))
     }
 
     private func handleReadable() {

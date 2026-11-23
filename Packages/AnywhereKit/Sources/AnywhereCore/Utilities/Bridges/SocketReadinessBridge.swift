@@ -39,13 +39,15 @@ package nonisolated final class SocketReadinessBridge: @unchecked Sendable {
 
     private let readSource: DispatchSourceRead
     private let writeSource: DispatchSourceWrite
+    private let pathEnrollment: PathLedger.Enrollment
     private let state = Mutex(State())
 
     package init(
         descriptor: Int32,
         queue: DispatchQueue,
         onReadable: @escaping @Sendable () -> Void,
-        onWritable: @escaping @Sendable () -> Void
+        onWritable: @escaping @Sendable () -> Void,
+        onPathLost: @escaping @Sendable () -> Void
     ) {
         self.descriptor = descriptor
         let owner = Descriptor(descriptor)
@@ -55,6 +57,7 @@ package nonisolated final class SocketReadinessBridge: @unchecked Sendable {
         writeSource = DispatchSource.makeWriteSource(fileDescriptor: descriptor, queue: queue)
         writeSource.setEventHandler(handler: onWritable)
         writeSource.setCancelHandler { owner.sourceCancelled() }
+        pathEnrollment = PathLedger.shared.enroll(descriptor: descriptor, queue: queue, onPathLost: onPathLost)
     }
 
     deinit {
@@ -79,6 +82,7 @@ package nonisolated final class SocketReadinessBridge: @unchecked Sendable {
         state.withLock { state in
             guard !state.closed else { return }
             state.closed = true
+            PathLedger.shared.withdraw(pathEnrollment)
             Self.apply(true, to: &state.read, source: readSource)
             Self.apply(true, to: &state.write, source: writeSource)
             readSource.cancel()

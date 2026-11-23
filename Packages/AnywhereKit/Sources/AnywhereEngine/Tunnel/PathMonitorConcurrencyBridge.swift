@@ -30,6 +30,9 @@ package nonisolated final class PathMonitorConcurrencyBridge: Sendable {
             let monitor = NWPathMonitor()
             let previous = Mutex<Network.NWPath?>(nil)
             monitor.pathUpdateHandler = { path in
+                if path.status == .satisfied {
+                    PathLedger.shared.abandonStranded()
+                }
                 let changed = previous.withLock { stored in
                     guard stored != path else { return false }
                     stored = path
