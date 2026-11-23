@@ -193,7 +193,8 @@ package nonisolated final class MITMCertificateStore: Sendable {
     package func exportMobileConfig() -> Data? {
         guard let (caPrivateKey, certificateDER) = loadCA() else { return nil }
 
-        let identifier = "com.argsment.Anywhere.mitm.root"
+        let fingerprint = SHA256.hash(data: certificateDER).prefix(8).map { String(format: "%02x", $0) }.joined()
+        let identifier = "com.argsment.Anywhere.mitm.root.\(fingerprint)"
         let payloadIdentifier = "\(identifier).payload"
         let payloadUUID = UUID().uuidString
         let outerUUID = UUID().uuidString
