@@ -131,6 +131,7 @@ package nonisolated enum AWCore {
         case experimentalEnabled
         case fallbackDNSMode
         case fallbackDNSServer
+        case gatewayDetectionEnabled
         case gatewayDeviceSettings
         case gatewayMITMProfileServerEnabled
         case gatewayModeEnabled
@@ -397,6 +398,14 @@ package nonisolated enum AWCore {
 
     package static func setGatewayModeEnabled(_ value: Bool) {
         store.set(value, forKey: .gatewayModeEnabled)
+    }
+
+    package static func getGatewayDetectionEnabled() -> Bool {
+        store.bool(forKey: .gatewayDetectionEnabled)
+    }
+
+    package static func setGatewayDetectionEnabled(_ value: Bool) {
+        store.set(value, forKey: .gatewayDetectionEnabled)
     }
 
     package static func getGatewayMITMProfileServerEnabled() -> Bool {

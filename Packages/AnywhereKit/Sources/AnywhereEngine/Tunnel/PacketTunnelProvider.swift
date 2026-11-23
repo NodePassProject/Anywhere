@@ -391,6 +391,9 @@ open nonisolated class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked 
                     }
                 }
             }
+            group.addTask {
+                await self.monitorGatewayDetectionSetting()
+            }
         }
     }
 
@@ -404,12 +407,13 @@ open nonisolated class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked 
         let primaryType = path.availableInterfaces.first?.type
         let isWiFi = primaryType == .wifi
         let isCellular = primaryType == .cellular
+        async let isBehindGateway = probeGateway(isCellular: isCellular)
 #if os(iOS) || os(macOS)
         if isWiFi {
             let ssid = await pathMonitorBridge.currentWiFiSSID()
             await tunnelStack.updateNetworkContext(
                 NetworkContext(
-                    isWiFi: true, isCellular: false, ssid: ssid
+                    isWiFi: true, isCellular: false, ssid: ssid, isBehindGateway: await isBehindGateway
                 )
             )
             return
@@ -417,9 +421,27 @@ open nonisolated class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked 
 #endif
         await tunnelStack.updateNetworkContext(
             NetworkContext(
-                isWiFi: isWiFi, isCellular: isCellular, ssid: nil
+                isWiFi: isWiFi, isCellular: isCellular, ssid: nil, isBehindGateway: await isBehindGateway
             )
         )
+    }
+
+    // MARK: - Gateway Detection
+
+    private func probeGateway(isCellular: Bool) async -> Bool {
+        guard !isCellular, AWCore.getGatewayDetectionEnabled() else { return false }
+        return await GatewayBeacon.probe()
+    }
+
+    private func monitorGatewayDetectionSetting() async {
+        var wasEnabled = AWCore.getGatewayDetectionEnabled()
+        for await _ in AWNotificationCenter.observe([.tunnelSettings]) {
+            let isEnabled = AWCore.getGatewayDetectionEnabled()
+            guard isEnabled != wasEnabled else { continue }
+            wasEnabled = isEnabled
+            let isBehindGateway = await probeGateway(isCellular: tunnelStack.networkContext.isCellular)
+            await tunnelStack.updateGatewayPresence(isBehindGateway)
+        }
     }
 
 #if os(macOS)

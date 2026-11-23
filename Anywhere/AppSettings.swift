@@ -104,6 +104,13 @@ final class AppSettings {
         }
     }
 
+    var gatewayDetectionEnabled: Bool {
+        didSet {
+            AWCore.setGatewayDetectionEnabled(gatewayDetectionEnabled)
+            AWNotificationCenter.post(.tunnelSettings)
+        }
+    }
+
     var tunnelExcludedRoutes: [String] {
         didSet {
             AWCore.setTunnelExcludedRoutes(tunnelExcludedRoutes)
@@ -328,6 +335,7 @@ final class AppSettings {
         echDNSDoHURL = AWCore.getECHDNSDoHURL()
         fallbackDNSMode = AWCore.getFallbackDNSMode()
         fallbackDNSServer = AWCore.getFallbackDNSServer()
+        gatewayDetectionEnabled = AWCore.getGatewayDetectionEnabled()
         hideVPNIcon = AWCore.getHideVPNIcon()
         hostMappings = HostMapping.load()
         localRequestDNSMode = AWCore.getLocalRequestDNSMode()

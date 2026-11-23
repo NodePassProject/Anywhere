@@ -12,4 +12,5 @@ package nonisolated struct NetworkContext: Equatable {
     package var isWiFi = false
     package var isCellular = false
     package var ssid: String?
+    package var isBehindGateway = false
 }

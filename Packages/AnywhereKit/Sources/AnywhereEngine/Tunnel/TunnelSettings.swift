@@ -12,6 +12,7 @@ package nonisolated struct TunnelSettings: Equatable {
     package var baseProxyMode: ProxyMode = .routed
     package var cellularProxyMode: ProxyMode?
     package var ssidProxyModes: [String: ProxyMode] = [:]
+    package var gatewayDetectionEnabled = false
     package var blockUDP = false
     package var quicPolicy: QUICPolicy = .blocked
     package var blockWebRTC = true
@@ -31,6 +32,7 @@ package nonisolated struct TunnelSettings: Equatable {
             baseProxyMode: AWCore.getProxyMode(),
             cellularProxyMode: AWCore.getCellularProxyMode(),
             ssidProxyModes: Dictionary(AWCore.getSSIDProxyModes().map { ($0.ssid, $0.proxyMode) }, uniquingKeysWith: { first, _ in first }),
+            gatewayDetectionEnabled: AWCore.getGatewayDetectionEnabled(),
             blockUDP: AWCore.getBlockUDP(),
             quicPolicy: AWCore.getQUICPolicy(),
             blockWebRTC: AWCore.getBlockWebRTC(),

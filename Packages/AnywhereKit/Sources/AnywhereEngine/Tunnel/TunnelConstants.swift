@@ -22,6 +22,12 @@ package nonisolated enum TunnelConstants {
 
     package static let hostWiFiQueryTimeout: Duration = .seconds(1)
 
+    // MARK: - Gateway Detection
+
+    package static let gatewayBeaconTimeout: Duration = .seconds(1)
+    package static let gatewayBeaconRetryDelay: Duration = .milliseconds(300)
+    package static let gatewayBeaconAnswerTTL: UInt32 = 0
+
     // MARK: - Tunnel MTU
 
     package static let tunnelMTUCandidates = [4064, 4032, 3072, 2016]

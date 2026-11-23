@@ -143,12 +143,21 @@ extension TunnelStack {
 
     package func updateNetworkContext(_ context: NetworkContext) {
         guard context != networkContext else { return }
+        if context.isBehindGateway != networkContext.isBehindGateway {
+            logger.info(.gateway, context.isBehindGateway ? "Anywhere gateway detected" : "Anywhere gateway no longer detected")
+        }
         networkContext = context
 
         guard phase == .running, let configuration else { return }
         let newEffective = computeEffectiveProxyMode()
         guard newEffective != proxyMode else { return }
         restartStack(configuration: configuration, revalidateMode: true)
+    }
+
+    package func updateGatewayPresence(_ isBehindGateway: Bool) {
+        var context = networkContext
+        context.isBehindGateway = isBehindGateway
+        updateNetworkContext(context)
     }
 
 #if os(macOS)

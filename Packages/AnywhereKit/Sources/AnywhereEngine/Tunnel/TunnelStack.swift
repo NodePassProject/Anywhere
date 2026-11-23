@@ -632,6 +632,9 @@ package actor TunnelStack {
     }
 
     package static func effectiveProxyMode(settings: TunnelSettings, network: NetworkContext) -> ProxyMode {
+        if settings.gatewayDetectionEnabled, network.isBehindGateway {
+            return .strictDirect
+        }
         if network.isWiFi, let ssid = network.ssid, let proxyMode = settings.ssidProxyModes[ssid] {
             return proxyMode
         }

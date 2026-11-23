@@ -117,4 +117,37 @@ package nonisolated enum DNSPacket {
         }
         return response
     }
+
+    package static func generateResponse(
+        query queryData: UnsafeBufferPointer<UInt8>,
+        record rdata: [UInt8],
+        qtype: UInt16,
+        ttl: UInt32
+    ) -> Data? {
+        guard queryData.count >= 12, let source = queryData.baseAddress else { return nil }
+
+        var offset = 12
+        while offset < queryData.count {
+            let labelLen = Int(queryData[offset])
+            offset += 1
+            if labelLen == 0 { break }
+            if labelLen & 0xC0 != 0 { break }
+            offset += labelLen
+        }
+        offset += 4
+        guard offset <= queryData.count else { return nil }
+        guard offset + 12 + rdata.count <= maxUDPResponseLength else { return nil }
+
+        var response = Data(bytes: source, count: offset)
+        response[2] = 0x85
+        response[3] = 0x80
+        response.replaceSubrange(4..<12, with: [0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00])
+        response.append(contentsOf: [0xC0, 0x0C, UInt8(qtype >> 8), UInt8(qtype & 0xFF), 0x00, 0x01])
+        response.append(contentsOf: [
+            UInt8((ttl >> 24) & 0xFF), UInt8((ttl >> 16) & 0xFF), UInt8((ttl >> 8) & 0xFF), UInt8(ttl & 0xFF),
+            UInt8(rdata.count >> 8), UInt8(rdata.count & 0xFF),
+        ])
+        response.append(contentsOf: rdata)
+        return response
+    }
 }

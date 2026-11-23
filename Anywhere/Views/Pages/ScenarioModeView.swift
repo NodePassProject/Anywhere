@@ -86,6 +86,14 @@ struct ScenarioModeView: View {
                 } footer: {
                     Text("The mode Anywhere switches to when connected to each SSID.")
                 }
+
+                Section {
+                    Toggle("Anywhere Gateway Detection", isOn: $settings.gatewayDetectionEnabled)
+                } header: {
+                    Text("Gateway")
+                } footer: {
+                    Text("Switches to \(ProxyMode.strictDirect.title) when this device is connected to Anywhere Gateway.")
+                }
             }
             .navigationTitle("Scenario Mode")
             .toolbar {

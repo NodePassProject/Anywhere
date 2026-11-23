@@ -126,64 +126,6 @@
         }
       }
     },
-    "%@ is installed and trusted." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الشهادة %@ مثبتة وموثوقة."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ is installed and trusted."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El certificado %@ está instalado y es de confianza."
-          }
-        },
-        "fa" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "گواهی %@ نصب و مورد اعتماد است."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сертификат %@ установлен и является доверенным."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ sertifikası yüklendi ve güveniliyor."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chứng chỉ %@ đã được cài đặt và tin cậy."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 已安装且受信任。"
-          }
-        },
-        "zh-HK" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 已安裝並受信任。"
-          }
-        }
-      }
-    },
     "%@ → %@" : {
       "localizations" : {
         "ar" : {
@@ -238,6 +180,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ → %2$@"
+          }
+        }
+      }
+    },
+    "%@ is installed and trusted." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الشهادة %@ مثبتة وموثوقة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is installed and trusted."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El certificado %@ está instalado y es de confianza."
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "گواهی %@ نصب و مورد اعتماد است."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сертификат %@ установлен и является доверенным."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sertifikası yüklendi ve güveniliyor."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chứng chỉ %@ đã được cài đặt và tin cậy."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已安装且受信任。"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已安裝並受信任。"
           }
         }
       }
@@ -2963,6 +2963,64 @@
         }
       }
     },
+    "Anywhere Gateway Detection" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتشاف بوابة Anywhere"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anywhere Gateway Detection"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detección de puerta de enlace Anywhere"
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشخیص دروازه Anywhere"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обнаружение шлюза Anywhere"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anywhere Ağ Geçidi Algılama"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phát hiện cổng mạng Anywhere"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anywhere 网关检测"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anywhere 閘道偵測"
+          }
+        }
+      }
+    },
     "Anywhere is an independent project and is not affiliated with, endorsed by, or sponsored by any of the companies listed below." : {
       "localizations" : {
         "ar" : {
@@ -4537,16 +4595,16 @@
             "value" : "Dữ liệu di động"
           }
         },
-        "zh-HK" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "流動數據"
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "蜂窝数据"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "流動數據"
           }
         }
       }
@@ -9528,6 +9586,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已解鎖全部功能"
+          }
+        }
+      }
+    },
+    "Gateway" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البوابة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gateway"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puerta de enlace"
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دروازه"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Шлюз"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ağ Geçidi"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cổng mạng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网关"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閘道"
           }
         }
       }
@@ -14679,16 +14795,16 @@
             "value" : "Không có SSID"
           }
         },
-        "zh-HK" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "沒有 SSID"
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "无 SSID"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有 SSID"
           }
         }
       }
@@ -19527,16 +19643,16 @@
             "value" : "Chế độ kịch bản"
           }
         },
-        "zh-HK" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "場景模式"
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "场景模式"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "場景模式"
           }
         }
       }
@@ -21721,6 +21837,442 @@
         }
       }
     },
+    "Switches to %@ when this device is connected to Anywhere Gateway." : {
+      "localizations" : {
+        "ar" : {
+          "variations" : {
+            "device" : {
+              "appletv" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ينتقل إلى %@ عند اتصال هذا الـ Apple TV ببوابة Anywhere."
+                }
+              },
+              "applevision" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ينتقل إلى %@ عند اتصال هذا الـ Apple Vision ببوابة Anywhere."
+                }
+              },
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ينتقل إلى %@ عند اتصال هذا الـ iPad ببوابة Anywhere."
+                }
+              },
+              "iphone" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ينتقل إلى %@ عند اتصال هذا الـ iPhone ببوابة Anywhere."
+                }
+              },
+              "ipod" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ينتقل إلى %@ عند اتصال هذا الـ iPod ببوابة Anywhere."
+                }
+              },
+              "mac" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ينتقل إلى %@ عند اتصال هذا الـ Mac ببوابة Anywhere."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ينتقل إلى %@ عند اتصال هذا الجهاز ببوابة Anywhere."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "device" : {
+              "appletv" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Switches to %@ when this Apple TV is connected to Anywhere Gateway."
+                }
+              },
+              "applevision" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Switches to %@ when this Apple Vision is connected to Anywhere Gateway."
+                }
+              },
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Switches to %@ when this iPad is connected to Anywhere Gateway."
+                }
+              },
+              "iphone" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Switches to %@ when this iPhone is connected to Anywhere Gateway."
+                }
+              },
+              "ipod" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Switches to %@ when this iPod is connected to Anywhere Gateway."
+                }
+              },
+              "mac" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Switches to %@ when this Mac is connected to Anywhere Gateway."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "Switches to %@ when this device is connected to Anywhere Gateway."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "device" : {
+              "appletv" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Cambia a %@ cuando este Apple TV está conectado a la puerta de enlace Anywhere."
+                }
+              },
+              "applevision" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Cambia a %@ cuando este Apple Vision está conectado a la puerta de enlace Anywhere."
+                }
+              },
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Cambia a %@ cuando este iPad está conectado a la puerta de enlace Anywhere."
+                }
+              },
+              "iphone" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Cambia a %@ cuando este iPhone está conectado a la puerta de enlace Anywhere."
+                }
+              },
+              "ipod" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Cambia a %@ cuando este iPod está conectado a la puerta de enlace Anywhere."
+                }
+              },
+              "mac" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Cambia a %@ cuando este Mac está conectado a la puerta de enlace Anywhere."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Cambia a %@ cuando este dispositivo está conectado a la puerta de enlace Anywhere."
+                }
+              }
+            }
+          }
+        },
+        "fa" : {
+          "variations" : {
+            "device" : {
+              "appletv" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "هنگامی که این Apple TV به دروازه Anywhere متصل است، به %@ تغییر می‌کند."
+                }
+              },
+              "applevision" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "هنگامی که این Apple Vision به دروازه Anywhere متصل است، به %@ تغییر می‌کند."
+                }
+              },
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "هنگامی که این iPad به دروازه Anywhere متصل است، به %@ تغییر می‌کند."
+                }
+              },
+              "iphone" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "هنگامی که این iPhone به دروازه Anywhere متصل است، به %@ تغییر می‌کند."
+                }
+              },
+              "ipod" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "هنگامی که این iPod به دروازه Anywhere متصل است، به %@ تغییر می‌کند."
+                }
+              },
+              "mac" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "هنگامی که این Mac به دروازه Anywhere متصل است، به %@ تغییر می‌کند."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "هنگامی که این دستگاه به دروازه Anywhere متصل است، به %@ تغییر می‌کند."
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "device" : {
+              "appletv" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Переключается на режим «%@», когда этот Apple TV подключён к шлюзу Anywhere."
+                }
+              },
+              "applevision" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Переключается на режим «%@», когда этот Apple Vision подключён к шлюзу Anywhere."
+                }
+              },
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Переключается на режим «%@», когда этот iPad подключён к шлюзу Anywhere."
+                }
+              },
+              "iphone" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Переключается на режим «%@», когда этот iPhone подключён к шлюзу Anywhere."
+                }
+              },
+              "ipod" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Переключается на режим «%@», когда этот iPod подключён к шлюзу Anywhere."
+                }
+              },
+              "mac" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Переключается на режим «%@», когда этот Mac подключён к шлюзу Anywhere."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Переключается на режим «%@», когда это устройство подключено к шлюзу Anywhere."
+                }
+              }
+            }
+          }
+        },
+        "tr" : {
+          "variations" : {
+            "device" : {
+              "appletv" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Bu Apple TV Anywhere Ağ Geçidi'ne bağlandığında %@ moduna geçer."
+                }
+              },
+              "applevision" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Bu Apple Vision Anywhere Ağ Geçidi'ne bağlandığında %@ moduna geçer."
+                }
+              },
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Bu iPad Anywhere Ağ Geçidi'ne bağlandığında %@ moduna geçer."
+                }
+              },
+              "iphone" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Bu iPhone Anywhere Ağ Geçidi'ne bağlandığında %@ moduna geçer."
+                }
+              },
+              "ipod" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Bu iPod Anywhere Ağ Geçidi'ne bağlandığında %@ moduna geçer."
+                }
+              },
+              "mac" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Bu Mac Anywhere Ağ Geçidi'ne bağlandığında %@ moduna geçer."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Bu aygıt Anywhere Ağ Geçidi'ne bağlandığında %@ moduna geçer."
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "variations" : {
+            "device" : {
+              "appletv" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Chuyển sang %@ khi Apple TV này được kết nối với cổng mạng Anywhere."
+                }
+              },
+              "applevision" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Chuyển sang %@ khi Apple Vision này được kết nối với cổng mạng Anywhere."
+                }
+              },
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Chuyển sang %@ khi iPad này được kết nối với cổng mạng Anywhere."
+                }
+              },
+              "iphone" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Chuyển sang %@ khi iPhone này được kết nối với cổng mạng Anywhere."
+                }
+              },
+              "ipod" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Chuyển sang %@ khi iPod này được kết nối với cổng mạng Anywhere."
+                }
+              },
+              "mac" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Chuyển sang %@ khi Mac này được kết nối với cổng mạng Anywhere."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Chuyển sang %@ khi thiết bị này được kết nối với cổng mạng Anywhere."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "device" : {
+              "appletv" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "这台 Apple TV 连接到 Anywhere 网关时切换到%@。"
+                }
+              },
+              "applevision" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "这台 Apple Vision 连接到 Anywhere 网关时切换到%@。"
+                }
+              },
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "这台 iPad 连接到 Anywhere 网关时切换到%@。"
+                }
+              },
+              "iphone" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "这台 iPhone 连接到 Anywhere 网关时切换到%@。"
+                }
+              },
+              "ipod" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "这台 iPod 连接到 Anywhere 网关时切换到%@。"
+                }
+              },
+              "mac" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "这台 Mac 连接到 Anywhere 网关时切换到%@。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "这台设备连接到 Anywhere 网关时切换到%@。"
+                }
+              }
+            }
+          }
+        },
+        "zh-HK" : {
+          "variations" : {
+            "device" : {
+              "appletv" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "此 Apple TV 連接至 Anywhere 閘道時切換至%@。"
+                }
+              },
+              "applevision" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "此 Apple Vision 連接至 Anywhere 閘道時切換至%@。"
+                }
+              },
+              "ipad" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "此 iPad 連接至 Anywhere 閘道時切換至%@。"
+                }
+              },
+              "iphone" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "此 iPhone 連接至 Anywhere 閘道時切換至%@。"
+                }
+              },
+              "ipod" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "此 iPod 連接至 Anywhere 閘道時切換至%@。"
+                }
+              },
+              "mac" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "此 Mac 連接至 Anywhere 閘道時切換至%@。"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "此裝置連接至 Anywhere 閘道時切換至%@。"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Sync your data across your devices with iCloud." : {
       "localizations" : {
         "ar" : {
@@ -22232,16 +22784,16 @@
             "value" : "Chế độ mà Anywhere chuyển sang khi kết nối với từng SSID."
           }
         },
-        "zh-HK" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "連接各個 SSID 時，Anywhere 切換至的模式。"
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "连接到各个 SSID 时，Anywhere 切换到的模式。"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連接各個 SSID 時，Anywhere 切換至的模式。"
           }
         }
       }
@@ -22290,16 +22842,16 @@
             "value" : "Chế độ mà Anywhere chuyển sang khi sử dụng dữ liệu di động."
           }
         },
-        "zh-HK" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用流動數據時，Anywhere 切換至的模式。"
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用蜂窝数据时，Anywhere 切换到的模式。"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用流動數據時，Anywhere 切換至的模式。"
           }
         }
       }
@@ -25462,13 +26014,13 @@
             "value" : "Wi-Fi"
           }
         },
-        "zh-HK" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wi-Fi"
           }
         },
-        "zh-Hans" : {
+        "zh-HK" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wi-Fi"

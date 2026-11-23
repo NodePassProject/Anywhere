@@ -13,11 +13,11 @@ import AnywhereData
 @main
 struct AnywhereApp: App {
     @State private var container: AppContainer
+    @State private var deepLinkManager = DeepLinkManager()
+    @State private var mitmCertificateController = MITMCertificateController()
     @State private var operations: Operations
     @State private var settings: AppSettings
     @State private var voyagerStore = VoyagerStore()
-    @State private var mitmCertificateController = MITMCertificateController()
-    @State private var deepLinkManager = DeepLinkManager()
 
     init() {
         let container = AppContainer()
@@ -51,7 +51,6 @@ struct AnywhereApp: App {
             ContentView()
                 .modifier(AppShortcutParametersSync())
                 .dynamicTypeSize(...DynamicTypeSize.large)
-                .environment(operations)
                 .environment(container.appState)
                 .environment(container.tunnel)
                 .environment(container.selection)
@@ -65,10 +64,11 @@ struct AnywhereApp: App {
                 .environment(container.mitmRuleSetStore)
                 .environment(container.moduleStore)
                 .environment(container.certificateStore)
+                .environment(deepLinkManager)
+                .environment(mitmCertificateController)
+                .environment(operations)
                 .environment(settings)
                 .environment(voyagerStore)
-                .environment(mitmCertificateController)
-                .environment(deepLinkManager)
         }
     }
 }

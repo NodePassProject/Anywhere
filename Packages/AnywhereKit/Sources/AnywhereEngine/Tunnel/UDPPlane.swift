@@ -236,7 +236,9 @@ package actor UDPPlane {
             if let destination = TunnelStack.dnsDestination(
                 for: dstAddress.description, exempting: udpConfig.interceptExemptDNSServers
             ) {
-                if await handleDNSQuery(datagram, destination: destination, udpConfig: udpConfig, policy: policy) {
+                if await handleDNSQuery(
+                    datagram, destination: destination, udpConfig: udpConfig, policy: policy, locality: source.locality
+                ) {
                     return
                 }
             }
@@ -717,7 +719,8 @@ package actor UDPPlane {
         _ datagram: InboundDatagram,
         destination: TunnelStack.DNSDestination,
         udpConfig: TunnelStack.UDPConfig,
-        policy: SourcePolicy
+        policy: SourcePolicy,
+        locality: SourceLocality
     ) async -> Bool {
         let payload = datagram.payload
         guard let parsed = payload.withUnsafeBytes({ ptr -> (domain: String, qtype: UInt16)? in
@@ -730,6 +733,14 @@ package actor UDPPlane {
 
         if domain == "_dns.resolver.arpa" {
             return sendNODATA(answering: datagram, qtype: qtype)
+        }
+
+        if GatewayBeacon.matches(domain: domain, qtype: qtype) {
+            let proxiesForSource = stack.gatewayEnabled && locality == .neighbor && !policy.proxyMode.sendsDirectly
+            guard proxiesForSource, destination == .anywhereResolver else {
+                return sendNODATA(answering: datagram, qtype: qtype)
+            }
+            return sendGatewayBeaconAnswer(answering: datagram)
         }
 
         if qtype == 65 {
@@ -870,6 +881,17 @@ package actor UDPPlane {
                 answerIPs: [],
                 qtype: qtype
             )
+        }) else { return false }
+
+        stack.writeOutboundUDP(responseData, from: datagram.destination, to: datagram.source)
+
+        return true
+    }
+
+    private func sendGatewayBeaconAnswer(answering datagram: InboundDatagram) -> Bool {
+        guard let responseData = datagram.payload.withUnsafeBytes({ ptr -> Data? in
+            guard let base = ptr.bindMemory(to: UInt8.self).baseAddress else { return nil }
+            return GatewayBeacon.answer(to: UnsafeBufferPointer(start: base, count: ptr.count))
         }) else { return false }
 
         stack.writeOutboundUDP(responseData, from: datagram.destination, to: datagram.source)
