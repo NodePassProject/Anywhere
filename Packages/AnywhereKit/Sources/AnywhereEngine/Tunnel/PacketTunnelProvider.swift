@@ -332,6 +332,10 @@ open nonisolated class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked 
 
         case .fetchRemoteDevices:
             return encodeReply(RemoteDevicesResponse(devices: tunnelStack.remoteDevices.snapshot()))
+
+        case .removeRemoteDevice(let address):
+            tunnelStack.remoteDevices.remove(address)
+            return encodeReply(RemoteDevicesResponse(devices: tunnelStack.remoteDevices.snapshot()))
         }
     }
 

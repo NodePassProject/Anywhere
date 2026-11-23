@@ -14,6 +14,7 @@ package nonisolated enum TunnelMessage: Codable, Sendable {
     case fetchLogs
     case fetchRequests
     case fetchRemoteDevices
+    case removeRemoteDevice(String)
 }
 
 // MARK: - Active Configuration

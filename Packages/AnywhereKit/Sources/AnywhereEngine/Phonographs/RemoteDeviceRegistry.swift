@@ -67,6 +67,11 @@ package nonisolated final class RemoteDeviceRegistry: Sendable {
         }
     }
 
+    package func remove(_ address: String) {
+        guard case .v4(let address) = SourcePolicy.ipv4Address(address) else { return }
+        devices.withLock { $0[address] = nil }
+    }
+
     package func snapshot() -> [TunnelRemoteDevice] {
         let now = CFAbsoluteTimeGetCurrent()
         let devices = devices.withLock { devices in
