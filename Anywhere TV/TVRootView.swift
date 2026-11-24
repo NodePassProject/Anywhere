@@ -9,25 +9,33 @@ import SwiftUI
 import AnywhereCore
 import AnywhereData
 
+private enum TVPage: Hashable {
+    case launchpad
+    case dashboard
+    case toolbox
+}
+
 struct TVRootView: View {
     let container: AppContainer
 
+    @State private var selectedPage = TVPage.launchpad
+
     var body: some View {
-        TabView {
-            Tab("Launchpad", image: "anywhere.fill") {
+        TabView(selection: $selectedPage) {
+            Tab("Launchpad", image: "anywhere.fill", value: TVPage.launchpad) {
                 TVPageHost { TVLaunchpadViewController(container: container) }
                     .ignoresSafeArea()
             }
-            Tab("Data", systemImage: "cylinder.split.1x2.fill") {
-                TVPageHost { TVDataViewController(container: container) }
+            Tab("Dashboard", systemImage: "rectangle.3.group.fill", value: TVPage.dashboard) {
+                TVPageHost {
+                    TVDashboardViewController(container: container) {
+                        selectedPage = .launchpad
+                    }
+                }
                     .ignoresSafeArea()
             }
-            Tab("Tunnel", systemImage: "hammer.fill") {
-                TVPageHost { TVTunnelViewController(container: container) }
-                    .ignoresSafeArea()
-            }
-            Tab("Trusted Certificates", systemImage: "checkmark.seal.fill") {
-                TVPageHost { TVTrustedCertificatesViewController(container: container) }
+            Tab("Toolbox", systemImage: "latch.2.case.fill", value: TVPage.toolbox) {
+                TVPageHost { TVToolboxViewController(container: container) }
                     .ignoresSafeArea()
             }
         }
