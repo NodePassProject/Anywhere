@@ -270,6 +270,8 @@ package actor TunnelStack {
     
     package nonisolated let liveIPStack = Mutex<IPStack?>(nil)
 
+    package nonisolated let asleep = Atomic<Bool>(false)
+
     package nonisolated let udpCleanupSource = Mutex<UDPCleanupSource?>(nil)
 
     package nonisolated let tcpIdleSweepRegistration = Mutex<DeadlineRegistration?>(nil)

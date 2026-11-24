@@ -396,10 +396,12 @@ package nonisolated final class TCPTransportEngine: Sendable {
                 continue
             }
             SocketAddress.setOption(descriptor, IPPROTO_TCP, TCP_NODELAY, 1)
+            #if os(macOS)
             SocketAddress.setOption(descriptor, SOL_SOCKET, SO_KEEPALIVE, 1)
             SocketAddress.setOption(descriptor, IPPROTO_TCP, TCP_KEEPALIVE, 30)
             SocketAddress.setOption(descriptor, IPPROTO_TCP, TCP_KEEPCNT, 3)
             SocketAddress.setOption(descriptor, IPPROTO_TCP, TCP_KEEPINTVL, 10)
+            #endif
             SocketAddress.setOption(descriptor, IPPROTO_TCP, TCP_CONNECTIONTIMEOUT, Int32(connectTimeout))
 
             let code = candidate.connect(descriptor)

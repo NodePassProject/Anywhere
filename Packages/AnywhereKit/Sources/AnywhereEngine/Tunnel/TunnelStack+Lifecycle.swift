@@ -21,6 +21,7 @@ extension TunnelStack {
         guard transition(to: .starting) else { return false }
         let epoch = claimStartEpoch()
         TransportReclaim.unsealAll()
+        asleep.store(false, ordering: .relaxed)
         makeFreshDutyCycleStreams()
         purgeOutputBuffer()
         AnywhereLogger.installLogSink { [weak self] event in
@@ -137,8 +138,13 @@ extension TunnelStack {
 
     package func sleep() {
         guard phase == .running, let configuration else { return }
+        asleep.store(true, ordering: .relaxed)
         tearDownDataPlane(tcp: .silent)
         bringUpDataPlane(configuration: configuration)
+    }
+
+    package nonisolated func wake() {
+        asleep.store(false, ordering: .relaxed)
     }
 
     package func updateNetworkContext(_ context: NetworkContext) {

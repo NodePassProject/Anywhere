@@ -12,7 +12,7 @@ package nonisolated enum TunnelConstants {
 
     // MARK: - Connection Timeouts
     
-    package static let connectionIdleTimeout: TimeInterval = 300
+    package static let connectionIdleTimeout: TimeInterval = 7440
     package static let drainBeforeCloseTimeout: TimeInterval = 5
     package static let handshakeTimeout: TimeInterval = 10
     package static let sniffDeadline: TimeInterval = 0.5

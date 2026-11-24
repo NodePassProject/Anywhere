@@ -128,7 +128,7 @@ extension TunnelStack {
                 batch.append(packet)
             }
         }
-        if !batch.isEmpty, let ipStack = liveIPStack.withLock({ $0 }) {
+        if !batch.isEmpty, let ipStack = liveIPStack.withLock({ $0 }), !asleep.load(ordering: .relaxed) {
             ipStack.input(batch)
         }
     }

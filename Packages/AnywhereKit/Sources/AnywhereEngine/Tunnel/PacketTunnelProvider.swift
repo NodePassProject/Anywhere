@@ -370,6 +370,7 @@ open nonisolated class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked 
 
     open override func wake() {
         statsRecorder.noteWake()
+        tunnelStack.wake()
         TickScheduler.shared.resume()
     }
 
