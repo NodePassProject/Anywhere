@@ -23,6 +23,7 @@ struct ProxyEditorView: View {
     @State private var nowhereKey = ""
     @State private var nowhereNetwork: NowhereNetwork = .tcp
     @State private var nowhereMorph = true
+    @State private var nowhereCipher: NowhereMorphCipher = .chacha
     @State private var nowhereMorphPrelude: NowhereMorphPrelude = .fade
 
     @State private var vlessUUID = ""
@@ -519,12 +520,19 @@ struct ProxyEditorView: View {
                     TextWithColorfulIcon(title: "Morph", systemName: "waveform", foregroundStyle: .white, backgroundStyle: .indigo.gradient)
                 }
                 if nowhereMorph {
+                    Picker(selection: $nowhereCipher) {
+                        ForEach(NowhereMorphCipher.allCases, id: \.self) { cipher in
+                            Text(cipher.displayName).tag(cipher)
+                        }
+                    } label: {
+                        TextWithColorfulIcon(title: "Cipher", systemName: "lock.fill", foregroundStyle: .white, backgroundStyle: .red.gradient)
+                    }
                     Picker(selection: $nowhereMorphPrelude) {
                         ForEach(NowhereMorphPrelude.allCases, id: \.self) { prelude in
                             Text(prelude.displayName).tag(prelude)
                         }
                     } label: {
-                        TextWithColorfulIcon(title: "Prelude", systemName: "text.line.first.and.arrowtriangle.forward", foregroundStyle: .white, backgroundStyle: .indigo.gradient)
+                        TextWithColorfulIcon(title: "Prelude", systemName: "text.line.first.and.arrowtriangle.forward", foregroundStyle: .white, backgroundStyle: .orange.gradient)
                     }
                 }
             }
@@ -1107,6 +1115,7 @@ struct ProxyEditorView: View {
             nowhereKey = nowhere.key
             nowhereNetwork = nowhere.network
             nowhereMorph = nowhere.morph
+            nowhereCipher = nowhere.cipher
             nowhereMorphPrelude = nowhere.morphPrelude
         }
         if let vless = configuration.vless {
@@ -1330,7 +1339,8 @@ struct ProxyEditorView: View {
                 key: nowhereKey,
                 network: nowhereNetwork,
                 morph: nowhereMorph,
-                morphPrelude: nowhereMorphPrelude
+                morphPrelude: nowhereMorphPrelude,
+                cipher: nowhereCipher
             ))
         case .vless:
             var vlessTLSConfiguration: TLSConfiguration?

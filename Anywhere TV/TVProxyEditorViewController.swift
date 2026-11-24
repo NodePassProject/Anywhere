@@ -24,6 +24,7 @@ class TVProxyEditorViewController: UITableViewController {
     private var nowhereKey = ""
     private var nowhereNetwork: NowhereNetwork = .tcp
     private var nowhereMorph = true
+    private var nowhereCipher: NowhereMorphCipher = .chacha
     private var nowhereMorphPrelude: NowhereMorphPrelude = .fade
 
     private var vlessUUID = ""
@@ -165,7 +166,7 @@ class TVProxyEditorViewController: UITableViewController {
     private enum FieldKey {
         case name, address, port
         case outboundProtocol
-        case nowhereKey, nowhereNetwork, nowhereMorph, nowhereMorphPrelude
+        case nowhereKey, nowhereNetwork, nowhereMorph, nowhereCipher, nowhereMorphPrelude
         case vlessUUID, vlessEncryption, vlessTransport, vlessFlow, vlessSecurity
         case vlessWebSocketHost, vlessWebSocketPath
         case vlessHTTPUpgradeHost, vlessHTTPUpgradePath
@@ -294,6 +295,12 @@ class TVProxyEditorViewController: UITableViewController {
                 .toggle(label: String(localized: "Morph"), isOn: nowhereMorph, key: .nowhereMorph),
             ]
             if nowhereMorph {
+                transportRows.append(.selection(
+                    label: String(localized: "Cipher"),
+                    value: nowhereCipher.displayName,
+                    options: NowhereMorphCipher.allCases.map { ($0.displayName, $0.rawValue) },
+                    key: .nowhereCipher
+                ))
                 transportRows.append(.selection(
                     label: String(localized: "Prelude"),
                     value: nowhereMorphPrelude.displayName,
@@ -795,6 +802,8 @@ class TVProxyEditorViewController: UITableViewController {
         case .nowhereNetwork:
             if let network = NowhereNetwork(rawValue: value) { nowhereNetwork = network }
         case .nowhereMorph: nowhereMorph = value == "true"
+        case .nowhereCipher:
+            if let cipher = NowhereMorphCipher(rawValue: value) { nowhereCipher = cipher }
         case .nowhereMorphPrelude:
             if let prelude = NowhereMorphPrelude(rawValue: value) {
                 nowhereMorphPrelude = prelude
@@ -912,6 +921,7 @@ class TVProxyEditorViewController: UITableViewController {
             nowhereKey = nowhere.key
             nowhereNetwork = nowhere.network
             nowhereMorph = nowhere.morph
+            nowhereCipher = nowhere.cipher
             nowhereMorphPrelude = nowhere.morphPrelude
         }
         if let vless = configuration.vless {
@@ -1190,7 +1200,8 @@ class TVProxyEditorViewController: UITableViewController {
                 key: nowhereKey,
                 network: nowhereNetwork,
                 morph: nowhereMorph,
-                morphPrelude: nowhereMorphPrelude
+                morphPrelude: nowhereMorphPrelude,
+                cipher: nowhereCipher
             ))
         case .vless:
             let vlessXrayTransportLayer: XrayTransportLayer

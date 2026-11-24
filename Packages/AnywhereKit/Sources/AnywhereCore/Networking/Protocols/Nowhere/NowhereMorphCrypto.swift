@@ -5,6 +5,8 @@
 //  Created by NodePassProject on 10/5/26.
 //
 
+import CommonCrypto
+import CryptoKit
 import Foundation
 
 package nonisolated enum NowhereMorphCrypto {
@@ -236,5 +238,72 @@ package nonisolated enum NowhereMorphCrypto {
     @inline(__always)
     private static func loadWord(_ bytes: UnsafeRawBufferPointer, at offset: Int) -> UInt32 {
         UInt32(littleEndian: bytes.loadUnaligned(fromByteOffset: offset, as: UInt32.self))
+    }
+}
+
+extension NowhereMorphCrypto {
+    package final class AESCTR {
+        private static let byteLimit: UInt64 = 1 << 48
+        private let cryptor: CCCryptorRef
+        private var position: UInt64 = 0
+
+        package convenience init(tcpKey: Data, nonce: Data, offset: UInt64 = 0) throws {
+            guard offset <= Self.byteLimit else { throw Self.failure("stream limit exceeded") }
+            let key = HMAC<SHA256>.authenticationCode(for: nonce, using: SymmetricKey(data: tcpKey))
+            var block = (offset / 16).bigEndian
+            var counter = Data(repeating: 0, count: 8)
+            withUnsafeBytes(of: &block) { counter.append(contentsOf: $0) }
+            try self.init(key: Data(key.prefix(16)), counter: counter)
+            let skip = Int(offset % 16)
+            position = offset - UInt64(skip)
+            if skip != 0 {
+                _ = try apply(Data(repeating: 0, count: skip))
+            }
+        }
+
+        package init(key: Data, counter: Data) throws {
+            guard key.count == 16, counter.count == 16 else { throw Self.failure("invalid key or counter length") }
+            var ref: CCCryptorRef?
+            let status = key.withUnsafeBytes { keyBytes in
+                counter.withUnsafeBytes { counterBytes in
+                    CCCryptorCreateWithMode(
+                        CCOperation(kCCEncrypt), CCMode(kCCModeCTR), CCAlgorithm(kCCAlgorithmAES),
+                        CCPadding(ccNoPadding), counterBytes.baseAddress, keyBytes.baseAddress,
+                        keyBytes.count, nil, 0, 0, CCModeOptions(kCCModeOptionCTR_BE), &ref
+                    )
+                }
+            }
+            guard status == kCCSuccess, let ref else { throw Self.failure("initialization failed (\(status))") }
+            cryptor = ref
+        }
+
+        deinit {
+            CCCryptorRelease(cryptor)
+        }
+
+        package func apply(_ input: Data) throws -> Data {
+            var output = Data(count: input.count)
+            try input.withUnsafeBytes { source in
+                try output.withUnsafeMutableBytes { try apply(source, into: $0) }
+            }
+            return output
+        }
+
+        func apply(_ input: UnsafeRawBufferPointer, into output: UnsafeMutableRawBufferPointer) throws {
+            guard UInt64(input.count) <= Self.byteLimit - position else { throw Self.failure("stream limit exceeded") }
+            if input.isEmpty { return }
+            var written = 0
+            let status = CCCryptorUpdate(
+                cryptor, input.baseAddress, input.count, output.baseAddress, output.count, &written
+            )
+            guard status == kCCSuccess, written == input.count else {
+                throw Self.failure("operation failed (\(status))")
+            }
+            position += UInt64(written)
+        }
+
+        private static func failure(_ detail: String) -> AnywhereError {
+            .proxy(.nowhere, .protocolViolation(detail: "Morph AES \(detail)"))
+        }
     }
 }

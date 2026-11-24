@@ -165,6 +165,7 @@ package nonisolated final class NowhereSession: Sendable {
             morphObfuscator = try NowhereMorphPacketObfuscator(
                 sendKey: keys.udpClientToServer,
                 receiveKey: keys.udpServerToClient,
+                cipher: configuration.cipher,
                 prelude: configuration.morphPrelude
             )
         } else {

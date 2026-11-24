@@ -95,7 +95,7 @@ class TVProxyCell: UITableViewCell {
         nameLabel.text = item.name
         checkmarkView.isHidden = !item.isSelected
 
-        let tags = item.tags
+        let tags = item.tags(morphLabel: String(localized: "Morph"))
         for (index, pair) in tagContainers.enumerated() {
             if index < tags.count {
                 pair.label.text = tags[index]

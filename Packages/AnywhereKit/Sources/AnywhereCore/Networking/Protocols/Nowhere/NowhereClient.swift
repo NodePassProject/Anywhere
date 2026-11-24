@@ -43,6 +43,7 @@ package nonisolated final class NowhereClient: Sendable {
         let connectHost: String
         let port: UInt16
         let key: String
+        let cipher: NowhereMorphCipher?
         let morph: Bool
         let morphPrelude: NowhereMorphPrelude
         let chain: [ProxyConfiguration]
@@ -70,6 +71,7 @@ package nonisolated final class NowhereClient: Sendable {
             connectHost: configuration.connectHost,
             port: configuration.proxyPort,
             key: configuration.key,
+            cipher: configuration.morph ? configuration.cipher : nil,
             morph: configuration.morph,
             morphPrelude: configuration.morphPrelude,
             chain: []
@@ -110,6 +112,7 @@ package nonisolated final class NowhereClient: Sendable {
             connectHost: configuration.proxyHost,
             port: configuration.proxyPort,
             key: configuration.key,
+            cipher: configuration.morph ? configuration.cipher : nil,
             morph: configuration.morph,
             morphPrelude: configuration.morphPrelude,
             chain: chain

@@ -73,7 +73,7 @@ nonisolated extension ProxyConfiguration {
             remaining = String(remaining[..<questionIndex])
         }
         if let queryString {
-            let validatedKeys: Set<String> = ["net", "morph"]
+            let validatedKeys: Set<String> = ["net", "morph", "cipher"]
             var seenKeys = Set<String>()
             for parameter in queryString.split(separator: "&", omittingEmptySubsequences: false) {
                 let keyValue = parameter.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
@@ -113,6 +113,15 @@ nonisolated extension ProxyConfiguration {
         } else {
             network = .tcp
         }
+        let cipher: NowhereMorphCipher
+        if let rawCipher = parameters["cipher"] {
+            guard let parsed = NowhereMorphCipher(rawValue: rawCipher) else {
+                throw AnywhereError.parse(.invalidURL("Invalid Nowhere cipher value"))
+            }
+            cipher = parsed
+        } else {
+            cipher = .chacha
+        }
         let morph: Bool
         switch parameters["morph"] {
         case nil, "1": morph = true
@@ -128,7 +137,8 @@ nonisolated extension ProxyConfiguration {
                 NowhereConfiguration(
                     key: key,
                     network: network,
-                    morph: morph
+                    morph: morph,
+                    cipher: cipher
                 )
             )
         )

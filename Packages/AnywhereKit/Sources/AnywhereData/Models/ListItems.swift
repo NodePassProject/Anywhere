@@ -25,12 +25,12 @@ package final class ProxyListItem: Identifiable {
     package var isSelected: Bool
     package var latency: LatencyResult?
 
-    package var tags: [String] {
+    package func tags(morphLabel: String) -> [String] {
         var result = [protocolName]
         if let transportLayerTag { result.append(transportLayerTag) }
         if let securityLayerTag { result.append(securityLayerTag) }
         if isVision { result.append("Vision") }
-        if isMorph { result.append("Morph") }
+        if isMorph { result.append(morphLabel) }
         if isTsumux { result.append("Tsumux") }
         return result
     }

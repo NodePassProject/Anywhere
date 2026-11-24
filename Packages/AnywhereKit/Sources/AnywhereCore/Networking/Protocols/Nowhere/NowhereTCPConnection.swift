@@ -140,6 +140,7 @@ package actor NowhereTCPConnection: ProxyConnection {
                     client: client,
                     base: base,
                     keys: keys,
+                    cipher: configuration.cipher,
                     prelude: configuration.morphPrelude
                 )
             } else if let tunnel {
