@@ -223,7 +223,7 @@ class TVProxyEditorViewController: UITableViewController {
         ]
         if isNowhere {
             serverRows.append(.text(label: String(localized: "Port"), value: serverPort, placeholder: "443", key: .port))
-            serverRows.append(.text(label: String(localized: "Key"), value: nowhereKey, placeholder: String(localized: "Key"), key: .nowhereKey))
+            serverRows.append(.text(label: String(localized: "Nowhere.Key"), value: nowhereKey, placeholder: String(localized: "Nowhere.Key"), key: .nowhereKey))
         } else {
             serverRows.append(.text(label: String(localized: "Port"), value: serverPort, placeholder: "443", key: .port))
         }
@@ -251,7 +251,7 @@ class TVProxyEditorViewController: UITableViewController {
             serverRows.append(.text(label: String(localized: "Private Key", comment: "Private Key for Sudoku protocol Tsumux feature"), value: sudokuKey, placeholder: String(localized: "Private Key", comment: "Private Key for Sudoku protocol Tsumux feature"), key: .sudokuKey))
             serverRows.append(.text(label: String(localized: "Padding Rate", comment: "Padding Rate for Sudoku protocol Tsumux feature"), value: sudokuPaddingRateText, placeholder: "0", key: .sudokuPaddingRate))
         } else if isSudoku {
-            serverRows.append(.text(label: String(localized: "Key", comment: "Key for Sudoku protocol"), value: sudokuKey, placeholder: String(localized: "Key", comment: "Key for Sudoku protocol"), key: .sudokuKey))
+            serverRows.append(.text(label: String(localized: "Sudoku.Key"), value: sudokuKey, placeholder: String(localized: "Sudoku.Key"), key: .sudokuKey))
             serverRows.append(.selection(label: String(localized: "AEAD", comment: "AEAD for Sudoku protocol"), value: sudokuAEADMethod.displayName, options: SudokuAEADMethod.allCases.map { ($0.displayName, $0.rawValue) }, key: .sudokuAEADMethod))
             serverRows.append(.text(label: String(localized: "Maximum Padding", comment: "Maximum Padding for Sudoku protocol"), value: sudokuPaddingMaxText, placeholder: "15", key: .sudokuPaddingMax))
             serverRows.append(.text(label: String(localized: "Minimum Padding", comment: "Minimum Padding for Sudoku protocol"), value: sudokuPaddingMinText, placeholder: "5", key: .sudokuPaddingMin))

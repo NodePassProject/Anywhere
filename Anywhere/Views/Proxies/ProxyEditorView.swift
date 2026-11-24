@@ -295,12 +295,12 @@ struct ProxyEditorView: View {
             }
             if isNowhere {
                 LabeledContent {
-                    TextField("Key", text: $nowhereKey)
+                    TextField("Nowhere.Key", text: $nowhereKey)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .multilineTextAlignment(.trailing)
                 } label: {
-                    TextWithColorfulIcon(title: "Key", systemName: "key.fill", foregroundStyle: .white, backgroundStyle: .green.gradient)
+                    TextWithColorfulIcon(title: "Nowhere.Key", systemName: "key.fill", foregroundStyle: .white, backgroundStyle: .green.gradient)
                 }
             } else if isVLESS {
                 LabeledContent {
@@ -387,12 +387,12 @@ struct ProxyEditorView: View {
                 }
             } else if isSudoku {
                 LabeledContent {
-                    TextField(String(localized: "Key", comment: "Key for Sudoku protocol"), text: $sudokuKey)
+                    TextField("Sudoku.Key", text: $sudokuKey)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .multilineTextAlignment(.trailing)
                 } label: {
-                    TextWithColorfulIcon(title: "Key", comment: "Key for Sudoku protocol", systemName: "key.fill", foregroundStyle: .white, backgroundStyle: .green.gradient)
+                    TextWithColorfulIcon(title: "Sudoku.Key", systemName: "key.fill", foregroundStyle: .white, backgroundStyle: .green.gradient)
                 }
                 Picker(selection: $sudokuAEADMethod) {
                     ForEach(SudokuAEADMethod.allCases, id: \.self) { method in
