@@ -43,13 +43,9 @@ package nonisolated final class MITMCertificateStore: Sendable {
             do {
                 return try generateCAUnlocked(&cache)
             } catch {
-                // The App Group keychain is shared with the extension (the lock is
-                // intra-process): either the other process won the race (re-read), or
-                // an orphaned key from a failed cert write hit errSecDuplicateItem (drop it).
                 if let existing = try? loadCACachedUnlocked(&cache) {
                     return existing
                 }
-                // Non-duplicate failures leave no key, so surface the real error.
                 guard (try? readPrivateKeyUnlocked()) != nil else { throw error }
                 deletePrivateKey()
                 return try generateCAUnlocked(&cache)
@@ -190,6 +186,13 @@ package nonisolated final class MITMCertificateStore: Sendable {
         loadCA()?.certificateDER
     }
 
+    package func exportPKCS12(password: String) throws -> Data {
+        guard let (privateKey, certificateDER) = loadCA() else {
+            throw AnywhereError.certificate(.missingCAComponents)
+        }
+        return try X509Builder.buildPKCS12(privateKey: privateKey, certificateDER: certificateDER, password: password)
+    }
+
     package func exportMobileConfig() -> Data? {
         guard let (caPrivateKey, certificateDER) = loadCA() else { return nil }
 
@@ -271,8 +274,6 @@ package nonisolated final class MITMCertificateStore: Sendable {
 
     // MARK: - Leaf Signing Inputs
 
-    /// Returns a fresh 16-byte random serial. Randomness, not a shared counter:
-    /// two App Group processes could mint duplicates (RFC 5280 §4.1.2.2).
     package func nextSerial() -> Data {
         randomSerial()
     }
@@ -312,8 +313,6 @@ package nonisolated final class MITMCertificateStore: Sendable {
             cache = ca
             return ca
         } catch {
-            // The key was already persisted (kSecAttrIsPermanent); delete it or
-            // the next call hits errSecDuplicateItem on the same tag.
             deletePrivateKey()
             throw AnywhereError.certificate(.buildFailed(underlying: error))
         }
@@ -332,50 +331,12 @@ package nonisolated final class MITMCertificateStore: Sendable {
         if let storage {
             return try storage.generatePrivateKey()
         }
-        if let key = tryGenerateSecureEnclaveKey() {
-            return key
-        }
-        return try generateSoftwareKey()
-    }
-
-    private func tryGenerateSecureEnclaveKey() -> SecKey? {
-        var error: Unmanaged<CFError>?
-        guard let access = SecAccessControlCreateWithFlags(
-            nil,
-            kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-            .privateKeyUsage,
-            &error
-        ) else {
-            _ = error?.takeRetainedValue()
-            return nil
-        }
-        let attributes: [String: Any] = [
-            kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
-            kSecAttrKeySizeInBits as String: 256,
-            kSecAttrTokenID as String: kSecAttrTokenIDSecureEnclave,
-            kSecPrivateKeyAttrs as String: [
-                kSecAttrIsPermanent as String: true,
-                kSecAttrAccessControl as String: access,
-                kSecAttrApplicationTag as String: Self.privateKeyTag,
-                kSecAttrAccessGroup as String: Self.accessGroup,
-            ]
-        ]
-        var keyError: Unmanaged<CFError>?
-        let key = SecKeyCreateRandomKey(attributes as CFDictionary, &keyError)
-        if key == nil { _ = keyError?.takeRetainedValue() }
-        return key
-    }
-
-    private func generateSoftwareKey() throws -> SecKey {
-        // Fallback when the Secure Enclave is unavailable (simulator, older devices).
-        // Non-extractable, non-synchronizable, ThisDeviceOnly: the CA key signs every
-        // MITM leaf, so it must never leave the device.
         let attributes: [String: Any] = [
             kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
             kSecAttrKeySizeInBits as String: 256,
             kSecPrivateKeyAttrs as String: [
                 kSecAttrIsPermanent as String: true,
-                kSecAttrIsExtractable as String: false,
+                kSecAttrIsExtractable as String: true,
                 kSecAttrSynchronizable as String: false,
                 kSecAttrApplicationTag as String: Self.privateKeyTag,
                 kSecAttrAccessGroup as String: Self.accessGroup,
@@ -497,7 +458,6 @@ package nonisolated final class MITMCertificateStore: Sendable {
 
     // MARK: - Private — Keychain (Legacy serial item)
 
-    /// Purges the legacy monotonic-counter serial item left behind by old installs; serials are now random.
     private func deleteSerial() {
         guard storage == nil else { return }
         let query: [String: Any] = [
@@ -521,8 +481,6 @@ package nonisolated final class MITMCertificateStore: Sendable {
                 return bytes
             }
         }
-        // SecRandomCopyBytes failed repeatedly (extremely rare); a zero buffer would
-        // collapse every serial to 1. A v4 UUID gives 122 random bits, never all-zero.
         return withUnsafeBytes(of: UUID().uuid) { Data($0) }
     }
 }

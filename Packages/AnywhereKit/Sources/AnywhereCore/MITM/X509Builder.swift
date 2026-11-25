@@ -6,9 +6,10 @@
 //
 
 import Foundation
+import Security
+import CommonCrypto
 import CryptoKit
 import Network
-import Security
 
 package nonisolated enum X509Builder {
 
@@ -213,6 +214,163 @@ package nonisolated enum X509Builder {
         var out = Data()
         for element in sorted { out.append(element) }
         return out
+    }
+
+    // MARK: - PKCS#12 Export
+
+    private static let pkcs12Iterations = 100_000
+
+    package static func buildPKCS12(privateKey: SecKey, certificateDER: Data, password: String) throws -> Data {
+        let privateKeyInfo = try encodePrivateKeyInfo(privateKey: privateKey)
+        let passphrase = pkcs12Passphrase(password)
+        let localKeyID = ASN1.sequence(ASN1OID.attrLocalKeyID + ASN1.set(ASN1.octetString(sha1(certificateDER))))
+        let attributes = ASN1.set(localKeyID)
+
+        let certificateValue = ASN1.contextSpecific(tag: 0, constructed: true, content: ASN1.octetString(certificateDER))
+        let certificateBag = ASN1.sequence(ASN1OID.x509CertificateBag + certificateValue)
+        let certificateSafeBag = encodeSafeBag(oid: ASN1OID.certificateBag, value: certificateBag, attributes: attributes)
+        let encryptedCertificates = try pkcs12Encrypt(ASN1.sequence(certificateSafeBag), passphrase: passphrase)
+        let encryptedContent = ASN1.contextSpecific(tag: 0, constructed: false, content: encryptedCertificates.ciphertext)
+        let encryptedContentInfo = ASN1.sequence(ASN1OID.data + encryptedCertificates.algorithm + encryptedContent)
+        let encryptedData = ASN1.sequence(ASN1.integer(0) + encryptedContentInfo)
+        let certificateContentInfo = ASN1.sequence(
+            ASN1OID.encryptedData + ASN1.contextSpecific(tag: 0, constructed: true, content: encryptedData)
+        )
+
+        let encryptedKey = try pkcs12Encrypt(privateKeyInfo, passphrase: passphrase)
+        let shroudedKey = ASN1.sequence(encryptedKey.algorithm + ASN1.octetString(encryptedKey.ciphertext))
+        let keySafeBag = encodeSafeBag(oid: ASN1OID.shroudedKeyBag, value: shroudedKey, attributes: attributes)
+        let keyContentInfo = encodeDataContentInfo(ASN1.sequence(keySafeBag))
+
+        let authenticatedSafe = ASN1.sequence(certificateContentInfo + keyContentInfo)
+        let macSalt = randomBytes(count: 20)
+        let macKey = pkcs12DeriveKey(passphrase: passphrase, salt: macSalt, purpose: 3, length: Insecure.SHA1.byteCount)
+        let mac = Data(HMAC<Insecure.SHA1>.authenticationCode(for: authenticatedSafe, using: SymmetricKey(data: macKey)))
+        let digestInfo = ASN1.sequence(ASN1.sequence(ASN1OID.sha1 + ASN1.null) + ASN1.octetString(mac))
+        let macData = ASN1.sequence(digestInfo + ASN1.octetString(macSalt) + ASN1.integer(Int64(pkcs12Iterations)))
+
+        return ASN1.sequence(ASN1.integer(3) + encodeDataContentInfo(authenticatedSafe) + macData)
+    }
+
+    private static func encodeSafeBag(oid: Data, value: Data, attributes: Data) -> Data {
+        ASN1.sequence(oid + ASN1.contextSpecific(tag: 0, constructed: true, content: value) + attributes)
+    }
+
+    private static func encodeDataContentInfo(_ content: Data) -> Data {
+        ASN1.sequence(ASN1OID.data + ASN1.contextSpecific(tag: 0, constructed: true, content: ASN1.octetString(content)))
+    }
+
+    private static func encodePrivateKeyInfo(privateKey: SecKey) throws -> Data {
+        var error: Unmanaged<CFError>?
+        guard let raw = SecKeyCopyExternalRepresentation(privateKey, &error) as Data? else {
+            _ = error?.takeRetainedValue()
+            throw AnywhereError.certificate(.privateKeyNotExportable)
+        }
+        let algorithm: Data
+        let key: Data
+        switch SignatureScheme(privateKey: privateKey) {
+        case .rsaSHA256:
+            algorithm = ASN1.sequence(ASN1OID.rsaEncryption + ASN1.null)
+            key = raw
+        case .ecdsaSHA256:
+            let coordinateSize = (raw.count - 1) / 3
+            guard raw.first == 0x04, raw.count == 1 + coordinateSize * 3,
+                  let curve = ASN1OID.curve(coordinateSize: coordinateSize) else {
+                throw AnywhereError.certificate(.privateKeyNotExportable)
+            }
+            let publicKey = ASN1.bitString(unusedBits: 0, content: raw.prefix(1 + coordinateSize * 2))
+            algorithm = ASN1.sequence(ASN1OID.ecPublicKey + curve)
+            key = ASN1.sequence(
+                ASN1.integer(1)
+                + ASN1.octetString(raw.suffix(coordinateSize))
+                + ASN1.contextSpecific(tag: 1, constructed: true, content: publicKey)
+            )
+        }
+        return ASN1.sequence(ASN1.integer(0) + algorithm + ASN1.octetString(key))
+    }
+
+    private static func pkcs12Passphrase(_ password: String) -> Data {
+        var passphrase = Data()
+        for unit in password.utf16 {
+            passphrase.append(UInt8(unit >> 8))
+            passphrase.append(UInt8(unit & 0xFF))
+        }
+        passphrase.append(contentsOf: [0x00, 0x00])
+        return passphrase
+    }
+
+    private static func pkcs12Encrypt(_ plaintext: Data, passphrase: Data) throws -> (algorithm: Data, ciphertext: Data) {
+        let salt = randomBytes(count: 20)
+        let key = pkcs12DeriveKey(passphrase: passphrase, salt: salt, purpose: 1, length: kCCKeySize3DES)
+        let initializationVector = pkcs12DeriveKey(passphrase: passphrase, salt: salt, purpose: 2, length: kCCBlockSize3DES)
+
+        var ciphertext = Data(count: plaintext.count + kCCBlockSize3DES)
+        let capacity = ciphertext.count
+        var written = 0
+        let status = ciphertext.withUnsafeMutableBytes { output in
+            plaintext.withUnsafeBytes { input in
+                key.withUnsafeBytes { keyBytes in
+                    initializationVector.withUnsafeBytes { ivBytes in
+                        CCCrypt(
+                            CCOperation(kCCEncrypt),
+                            CCAlgorithm(kCCAlgorithm3DES),
+                            CCOptions(kCCOptionPKCS7Padding),
+                            keyBytes.baseAddress, keyBytes.count,
+                            ivBytes.baseAddress,
+                            input.baseAddress, input.count,
+                            output.baseAddress, capacity,
+                            &written
+                        )
+                    }
+                }
+            }
+        }
+        guard status == kCCSuccess else {
+            throw AnywhereError.certificate(.exportFailed(status: status))
+        }
+
+        let parameters = ASN1.sequence(ASN1.octetString(salt) + ASN1.integer(Int64(pkcs12Iterations)))
+        return (ASN1.sequence(ASN1OID.pbeWithSHA1And3KeyTripleDESCBC + parameters), ciphertext.prefix(written))
+    }
+
+    private static func pkcs12DeriveKey(passphrase: Data, salt: Data, purpose: UInt8, length: Int) -> Data {
+        let blockSize = Insecure.SHA1.blockByteCount
+        func fill(_ source: Data) -> [UInt8] {
+            let bytes = [UInt8](source)
+            guard !bytes.isEmpty else { return [] }
+            let total = blockSize * ((bytes.count + blockSize - 1) / blockSize)
+            return (0..<total).map { bytes[$0 % bytes.count] }
+        }
+
+        let diversifier = [UInt8](repeating: purpose, count: blockSize)
+        var input = fill(salt) + fill(passphrase)
+        var derived = Data()
+        while derived.count < length {
+            var digest = Insecure.SHA1.hash(data: diversifier + input)
+            for _ in 1..<pkcs12Iterations {
+                var hasher = Insecure.SHA1()
+                digest.withUnsafeBytes { hasher.update(bufferPointer: $0) }
+                digest = hasher.finalize()
+            }
+            let digestBytes = [UInt8](digest)
+            derived.append(contentsOf: digestBytes)
+
+            let adjustment = (0..<blockSize).map { digestBytes[$0 % digestBytes.count] }
+            for start in stride(from: 0, to: input.count, by: blockSize) {
+                var carry: UInt16 = 1
+                for index in stride(from: blockSize - 1, through: 0, by: -1) {
+                    let sum = UInt16(input[start + index]) + UInt16(adjustment[index]) + carry
+                    input[start + index] = UInt8(truncatingIfNeeded: sum)
+                    carry = sum >> 8
+                }
+            }
+        }
+        return derived.prefix(length)
+    }
+
+    private static func randomBytes(count: Int) -> Data {
+        var generator = SystemRandomNumberGenerator()
+        return Data((0..<count).map { _ in UInt8.random(in: UInt8.min...UInt8.max, using: &generator) })
     }
 
     // MARK: - Subject / Issuer
@@ -780,6 +938,26 @@ nonisolated private enum ASN1OID {
     static let sha256           = Data([0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01])
     static let attrContentType  = Data([0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x09, 0x03])
     static let attrMessageDigest = Data([0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x09, 0x04])
+
+    static let rsaEncryption    = Data([0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x01])
+    static let secp384r1        = Data([0x06, 0x05, 0x2B, 0x81, 0x04, 0x00, 0x22])
+    static let secp521r1        = Data([0x06, 0x05, 0x2B, 0x81, 0x04, 0x00, 0x23])
+    static let sha1             = Data([0x06, 0x05, 0x2B, 0x0E, 0x03, 0x02, 0x1A])
+    static let encryptedData    = Data([0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x07, 0x06])
+    static let attrLocalKeyID   = Data([0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x09, 0x15])
+    static let x509CertificateBag = Data([0x06, 0x0A, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x09, 0x16, 0x01])
+    static let shroudedKeyBag   = Data([0x06, 0x0B, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x0C, 0x0A, 0x01, 0x02])
+    static let certificateBag   = Data([0x06, 0x0B, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x0C, 0x0A, 0x01, 0x03])
+    static let pbeWithSHA1And3KeyTripleDESCBC = Data([0x06, 0x0A, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x0C, 0x01, 0x03])
+
+    static func curve(coordinateSize: Int) -> Data? {
+        switch coordinateSize {
+        case 32: prime256v1
+        case 48: secp384r1
+        case 66: secp521r1
+        default: nil
+        }
+    }
 }
 
 // MARK: - Minimal ASN.1 Parser

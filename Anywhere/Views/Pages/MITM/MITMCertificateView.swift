@@ -58,8 +58,8 @@ final class MITMCertificateController {
         refresh()
     }
 
-    func certificateData() -> Data? {
-        store.exportCertificateDER()
+    func exportCertificate(password: String) throws -> Data {
+        try store.exportPKCS12(password: password)
     }
 
     func mobileConfigData() -> Data? {
@@ -78,8 +78,11 @@ struct MITMCertificateView: View {
     @Environment(MITMCertificateController.self) private var controller
 
     private static let defaultName = "Anywhere Root Certificate"
+    private static let exportURL = FileManager.default.temporaryDirectory.appendingPathComponent("AnywhereRootCertificate.p12")
 
-    @State private var isExportingCertificate = false
+    @State private var exportPassword = ""
+    @State private var showExportPassword = false
+    @State private var exportedFileURL: URL?
     @State private var isImporting = false
     @State private var pendingImport: Data?
     @State private var importPassword = ""
@@ -126,7 +129,8 @@ struct MITMCertificateView: View {
 
                 Section {
                     Button {
-                        prepareCerExport()
+                        exportPassword = ""
+                        showExportPassword = true
                     } label: {
                         Label("Export Certificate", systemImage: "square.and.arrow.up")
                     }
@@ -190,6 +194,18 @@ struct MITMCertificateView: View {
         } message: {
             Text("Enter the password for the certificate file.")
         }
+        .alert("Export Certificate", isPresented: $showExportPassword) {
+            SecureField("Password", text: $exportPassword)
+            Button("Export") {
+                exportCertificate()
+            }
+            .disabled(exportPassword.isEmpty)
+            Button("Cancel", role: .cancel) {
+                exportPassword = ""
+            }
+        } message: {
+            Text("Set a password to protect the exported certificate and its private key.")
+        }
         .alert("Delete Certificate", isPresented: $showDeleteConfirm) {
             Button("Delete", role: .destructive) {
                 controller.delete()
@@ -206,9 +222,12 @@ struct MITMCertificateView: View {
         } message: {
             Text(errorMessage ?? "")
         }
-        .sheet(isPresented: $isExportingCertificate) {
-            if let url = certificateURL() {
-                ShareSheet(items: [url])
+        .sheet(isPresented: Binding(
+            get: { exportedFileURL != nil },
+            set: { if !$0 { exportedFileURL = nil } }
+        )) {
+            if let exportedFileURL {
+                ShareSheet(items: [exportedFileURL])
             }
         }
         .onAppear {
@@ -216,6 +235,7 @@ struct MITMCertificateView: View {
         }
         .onDisappear {
             Task { await MITMProfileServer.shared.stop() }
+            try? FileManager.default.removeItem(at: Self.exportURL)
         }
         .onChange(of: scenePhase) { _, newValue in
             if newValue == .active {
@@ -288,15 +308,19 @@ struct MITMCertificateView: View {
 
     // MARK: - Export
 
-    private func prepareCerExport() {
-        guard certificateURL() != nil else {
-            errorMessage = String(localized: "Failed to export certificate.")
-            return
+    private func exportCertificate() {
+        defer { exportPassword = "" }
+        do {
+            let data = try controller.exportCertificate(password: exportPassword)
+            try data.write(to: Self.exportURL, options: [.atomic, .completeFileProtection])
+            exportedFileURL = Self.exportURL
+        } catch AnywhereError.certificate(.privateKeyNotExportable) {
+            errorMessage = String(localized: "The private key of this certificate is bound to this device and cannot be exported. Regenerate the certificate to export it.")
+        } catch {
+            errorMessage = String(localized: "Failed to export certificate.") + "\n" + String(describing: error)
         }
-        isExportingCertificate = true
     }
 
-    /// Profile install requires a URL; serve the .mobileconfig over a one-shot 127.0.0.1 HTTP server.
     private func installProfile() {
         guard let plist = controller.mobileConfigData() else {
             errorMessage = String(localized: "Failed to export profile.")
@@ -315,18 +339,6 @@ struct MITMCertificateView: View {
             } catch {
                 errorMessage = String(describing: error)
             }
-        }
-    }
-
-    private func certificateURL() -> URL? {
-        guard let der = controller.certificateData() else { return nil }
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("AnywhereMITMRoot.cer")
-        do {
-            try der.write(to: url, options: .atomic)
-            return url
-        } catch {
-            errorMessage = String(describing: error)
-            return nil
         }
     }
 }

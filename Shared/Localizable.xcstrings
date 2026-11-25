@@ -9401,6 +9401,64 @@
         }
       }
     },
+    "Export" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصدير"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar"
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صدور"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Экспортировать"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dışa Aktar"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xuất"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯出"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出"
+          }
+        }
+      }
+    },
     "Export Certificate" : {
       "localizations" : {
         "ar" : {
@@ -21159,6 +21217,64 @@
       "comment" : "Service Name for VLESS protocol gRPC transport",
       "shouldTranslate" : false
     },
+    "Set a password to protect the exported certificate and its private key." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عيّن كلمة مرور لحماية الشهادة المصدَّرة ومفتاحها الخاص."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set a password to protect the exported certificate and its private key."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Establece una contraseña para proteger el certificado exportado y su clave privada."
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "برای محافظت از گواهی صادرشده و کلید خصوصی آن، یک رمز عبور تعیین کنید."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Задайте пароль для защиты экспортируемого сертификата и его закрытого ключа."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dışa aktarılan sertifikayı ve özel anahtarını korumak için bir parola belirleyin."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đặt mật khẩu để bảo vệ chứng chỉ được xuất và khóa riêng của nó."
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請設定密碼，以保護匯出的證書及其私人密鑰。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请设置密码，以保护导出的证书及其私钥。"
+          }
+        }
+      }
+    },
     "Set Mode" : {
       "localizations" : {
         "ar" : {
@@ -23707,6 +23823,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用流動數據時，Anywhere 切換至的模式。"
+          }
+        }
+      }
+    },
+    "The private key of this certificate is bound to this device and cannot be exported. Regenerate the certificate to export it." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المفتاح الخاص لهذه الشهادة مرتبط بهذا الجهاز ولا يمكن تصديره. أعد إنشاء الشهادة لتتمكن من تصديرها."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The private key of this certificate is bound to this device and cannot be exported. Regenerate the certificate to export it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La clave privada de este certificado está vinculada a este dispositivo y no se puede exportar. Regenera el certificado para poder exportarlo."
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "کلید خصوصی این گواهی به این دستگاه وابسته است و قابل صدور نیست. برای صدور، گواهی را دوباره تولید کنید."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрытый ключ этого сертификата привязан к этому устройству и не может быть экспортирован. Создайте сертификат заново, чтобы экспортировать его."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sertifikanın özel anahtarı bu aygıta bağlıdır ve dışa aktarılamaz. Dışa aktarmak için sertifikayı yeniden oluşturun."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khóa riêng của chứng chỉ này gắn với thiết bị này và không thể xuất. Hãy tạo lại chứng chỉ để xuất."
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此證書的私人密鑰已綁定至此裝置，無法匯出。請重新產生證書後再匯出。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此证书的私钥已绑定到本设备，无法导出。请重新生成证书后再导出。"
           }
         }
       }

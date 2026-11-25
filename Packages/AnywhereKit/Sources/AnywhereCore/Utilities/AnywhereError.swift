@@ -37,6 +37,8 @@ package nonisolated enum AnywhereError: Error {
         case importFailed(status: OSStatus)
         case incorrectPassword
         case unusableAuthority(detail: String)
+        case privateKeyNotExportable
+        case exportFailed(status: OSStatus)
     }
     
     // MARK: Diagnostics
@@ -550,6 +552,8 @@ nonisolated extension AnywhereError.Certificate {
         case .importFailed(let status): "certificate import failed (OSStatus \(status))"
         case .incorrectPassword: "incorrect certificate password"
         case .unusableAuthority(let detail): "certificate cannot be used as a certificate authority: \(detail)"
+        case .privateKeyNotExportable: "private key cannot be exported"
+        case .exportFailed(let status): "certificate export failed (status \(status))"
         }
     }
 }
