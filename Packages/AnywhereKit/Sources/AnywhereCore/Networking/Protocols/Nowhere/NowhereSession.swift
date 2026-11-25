@@ -166,6 +166,7 @@ package nonisolated final class NowhereSession: Sendable {
                 sendKey: keys.udpClientToServer,
                 receiveKey: keys.udpServerToClient,
                 cipher: configuration.cipher,
+                grade: configuration.grade,
                 prelude: configuration.morphPrelude
             )
         } else {

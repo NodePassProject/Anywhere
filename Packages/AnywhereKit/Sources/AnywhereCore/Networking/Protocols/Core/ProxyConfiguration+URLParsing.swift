@@ -122,10 +122,11 @@ nonisolated extension ProxyConfiguration {
         } else {
             cipher = .chacha
         }
-        let morph: Bool
+        let (morph, grade): (Bool, NowhereMorphGrade)
         switch parameters["morph"] {
-        case nil, "1": morph = true
-        case "0": morph = false
+        case nil, "1": (morph, grade) = (true, .full)
+        case "0": (morph, grade) = (false, .full)
+        case "2": (morph, grade) = (true, .core)
         default: throw AnywhereError.parse(.invalidURL("Invalid Nowhere morph value"))
         }
 
@@ -138,7 +139,8 @@ nonisolated extension ProxyConfiguration {
                     key: key,
                     network: network,
                     morph: morph,
-                    cipher: cipher
+                    cipher: cipher,
+                    grade: grade
                 )
             )
         )

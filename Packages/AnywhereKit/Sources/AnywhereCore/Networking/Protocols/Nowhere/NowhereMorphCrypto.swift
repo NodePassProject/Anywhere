@@ -243,22 +243,16 @@ package nonisolated enum NowhereMorphCrypto {
 
 extension NowhereMorphCrypto {
     package final class AESCTR {
-        private static let byteLimit: UInt64 = 1 << 48
+        static let byteLimit: UInt64 = 1 << 48
         private let cryptor: CCCryptorRef
+        private let initialCounter: Data
         private var position: UInt64 = 0
 
         package convenience init(tcpKey: Data, nonce: Data, offset: UInt64 = 0) throws {
             guard offset <= Self.byteLimit else { throw Self.failure("stream limit exceeded") }
             let key = HMAC<SHA256>.authenticationCode(for: nonce, using: SymmetricKey(data: tcpKey))
-            var block = (offset / 16).bigEndian
-            var counter = Data(repeating: 0, count: 8)
-            withUnsafeBytes(of: &block) { counter.append(contentsOf: $0) }
-            try self.init(key: Data(key.prefix(16)), counter: counter)
-            let skip = Int(offset % 16)
-            position = offset - UInt64(skip)
-            if skip != 0 {
-                _ = try apply(Data(repeating: 0, count: skip))
-            }
+            try self.init(key: Data(key.prefix(16)), counter: Data(repeating: 0, count: 16))
+            try seek(to: offset)
         }
 
         package init(key: Data, counter: Data) throws {
@@ -275,6 +269,32 @@ extension NowhereMorphCrypto {
             }
             guard status == kCCSuccess, let ref else { throw Self.failure("initialization failed (\(status))") }
             cryptor = ref
+            initialCounter = counter
+        }
+
+        func seek(to offset: UInt64) throws {
+            guard offset <= Self.byteLimit else { throw Self.failure("stream limit exceeded") }
+            guard position != offset else { return }
+            try withUnsafeTemporaryAllocation(of: UInt8.self, capacity: 16) { storage in
+                _ = storage.initialize(from: initialCounter)
+                var index = storage.count
+                var carry = offset / 16
+                while carry != 0 && index > 0 {
+                    index -= 1
+                    let sum = UInt64(storage[index]) + (carry & 0xff)
+                    storage[index] = UInt8(truncatingIfNeeded: sum)
+                    carry = (carry >> 8) + (sum >> 8)
+                }
+                let status = CCCryptorReset(cryptor, storage.baseAddress)
+                guard status == kCCSuccess else { throw Self.failure("seek failed (\(status))") }
+                let skip = Int(offset % 16)
+                position = offset - UInt64(skip)
+                if skip != 0 {
+                    let part = UnsafeMutableRawBufferPointer(rebasing: UnsafeMutableRawBufferPointer(storage)[..<skip])
+                    part.initializeMemory(as: UInt8.self, repeating: 0)
+                    try apply(UnsafeRawBufferPointer(part), into: part)
+                }
+            }
         }
 
         deinit {

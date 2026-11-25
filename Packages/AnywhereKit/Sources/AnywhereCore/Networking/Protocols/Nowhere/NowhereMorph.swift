@@ -159,6 +159,7 @@ package nonisolated enum NowhereMorph {
         base: any ByteTransport,
         keys: Keys,
         cipher: NowhereMorphCipher,
+        grade: NowhereMorphGrade,
         prelude: NowhereMorphPrelude
     ) async throws -> TLSRecordConnection {
         do {
@@ -176,6 +177,7 @@ package nonisolated enum NowhereMorph {
                         inner: base,
                         keys: keys,
                         cipher: cipher,
+                        grade: grade,
                         prelude: prelude
                     )
                     return try await client.connect(transport: transport)
@@ -312,16 +314,18 @@ package nonisolated final class NowhereMorphPacketObfuscator: QUICPreludeCapable
     private let sendKey: Data
     private let receiveKey: Data
     private let cipher: NowhereMorphCipher
+    private let grade: NowhereMorphGrade
     private let nonceGenerator: NowhereMorphNonceGenerator
     private let prelude: NowhereMorphPrelude
     private let failureState = Mutex(FailureState())
 
-    package convenience init(sendKey: Data, receiveKey: Data, cipher: NowhereMorphCipher = .chacha, prelude: NowhereMorphPrelude = .fade) throws {
+    package convenience init(sendKey: Data, receiveKey: Data, cipher: NowhereMorphCipher = .chacha, grade: NowhereMorphGrade = .full, prelude: NowhereMorphPrelude = .fade) throws {
         self.init(
             sendKey: sendKey,
             receiveKey: receiveKey,
             nonceGenerator: try NowhereMorphNonceGenerator(),
             cipher: cipher,
+            grade: grade,
             prelude: prelude
         )
     }
@@ -331,11 +335,13 @@ package nonisolated final class NowhereMorphPacketObfuscator: QUICPreludeCapable
         receiveKey: Data,
         nonceGenerator: NowhereMorphNonceGenerator,
         cipher: NowhereMorphCipher = .chacha,
+        grade: NowhereMorphGrade = .full,
         prelude: NowhereMorphPrelude = .fade
     ) {
         self.sendKey = sendKey
         self.receiveKey = receiveKey
         self.cipher = cipher
+        self.grade = grade
         self.nonceGenerator = nonceGenerator
         self.prelude = prelude
     }
@@ -360,7 +366,7 @@ package nonisolated final class NowhereMorphPacketObfuscator: QUICPreludeCapable
             do {
                 try nonceGenerator.next(into: nonce)
                 try sendKey.withUnsafeBytes { key in
-                    try applyPacket(packet, into: payload, key: key, nonce: UnsafeRawBufferPointer(nonce))
+                    try applyPacket(packet, into: payload, key: key, nonce: UnsafeRawBufferPointer(nonce), opening: false)
                 }
                 return true
             } catch {
@@ -383,11 +389,12 @@ package nonisolated final class NowhereMorphPacketObfuscator: QUICPreludeCapable
                             UnsafeRawBufferPointer(rebasing: raw[NowhereMorph.nonceSize...]),
                             into: destination,
                             key: key,
-                            nonce: UnsafeRawBufferPointer(rebasing: raw[..<NowhereMorph.nonceSize])
+                            nonce: UnsafeRawBufferPointer(rebasing: raw[..<NowhereMorph.nonceSize]),
+                            opening: true
                         )
                         return true
                     } catch {
-                        if cipher == .aes { reportFailure(error) }
+                        reportFailure(error)
                         return false
                     }
                 }
@@ -398,17 +405,40 @@ package nonisolated final class NowhereMorphPacketObfuscator: QUICPreludeCapable
 
     private func applyPacket(
         _ input: UnsafeRawBufferPointer, into output: UnsafeMutableRawBufferPointer,
-        key: UnsafeRawBufferPointer, nonce: UnsafeRawBufferPointer
+        key: UnsafeRawBufferPointer, nonce: UnsafeRawBufferPointer, opening: Bool
     ) throws {
-        switch cipher {
-        case .chacha:
-            try NowhereMorph.apply(input, into: output, key: key, nonce: nonce, offset: 0)
-        case .aes:
+        let aes: NowhereMorphCrypto.AESCTR?
+        if cipher == .aes {
             var counter = Data(nonce)
             counter.append(contentsOf: [0, 0, 0, 0])
-            let cryptor = try NowhereMorphCrypto.AESCTR(key: Data(key.prefix(16)), counter: counter)
-            try cryptor.apply(input, into: output)
+            aes = try NowhereMorphCrypto.AESCTR(key: Data(key.prefix(16)), counter: counter)
+        } else {
+            aes = nil
         }
+        func mask(_ range: Range<Int>) throws {
+            let source = UnsafeRawBufferPointer(rebasing: input[range])
+            let target = UnsafeMutableRawBufferPointer(rebasing: output[range])
+            if let aes {
+                try aes.seek(to: UInt64(range.lowerBound))
+                try aes.apply(source, into: target)
+            } else {
+                try NowhereMorph.apply(source, into: target, key: key, nonce: nonce, offset: UInt64(range.lowerBound))
+            }
+        }
+        if grade == .full || input.count <= 41 || (!opening && input[0] & 0x80 != 0) {
+            try mask(0..<input.count)
+            return
+        }
+        try mask(0..<25)
+        if opening && output[0] & 0x80 != 0 {
+            try mask(25..<input.count)
+            return
+        }
+        let tail = input.count - 16
+        UnsafeMutableRawBufferPointer(rebasing: output[25..<tail]).copyMemory(
+            from: UnsafeRawBufferPointer(rebasing: input[25..<tail])
+        )
+        try mask(tail..<input.count)
     }
 
     private func reportFailure(_ error: Error) {
@@ -421,11 +451,70 @@ package nonisolated final class NowhereMorphPacketObfuscator: QUICPreludeCapable
     }
 }
 
+private nonisolated struct NowhereMorphRecordState {
+    private var header: UInt64 = 0
+    private var headerLength = 0
+    private var payloadLeft = 0
+    private var skipPayload = false
+
+    mutating func apply(
+        _ data: Data, key: Data, nonce: Data, aes: NowhereMorphCrypto.AESCTR?, offset: UInt64, opening: Bool
+    ) throws -> Data {
+        let limit = aes == nil ? NowhereMorph.byteLimit : NowhereMorphCrypto.AESCTR.byteLimit
+        guard offset <= limit, UInt64(data.count) <= limit - offset else {
+            throw AnywhereError.proxy(.nowhere, .protocolViolation(detail: "Morph stream limit exceeded"))
+        }
+        var result = Data(count: data.count)
+        try key.withUnsafeBytes { keyBytes in
+            try nonce.withUnsafeBytes { nonceBytes in
+                try data.withUnsafeBytes { (input: UnsafeRawBufferPointer) in
+                    try result.withUnsafeMutableBytes { (output: UnsafeMutableRawBufferPointer) in
+                        var cursor = 0
+                        while cursor < input.count {
+                            let isHeader = payloadLeft == 0
+                            let length = min(input.count - cursor, isHeader ? 5 - headerLength : payloadLeft)
+                            let range = cursor..<(cursor + length)
+                            let source = UnsafeRawBufferPointer(rebasing: input[range])
+                            let target = UnsafeMutableRawBufferPointer(rebasing: output[range])
+                            let position = offset + UInt64(cursor)
+                            if !isHeader && skipPayload {
+                                target.copyMemory(from: source)
+                            } else if let aes {
+                                try aes.seek(to: position)
+                                try aes.apply(source, into: target)
+                            } else {
+                                try NowhereMorph.apply(source, into: target, key: keyBytes, nonce: nonceBytes, offset: position)
+                            }
+                            if isHeader {
+                                let plain = opening ? UnsafeRawBufferPointer(target) : source
+                                for byte in plain { header = (header << 8) | UInt64(byte) }
+                                headerLength += length
+                                if headerLength == 5 {
+                                    payloadLeft = Int(header & 0xffff)
+                                    skipPayload = header >> 16 == 0x170303 && payloadLeft <= 18432
+                                    header = 0
+                                    headerLength = 0
+                                }
+                            } else {
+                                payloadLeft -= length
+                            }
+                            cursor += length
+                        }
+                    }
+                }
+            }
+        }
+        return result
+    }
+}
+
 package nonisolated final class NowhereMorphTCPTransport: ByteTransport, Sendable {
     private struct State {
         let nonce: Data
         var sendOffset: UInt64 = 0
         var receiveOffset: UInt64 = 0
+        var sendRecord: NowhereMorphRecordState?
+        var receiveRecord: NowhereMorphRecordState?
         var sendAES: NowhereMorphCrypto.AESCTR?
         var receiveAES: NowhereMorphCrypto.AESCTR?
     }
@@ -435,7 +524,7 @@ package nonisolated final class NowhereMorphTCPTransport: ByteTransport, Sendabl
     private let serverToClientKey: Data
     private let state: Mutex<State>
 
-    private init(inner: any ByteTransport, keys: NowhereMorph.Keys, nonce: Data, cipher: NowhereMorphCipher) throws {
+    private init(inner: any ByteTransport, keys: NowhereMorph.Keys, nonce: Data, cipher: NowhereMorphCipher, grade: NowhereMorphGrade) throws {
         guard nonce.count == NowhereMorph.nonceSize else {
             throw AnywhereError.proxy(.nowhere, .protocolViolation(detail: "Invalid Morph nonce"))
         }
@@ -443,6 +532,10 @@ package nonisolated final class NowhereMorphTCPTransport: ByteTransport, Sendabl
         clientToServerKey = keys.tcpClientToServer
         serverToClientKey = keys.tcpServerToClient
         var initial = State(nonce: nonce)
+        if grade == .core {
+            initial.sendRecord = NowhereMorphRecordState()
+            initial.receiveRecord = NowhereMorphRecordState()
+        }
         if cipher == .aes {
             initial.sendAES = try NowhereMorphCrypto.AESCTR(tcpKey: clientToServerKey, nonce: nonce)
             initial.receiveAES = try NowhereMorphCrypto.AESCTR(tcpKey: serverToClientKey, nonce: nonce)
@@ -454,6 +547,8 @@ package nonisolated final class NowhereMorphTCPTransport: ByteTransport, Sendabl
         inner: any ByteTransport,
         keys: NowhereMorph.Keys,
         cipher: NowhereMorphCipher = .chacha,
+        grade: NowhereMorphGrade = .full,
+
         prelude policy: NowhereMorphPrelude
     ) async throws -> NowhereMorphTCPTransport {
         do {
@@ -461,7 +556,7 @@ package nonisolated final class NowhereMorphTCPTransport: ByteTransport, Sendabl
             let nonce = try NowhereMorphNonceGenerator.secureRandomBytes(
                 count: NowhereMorph.nonceSize
             )
-            let transport = try NowhereMorphTCPTransport(inner: inner, keys: keys, nonce: nonce, cipher: cipher)
+            let transport = try NowhereMorphTCPTransport(inner: inner, keys: keys, nonce: nonce, cipher: cipher, grade: grade)
             try Task.checkCancellation()
             try NowhereMorph.authenticatePrelude(&prelude, nonce: nonce, keys: keys)
             try await inner.send(prelude)
@@ -482,7 +577,7 @@ package nonisolated final class NowhereMorphTCPTransport: ByteTransport, Sendabl
                     data, aes: state.sendAES,
                     key: clientToServerKey,
                     nonce: state.nonce,
-                    offset: &state.sendOffset
+                    offset: &state.sendOffset, record: &state.sendRecord, opening: false
                 )
             }
             try await inner.send(wire)
@@ -503,7 +598,7 @@ package nonisolated final class NowhereMorphTCPTransport: ByteTransport, Sendabl
                         data, aes: state.receiveAES,
                         key: serverToClientKey,
                         nonce: state.nonce,
-                        offset: &state.receiveOffset
+                        offset: &state.receiveOffset, record: &state.receiveRecord, opening: true
                     )
                     return .bytes(plaintext)
                 }
@@ -515,10 +610,17 @@ package nonisolated final class NowhereMorphTCPTransport: ByteTransport, Sendabl
     }
 
     private func apply(
-        _ data: Data, aes: NowhereMorphCrypto.AESCTR?, key: Data, nonce: Data, offset: inout UInt64
+        _ data: Data, aes: NowhereMorphCrypto.AESCTR?, key: Data, nonce: Data, offset: inout UInt64,
+        record: inout NowhereMorphRecordState?, opening: Bool
     ) throws -> Data {
-        if let aes { return try aes.apply(data) }
-        let result = try NowhereMorph.apply(data, key: key, nonce: nonce, offset: offset)
+        let result: Data
+        if let transformed = try record?.apply(data, key: key, nonce: nonce, aes: aes, offset: offset, opening: opening) {
+            result = transformed
+        } else if let aes {
+            return try aes.apply(data)
+        } else {
+            result = try NowhereMorph.apply(data, key: key, nonce: nonce, offset: offset)
+        }
         offset += UInt64(data.count)
         return result
     }

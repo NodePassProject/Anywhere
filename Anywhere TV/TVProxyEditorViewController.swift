@@ -24,6 +24,7 @@ class TVProxyEditorViewController: UITableViewController {
     private var nowhereKey = ""
     private var nowhereNetwork: NowhereNetwork = .tcp
     private var nowhereMorph = true
+    private var nowhereGrade: NowhereMorphGrade = .full
     private var nowhereCipher: NowhereMorphCipher = .chacha
     private var nowhereMorphPrelude: NowhereMorphPrelude = .fade
 
@@ -166,7 +167,7 @@ class TVProxyEditorViewController: UITableViewController {
     private enum FieldKey {
         case name, address, port
         case outboundProtocol
-        case nowhereKey, nowhereNetwork, nowhereMorph, nowhereCipher, nowhereMorphPrelude
+        case nowhereKey, nowhereNetwork, nowhereMorph, nowhereGrade, nowhereCipher, nowhereMorphPrelude
         case vlessUUID, vlessEncryption, vlessTransport, vlessFlow, vlessSecurity
         case vlessWebSocketHost, vlessWebSocketPath
         case vlessHTTPUpgradeHost, vlessHTTPUpgradePath
@@ -295,6 +296,12 @@ class TVProxyEditorViewController: UITableViewController {
                 .toggle(label: String(localized: "Morph"), isOn: nowhereMorph, key: .nowhereMorph),
             ]
             if nowhereMorph {
+                transportRows.append(.selection(
+                    label: String(localized: "Grade"),
+                    value: nowhereGrade.displayName,
+                    options: NowhereMorphGrade.allCases.map { ($0.displayName, $0.rawValue) },
+                    key: .nowhereGrade
+                ))
                 transportRows.append(.selection(
                     label: String(localized: "Cipher"),
                     value: nowhereCipher.displayName,
@@ -704,12 +711,12 @@ class TVProxyEditorViewController: UITableViewController {
             cell.contentConfiguration = content
             cell.accessoryType = .disclosureIndicator
 
-        case .selection(let label, let value, _, _, let systemImage, let isEnabled):
+        case .selection(let label, let value, _, let key, let systemImage, let isEnabled):
             var content = cell.defaultContentConfiguration()
             content.text = label
             content.image = systemImage.flatMap(UIImage.init(systemName:))
             content.secondaryText = value
-            content.secondaryTextProperties.color = .systemBlue
+            content.secondaryTextProperties.color = key == .nowhereGrade ? .systemCyan : .systemBlue
             cell.contentConfiguration = content
             cell.accessoryType = .disclosureIndicator
             cell.isUserInteractionEnabled = isEnabled
@@ -802,6 +809,8 @@ class TVProxyEditorViewController: UITableViewController {
         case .nowhereNetwork:
             if let network = NowhereNetwork(rawValue: value) { nowhereNetwork = network }
         case .nowhereMorph: nowhereMorph = value == "true"
+        case .nowhereGrade:
+            if let grade = NowhereMorphGrade(rawValue: value) { nowhereGrade = grade }
         case .nowhereCipher:
             if let cipher = NowhereMorphCipher(rawValue: value) { nowhereCipher = cipher }
         case .nowhereMorphPrelude:
@@ -921,6 +930,7 @@ class TVProxyEditorViewController: UITableViewController {
             nowhereKey = nowhere.key
             nowhereNetwork = nowhere.network
             nowhereMorph = nowhere.morph
+            nowhereGrade = nowhere.grade
             nowhereCipher = nowhere.cipher
             nowhereMorphPrelude = nowhere.morphPrelude
         }
@@ -1201,7 +1211,8 @@ class TVProxyEditorViewController: UITableViewController {
                 network: nowhereNetwork,
                 morph: nowhereMorph,
                 morphPrelude: nowhereMorphPrelude,
-                cipher: nowhereCipher
+                cipher: nowhereCipher,
+                grade: nowhereGrade
             ))
         case .vless:
             let vlessXrayTransportLayer: XrayTransportLayer

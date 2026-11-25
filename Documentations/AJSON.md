@@ -188,7 +188,7 @@ is checked strictly.
 
 | `protocol`    | Required | Optional (default) | `security` |
 | ------------- | -------- | ------------------ | ---------- |
-| `nowhere`     | `key` | `network`: `tcp` / `udp` (`tcp`); `morph` (`true`); `cipher`: `chacha` / `aes` (`chacha`); `morphPrelude`: `fade` / `full8` / `low7` (`fade`) | fixed TLS 1.3, not configurable |
+| `nowhere`     | `key` | `network`: `tcp` / `udp` (`tcp`); `morph` (`true`); `grade`: `full` / `core` (`full`); `cipher`: `chacha` / `aes` (`chacha`); `morphPrelude`: `fade` / `full8` / `low7` (`fade`) | fixed TLS 1.3, not configurable |
 | `vless`       | `uuid` | `encryption` (`none`); `flow`; `transport` (`raw`) | `none`, `tls`, `reality`; default `none` |
 | `hysteria`    | `password` | `sni` (`server`); `congestion`: `brutal` / `bbr`; `upMbps` (20); `downMbps` (50); `obfs` | always TLS via `sni` |
 | `sudoku`      | `key` | `aeadMethod`; `paddingMin` (5); `paddingMax` (15); `asciiMode`; `customTables`; `enablePureDownlink` (`true`); `multiplex`; `httpMask` | — |

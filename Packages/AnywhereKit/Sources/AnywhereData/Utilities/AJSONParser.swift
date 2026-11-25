@@ -204,7 +204,8 @@ package nonisolated enum AJSONParser {
             network: try proxy.enumeration("network") ?? .tcp,
             morph: try proxy.bool("morph") ?? true,
             morphPrelude: try proxy.enumeration("morphPrelude") ?? .fade,
-            cipher: try proxy.enumeration("cipher") ?? .chacha
+            cipher: try proxy.enumeration("cipher") ?? .chacha,
+            grade: try proxy.enumeration("grade") ?? .full
         )
     }
 

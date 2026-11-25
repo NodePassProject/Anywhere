@@ -13,6 +13,20 @@ package nonisolated enum NowhereNetwork: String, Codable, CaseIterable, Sendable
     case udp
 }
 
+package nonisolated enum NowhereMorphGrade: String, Codable, CaseIterable, Sendable {
+    case full
+    case core
+
+    package var displayName: String {
+        switch self {
+        case .full: String(localized: "Full", bundle: .module)
+        case .core: String(localized: "Core", bundle: .module)
+        }
+    }
+
+    var morphValue: Int { self == .full ? 1 : 2 }
+}
+
 package nonisolated enum NowhereMorphCipher: String, Codable, CaseIterable, Sendable {
     case chacha
     case aes
@@ -43,6 +57,7 @@ package nonisolated struct NowhereConfiguration: Codable, Hashable, Sendable {
     package let key: String
     package let network: NowhereNetwork
     package let cipher: NowhereMorphCipher
+    package let grade: NowhereMorphGrade
     package let morph: Bool
     package let morphPrelude: NowhereMorphPrelude
 
@@ -51,17 +66,19 @@ package nonisolated struct NowhereConfiguration: Codable, Hashable, Sendable {
         network: NowhereNetwork = .tcp,
         morph: Bool = true,
         morphPrelude: NowhereMorphPrelude = .fade,
-        cipher: NowhereMorphCipher = .chacha
+        cipher: NowhereMorphCipher = .chacha,
+        grade: NowhereMorphGrade = .full
     ) {
         self.key = key
         self.network = network
         self.cipher = cipher
+        self.grade = grade
         self.morph = morph
         self.morphPrelude = morphPrelude
     }
 
     private enum CodingKeys: String, CodingKey {
-        case key, network, morph, morphPrelude, cipher
+        case key, network, morph, morphPrelude, cipher, grade
     }
 
     package init(from decoder: Decoder) throws {
@@ -71,7 +88,8 @@ package nonisolated struct NowhereConfiguration: Codable, Hashable, Sendable {
             network: try container.decodeIfPresent(NowhereNetwork.self, forKey: .network) ?? .tcp,
             morph: try container.decodeIfPresent(Bool.self, forKey: .morph) ?? true,
             morphPrelude: try container.decodeIfPresent(NowhereMorphPrelude.self, forKey: .morphPrelude) ?? .fade,
-            cipher: container.contains(.cipher) ? try container.decode(NowhereMorphCipher.self, forKey: .cipher) : .chacha
+            cipher: container.contains(.cipher) ? try container.decode(NowhereMorphCipher.self, forKey: .cipher) : .chacha,
+            grade: container.contains(.grade) ? try container.decode(NowhereMorphGrade.self, forKey: .grade) : .full
         )
     }
 
@@ -113,6 +131,7 @@ package nonisolated struct NowhereRuntimeConfiguration: Hashable, Sendable {
     package let key: String
     package let network: NowhereNetwork
     package let cipher: NowhereMorphCipher
+    package let grade: NowhereMorphGrade
     package let morph: Bool
     package let morphPrelude: NowhereMorphPrelude
     package let authKey: NowhereProtocol.AuthKey
@@ -133,6 +152,7 @@ package nonisolated struct NowhereRuntimeConfiguration: Hashable, Sendable {
         key = configuration.key
         network = configuration.network
         cipher = configuration.cipher
+        grade = configuration.grade
         morph = configuration.morph
         morphPrelude = configuration.morphPrelude
         let keys = Self.derivedKeys(for: configuration.key)

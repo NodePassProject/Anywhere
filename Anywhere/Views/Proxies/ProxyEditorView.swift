@@ -23,6 +23,7 @@ struct ProxyEditorView: View {
     @State private var nowhereKey = ""
     @State private var nowhereNetwork: NowhereNetwork = .tcp
     @State private var nowhereMorph = true
+    @State private var nowhereGrade: NowhereMorphGrade = .full
     @State private var nowhereCipher: NowhereMorphCipher = .chacha
     @State private var nowhereMorphPrelude: NowhereMorphPrelude = .fade
 
@@ -520,6 +521,13 @@ struct ProxyEditorView: View {
                     TextWithColorfulIcon(title: "Morph", systemName: "waveform", foregroundStyle: .white, backgroundStyle: .indigo.gradient)
                 }
                 if nowhereMorph {
+                    Picker(selection: $nowhereGrade) {
+                        ForEach(NowhereMorphGrade.allCases, id: \.self) { grade in
+                            Text(grade.displayName).tag(grade)
+                        }
+                    } label: {
+                        TextWithColorfulIcon(title: "Grade", systemName: "slider.horizontal.3", foregroundStyle: .white, backgroundStyle: .cyan.gradient)
+                    }
                     Picker(selection: $nowhereCipher) {
                         ForEach(NowhereMorphCipher.allCases, id: \.self) { cipher in
                             Text(cipher.displayName).tag(cipher)
@@ -1115,6 +1123,7 @@ struct ProxyEditorView: View {
             nowhereKey = nowhere.key
             nowhereNetwork = nowhere.network
             nowhereMorph = nowhere.morph
+            nowhereGrade = nowhere.grade
             nowhereCipher = nowhere.cipher
             nowhereMorphPrelude = nowhere.morphPrelude
         }
@@ -1340,7 +1349,8 @@ struct ProxyEditorView: View {
                 network: nowhereNetwork,
                 morph: nowhereMorph,
                 morphPrelude: nowhereMorphPrelude,
-                cipher: nowhereCipher
+                cipher: nowhereCipher,
+                grade: nowhereGrade
             ))
         case .vless:
             var vlessTLSConfiguration: TLSConfiguration?
