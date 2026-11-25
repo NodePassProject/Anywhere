@@ -7,6 +7,7 @@
 
 #if os(macOS)
 import Foundation
+import Synchronization
 import AnywhereIP
 import AnywhereCore
 
@@ -21,20 +22,32 @@ package nonisolated final class SocketTableConcurrencyBridge: Sendable {
         qos: .userInitiated
     )
 
+    private let buffer = Mutex(SocketTable.Buffer())
+
     package init() {}
+
+    deinit {
+        buffer.withLock { $0.release() }
+    }
 
     package func owners(of origins: [RequestOrigin]) async -> [Owner] {
         await withCheckedContinuation { continuation in
-            queue.async { continuation.resume(returning: Self.ownersBlocking(of: origins)) }
+            queue.async { [self] in
+                continuation.resume(returning: buffer.withLock { Self.ownersBlocking(of: origins, buffer: &$0) })
+            }
         }
     }
 
-    private static func ownersBlocking(of origins: [RequestOrigin]) -> [Owner] {
+    private static func ownersBlocking(of origins: [RequestOrigin], buffer: inout SocketTable.Buffer) -> [Owner] {
         var owners = [Owner](repeating: Owner(), count: origins.count)
         for transport in [RequestOrigin.Transport.tcp, .udp] {
             let indices = origins.indices.filter { origins[$0].transport == transport }
             guard !indices.isEmpty else { continue }
-            let sockets = SocketTable.sockets(transport, localPorts: Set(indices.map { origins[$0].source.port }))
+            let sockets = SocketTable.sockets(
+                transport,
+                localPorts: Set(indices.map { origins[$0].source.port }),
+                buffer: &buffer
+            )
             for index in indices {
                 guard let socket = SocketTable.owner(of: origins[index], among: sockets) else { continue }
                 owners[index] = Owner(process: process(owning: socket), servesAnyDestination: socket.remotePort == 0)
@@ -95,6 +108,23 @@ private nonisolated enum SocketTable {
         var effectivePID: pid_t = 0
     }
 
+    struct Buffer {
+        private var storage = UnsafeMutableRawBufferPointer(start: nil, count: 0)
+
+        mutating func reserve(_ count: Int) -> UnsafeMutableRawBufferPointer {
+            if storage.count < count {
+                storage.deallocate()
+                storage = .allocate(byteCount: 2 * count, alignment: 8)
+            }
+            return storage
+        }
+
+        mutating func release() {
+            storage.deallocate()
+            storage = UnsafeMutableRawBufferPointer(start: nil, count: 0)
+        }
+    }
+
     private enum Kind {
         static let socket: UInt32 = 0x001
         static let inpcb: UInt32 = 0x010
@@ -117,7 +147,11 @@ private nonisolated enum SocketTable {
         static let minimumLength = 76
     }
 
-    static func sockets(_ transport: RequestOrigin.Transport, localPorts: Set<UInt16>) -> [Socket] {
+    static func sockets(
+        _ transport: RequestOrigin.Transport,
+        localPorts: Set<UInt16>,
+        buffer: inout Buffer
+    ) -> [Socket] {
         let name = switch transport {
         case .tcp: "net.inet.tcp.pcblist_n"
         case .udp: "net.inet.udp.pcblist_n"
@@ -126,11 +160,10 @@ private nonisolated enum SocketTable {
         guard sysctlbyname(name, nil, &size, nil, 0) == 0 else { return [] }
         for _ in 0..<3 {
             size += size / 8 + 4096
-            let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: size, alignment: 8)
-            defer { buffer.deallocate() }
+            let table = buffer.reserve(size)
             var length = size
-            if sysctlbyname(name, buffer.baseAddress, &length, nil, 0) == 0 {
-                return parse(UnsafeRawBufferPointer(rebasing: buffer[..<min(length, size)]), localPorts: localPorts)
+            if sysctlbyname(name, table.baseAddress, &length, nil, 0) == 0 {
+                return parse(UnsafeRawBufferPointer(rebasing: table[..<min(length, size)]), localPorts: localPorts)
             }
             guard errno == ENOMEM else { return [] }
         }
