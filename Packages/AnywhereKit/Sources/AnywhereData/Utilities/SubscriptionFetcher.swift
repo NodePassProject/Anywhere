@@ -27,7 +27,7 @@ package nonisolated struct SubscriptionFetcher {
         }
 
         var request = URLRequest(url: url)
-        request.setValue("Anywhere", forHTTPHeaderField: "User-Agent")
+        request.setValue("Anywhere/2.0 clash-verge/v2.6.0", forHTTPHeaderField: "User-Agent")
         request.setValue(AJSONParser.formatHeaderValue, forHTTPHeaderField: "X-Anywhere-Format")
         if AWCore.getRemnawaveHWIDEnabled() {
             request.setValue(AWCore.getRemnawaveHWID(), forHTTPHeaderField: "x-hwid")
