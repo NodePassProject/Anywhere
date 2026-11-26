@@ -121,7 +121,7 @@ class TVToolboxViewController: UIViewController, UICollectionViewDelegate {
                 : TVToolStatus(String(localized: "iCloud Sync Off"), .off)
         case .tunnel:
             return TVToolStatus(AWCore.getProxyMode().title, .neutral)
-        case .purify:
+        case .purify, .routing:
             return nil
         case .trustedCertificates:
             if AWCore.getAllowInsecure() {
@@ -146,6 +146,7 @@ class TVToolboxViewController: UIViewController, UICollectionViewDelegate {
         case .data: TVDataViewController(container: container)
         case .tunnel: TVTunnelViewController(container: container)
         case .purify: TVPurifyViewController(container: container)
+        case .routing: TVRoutingViewController(container: container)
         case .trustedCertificates: TVTrustedCertificatesViewController(container: container)
         }
     }

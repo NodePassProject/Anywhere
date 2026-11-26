@@ -42,8 +42,7 @@ struct SyntheticAddressingView: View {
                                 Text(draft.value)
                                 if DNSName.normalizedDomainSuffix(draft.value) == nil {
                                     Spacer()
-                                    Image(systemName: "exclamationmark.triangle.fill")
-                                        .foregroundStyle(.orange)
+                                    InputWarningButton(title: "Invalid Domain Suffix", message: "Enter a valid domain suffix.")
                                 }
                             }
                         }

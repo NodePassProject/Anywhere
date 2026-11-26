@@ -35,8 +35,10 @@ struct DNSSettingsView: View {
         @Bindable var settings = settings
         Form {
             Section {
-                NavigationLink("Host Mappings") {
+                NavigationLink {
                     HostMappingsView()
+                } label: {
+                    TextWithColorfulIcon(title: "Host Mappings", systemName: "signpost.right.fill", foregroundStyle: .white, backgroundStyle: .orange.gradient)
                 }
             }
 
@@ -162,8 +164,7 @@ struct DNSSettingsView: View {
                 Text(draft.wrappedValue)
                 if !isValid(draft.wrappedValue) {
                     Spacer()
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                    InputWarningButton(title: "Invalid DNS Server", message: "Enter a valid DNS server.")
                 }
             }
         }

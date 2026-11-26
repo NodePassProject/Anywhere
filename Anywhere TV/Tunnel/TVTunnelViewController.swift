@@ -34,12 +34,22 @@ class TVTunnelViewController: TVSettingsViewController {
                 .toggle(
                     String(localized: "Always On"),
                     symbol: "poweron",
-                    summary: String(localized: "Automatically reconnect VPN when it is disconnected."),
                     isOn: AWCore.getAlwaysOnEnabled(),
                     isEnabled: !container.tunnel.pendingReconnect
                 ) { [weak self] newValue in
                     AWCore.setAlwaysOnEnabled(newValue)
                     self?.operations.tunnel.reconnect()
+                },
+                .page(String(localized: "Tunnel Scope"), symbol: "scope") {
+                    TVTunnelScopeViewController()
+                },
+            ]),
+            TVSettingsSection(items: [
+                .page(String(localized: "Synthetic Addressing"), symbol: "envelope.front") {
+                    TVSyntheticAddressingViewController()
+                },
+                .page(String(localized: "DNS"), symbol: "rectangle.and.text.magnifyingglass") {
+                    TVDNSViewController()
                 },
             ]),
             TVSettingsSection(items: [

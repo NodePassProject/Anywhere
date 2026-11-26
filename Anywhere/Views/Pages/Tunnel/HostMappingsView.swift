@@ -73,8 +73,7 @@ struct HostMappingsView: View {
                                 Text(draft.address)
                                     .foregroundStyle(.secondary)
                                 if !draft.trimmed.isValid {
-                                    Image(systemName: "exclamationmark.triangle.fill")
-                                        .foregroundStyle(.orange)
+                                    InputWarningButton(title: "Invalid Host Mapping", message: "Enter a valid host mapping.")
                                 }
                             }
                         }

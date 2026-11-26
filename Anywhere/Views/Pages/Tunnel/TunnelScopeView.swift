@@ -100,7 +100,13 @@ struct TunnelScopeView: View {
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                 } else {
-                    Text(draft.value)
+                    HStack {
+                        Text(draft.value)
+                        if IPRoute(draft.value) == nil {
+                            Spacer()
+                            InputWarningButton(title: "Invalid Route", message: "Enter a valid route.")
+                        }
+                    }
                 }
             }
             .onDelete { offsets in

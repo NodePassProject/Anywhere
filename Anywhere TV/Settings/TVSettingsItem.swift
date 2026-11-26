@@ -19,6 +19,27 @@ struct TVSettingsSection {
     }
 }
 
+extension TVSettingsSection {
+    static func list(
+        _ title: String? = nil,
+        values: [String],
+        addTitle: String,
+        input: TVSettingsTextInput,
+        add: @escaping (String) -> Void,
+        remove: @escaping (String) -> Void
+    ) -> TVSettingsSection {
+        var seen = Set<String>()
+        let items = values.filter { seen.insert($0).inserted }.map { value in
+            TVSettingsItem.value(value, id: "value:\(value)") {
+                remove(value)
+            }
+        }
+        return TVSettingsSection(title, items: items + [
+            .text(addTitle, id: "add", value: "", input: input, set: add),
+        ])
+    }
+}
+
 struct TVSettingsOption {
     let title: String
     let summary: String?
