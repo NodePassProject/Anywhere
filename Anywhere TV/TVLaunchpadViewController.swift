@@ -18,7 +18,6 @@ class TVLaunchpadViewController: UIViewController {
     private lazy var operations = Operations(container: container)
     private var tunnel: TunnelController { container.tunnel }
     private var selection: ProxySelection { container.selection }
-    private var lastRenderedConnectedState: Bool?
 
     init(container: AppContainer) {
         self.container = container
@@ -34,27 +33,25 @@ class TVLaunchpadViewController: UIViewController {
 
     private let contentStack = UIStackView()
 
-    private let powerButton = UIButton(type: .custom)
+    private let powerButton = TVGlassButton(interactive: false, focusedScale: 1.1)
     private let powerIcon = UIImageView()
+    private let powerIndicator = UIView()
     private let activityIndicator = UIActivityIndicatorView(style: .large)
 
     private let statusLabel = UILabel()
 
-    private let statsButton = UIButton(type: .custom)
-    private let uploadIcon = UIImageView()
-    private let uploadLabel = UILabel()
-    private let downloadIcon = UIImageView()
-    private let downloadLabel = UILabel()
-
-    private let configButton = UIButton(type: .custom)
+    private let configButton = TVGlassButton(interactive: true, focusedScale: 1.06)
     private let configIcon = UIImageView()
     private let configNameLabel = UILabel()
     private let configChevron = UIImageView()
 
-    private let emptyButton = UIButton(type: .custom)
+    private let emptyButton = TVGlassButton(interactive: true, focusedScale: 1.06)
 
     private var isConnected: Bool { tunnel.rawStatus == .connected }
     private var isTransitioning: Bool { tunnel.rawStatus.isTransitioning }
+    private var isPowerButtonDisabled: Bool {
+        container.configurationStore.hasConfigurations && (!tunnel.isManagerReady || isTransitioning)
+    }
 
     // MARK: - Lifecycle
 
@@ -63,14 +60,12 @@ class TVLaunchpadViewController: UIViewController {
         setupGradient()
         setupPowerButton()
         setupStatusLabel()
-        setupStatsCard()
         setupConfigCard()
         setupEmptyCard()
         setupLayout()
         updateUI()
-        lastRenderedConnectedState = isConnected
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: Self, _) in
-            self.updateGradientColors(animated: false)
+            self.updateGradientColors()
         }
     }
 
@@ -82,58 +77,48 @@ class TVLaunchpadViewController: UIViewController {
     // MARK: - Gradient
 
     private func setupGradient() {
-        gradientLayer.startPoint = CGPoint(x: 0, y: 0)
-        gradientLayer.endPoint = CGPoint(x: 1, y: 1)
+        gradientLayer.startPoint = CGPoint(x: 0.5, y: 0)
+        gradientLayer.endPoint = CGPoint(x: 0.5, y: 1)
         view.layer.insertSublayer(gradientLayer, at: 0)
-        updateGradientColors(animated: false)
+        updateGradientColors()
     }
 
-    private func updateGradientColors(animated: Bool) {
-        let start: UIColor
-        let end: UIColor
-        if isConnected {
-            start = UIColor.connectedBackgroundStart
-            end = UIColor.connectedBackgroundEnd
-        } else {
-            start = UIColor.disconnectedBackgroundStart
-            end = UIColor.disconnectedBackgroundEnd
+    private func updateGradientColors() {
+        gradientLayer.colors = [UIColor.homeBackgroundStart, UIColor.homeBackgroundEnd].map {
+            $0.resolvedColor(with: traitCollection).cgColor
         }
-
-        if animated {
-            let animation = CABasicAnimation(keyPath: "colors")
-            animation.fromValue = gradientLayer.colors
-            animation.toValue = [start.cgColor, end.cgColor]
-            animation.duration = 0.6
-            animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            gradientLayer.add(animation, forKey: "gradientChange")
-        }
-        gradientLayer.colors = [start.cgColor, end.cgColor]
     }
 
     // MARK: - Power Button
 
     private func setupPowerButton() {
-        powerButton.translatesAutoresizingMaskIntoConstraints = false
-        powerButton.backgroundColor = UIColor.white.withAlphaComponent(0.15)
-        powerButton.layer.cornerRadius = 130
-        powerButton.clipsToBounds = false
         powerButton.addTarget(self, action: #selector(powerButtonTapped), for: .primaryActionTriggered)
 
-        let iconConfig = UIImage.SymbolConfiguration(pointSize: 90, weight: .light)
+        let iconConfig = UIImage.SymbolConfiguration(pointSize: 104, weight: .light)
         powerIcon.image = UIImage(systemName: "power", withConfiguration: iconConfig)
         powerIcon.contentMode = .scaleAspectFit
+        powerIcon.tintColor = .label
         powerIcon.translatesAutoresizingMaskIntoConstraints = false
-        powerButton.addSubview(powerIcon)
+        powerButton.contentView.addSubview(powerIcon)
+
+        powerIndicator.layer.cornerRadius = 6
+        powerIndicator.translatesAutoresizingMaskIntoConstraints = false
+        powerButton.contentView.addSubview(powerIndicator)
 
         activityIndicator.hidesWhenStopped = true
+        activityIndicator.color = .label
         activityIndicator.translatesAutoresizingMaskIntoConstraints = false
-        powerButton.addSubview(activityIndicator)
+        powerButton.contentView.addSubview(activityIndicator)
 
         NSLayoutConstraint.activate([
-            powerButton.widthAnchor.constraint(equalToConstant: 260),
-            powerButton.heightAnchor.constraint(equalToConstant: 260),
+            powerButton.widthAnchor.constraint(equalToConstant: 300),
+            powerButton.heightAnchor.constraint(equalToConstant: 300),
             powerIcon.centerXAnchor.constraint(equalTo: powerButton.centerXAnchor),
             powerIcon.centerYAnchor.constraint(equalTo: powerButton.centerYAnchor),
+            powerIndicator.widthAnchor.constraint(equalToConstant: 12),
+            powerIndicator.heightAnchor.constraint(equalToConstant: 12),
+            powerIndicator.centerXAnchor.constraint(equalTo: powerButton.centerXAnchor),
+            powerIndicator.centerYAnchor.constraint(equalTo: powerButton.centerYAnchor, constant: 97),
             activityIndicator.centerXAnchor.constraint(equalTo: powerButton.centerXAnchor),
             activityIndicator.centerYAnchor.constraint(equalTo: powerButton.centerYAnchor),
         ])
@@ -148,83 +133,24 @@ class TVLaunchpadViewController: UIViewController {
         statusLabel.translatesAutoresizingMaskIntoConstraints = false
     }
 
-    // MARK: - Stats Card
-
-    private func setupStatsCard() {
-        statsButton.translatesAutoresizingMaskIntoConstraints = false
-        statsButton.backgroundColor = UIColor.white.withAlphaComponent(0.12)
-        statsButton.layer.cornerRadius = 28
-
-        let arrowConfig = UIImage.SymbolConfiguration(pointSize: 28, weight: .medium)
-        let uploadArrow = UIImageView(image: UIImage(systemName: "arrow.up", withConfiguration: arrowConfig))
-        uploadArrow.tintColor = UIColor.white.withAlphaComponent(0.7)
-        uploadArrow.setContentHuggingPriority(.required, for: .horizontal)
-        uploadArrow.accessibilityLabel = "Upload"
-
-        uploadLabel.font = .monospacedDigitSystemFont(ofSize: 34, weight: .regular)
-        uploadLabel.textColor = .white
-        uploadLabel.text = Formatting.formatBytes(0)
-
-        let downloadArrow = UIImageView(image: UIImage(systemName: "arrow.down", withConfiguration: arrowConfig))
-        downloadArrow.tintColor = UIColor.white.withAlphaComponent(0.7)
-        downloadArrow.setContentHuggingPriority(.required, for: .horizontal)
-        downloadArrow.accessibilityLabel = "Download"
-
-        downloadLabel.font = .monospacedDigitSystemFont(ofSize: 34, weight: .regular)
-        downloadLabel.textColor = .white
-        downloadLabel.text = Formatting.formatBytes(0)
-
-        let uploadStack = UIStackView(arrangedSubviews: [uploadArrow, uploadLabel])
-        uploadStack.spacing = 12
-        uploadStack.alignment = .center
-
-        let downloadStack = UIStackView(arrangedSubviews: [downloadArrow, downloadLabel])
-        downloadStack.spacing = 12
-        downloadStack.alignment = .center
-
-        let spacer = UIView()
-        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-
-        let hStack = UIStackView(arrangedSubviews: [uploadStack, spacer, downloadStack])
-        hStack.translatesAutoresizingMaskIntoConstraints = false
-        hStack.isUserInteractionEnabled = false
-        statsButton.addSubview(hStack)
-
-        NSLayoutConstraint.activate([
-            hStack.leadingAnchor.constraint(equalTo: statsButton.leadingAnchor, constant: 32),
-            hStack.trailingAnchor.constraint(equalTo: statsButton.trailingAnchor, constant: -32),
-            hStack.topAnchor.constraint(equalTo: statsButton.topAnchor, constant: 22),
-            hStack.bottomAnchor.constraint(equalTo: statsButton.bottomAnchor, constant: -22),
-        ])
-
-        statsButton.isHidden = true
-    }
-
     // MARK: - Config Card
 
     private func setupConfigCard() {
-        configButton.translatesAutoresizingMaskIntoConstraints = false
-        configButton.backgroundColor = UIColor.white.withAlphaComponent(0.12)
-        configButton.layer.cornerRadius = 28
-        configButton.layer.shadowColor = UIColor.black.cgColor
-        configButton.layer.shadowOffset = CGSize(width: 0, height: 4)
-        configButton.layer.shadowRadius = 10
-        configButton.layer.shadowOpacity = 0
         configButton.addTarget(self, action: #selector(configCardTapped), for: .primaryActionTriggered)
 
         let configIconConfig = UIImage.SymbolConfiguration(pointSize: 30, weight: .medium)
-        configIcon.image = UIImage(systemName: "antenna.radiowaves.left.and.right", withConfiguration: configIconConfig)
-        configIcon.tintColor = .secondaryLabel
+        configIcon.image = UIImage(named: "anywhere.fill", in: nil, with: configIconConfig)
+        configIcon.tintColor = .label
         configIcon.setContentHuggingPriority(.required, for: .horizontal)
         configIcon.translatesAutoresizingMaskIntoConstraints = false
 
         configNameLabel.font = .systemFont(ofSize: 38, weight: .medium)
-        configNameLabel.textColor = .white
+        configNameLabel.textColor = .label
         configNameLabel.translatesAutoresizingMaskIntoConstraints = false
 
         let chevronConfig = UIImage.SymbolConfiguration(pointSize: 20, weight: .semibold)
         configChevron.image = UIImage(systemName: "chevron.up.chevron.down", withConfiguration: chevronConfig)
-        configChevron.tintColor = UIColor.white.withAlphaComponent(0.4)
+        configChevron.tintColor = UIColor.label.withAlphaComponent(0.7)
         configChevron.setContentHuggingPriority(.required, for: .horizontal)
         configChevron.translatesAutoresizingMaskIntoConstraints = false
 
@@ -233,11 +159,11 @@ class TVLaunchpadViewController: UIViewController {
         cardContent.alignment = .center
         cardContent.translatesAutoresizingMaskIntoConstraints = false
         cardContent.isUserInteractionEnabled = false
-        configButton.addSubview(cardContent)
+        configButton.contentView.addSubview(cardContent)
 
         NSLayoutConstraint.activate([
-            cardContent.leadingAnchor.constraint(equalTo: configButton.leadingAnchor, constant: 32),
-            cardContent.trailingAnchor.constraint(equalTo: configButton.trailingAnchor, constant: -32),
+            cardContent.leadingAnchor.constraint(equalTo: configButton.leadingAnchor, constant: 40),
+            cardContent.trailingAnchor.constraint(equalTo: configButton.trailingAnchor, constant: -40),
             cardContent.topAnchor.constraint(equalTo: configButton.topAnchor, constant: 24),
             cardContent.bottomAnchor.constraint(equalTo: configButton.bottomAnchor, constant: -24),
         ])
@@ -246,13 +172,6 @@ class TVLaunchpadViewController: UIViewController {
     // MARK: - Empty Card
 
     private func setupEmptyCard() {
-        emptyButton.translatesAutoresizingMaskIntoConstraints = false
-        emptyButton.backgroundColor = UIColor.white.withAlphaComponent(0.12)
-        emptyButton.layer.cornerRadius = 28
-        emptyButton.layer.shadowColor = UIColor.black.cgColor
-        emptyButton.layer.shadowOffset = CGSize(width: 0, height: 4)
-        emptyButton.layer.shadowRadius = 10
-        emptyButton.layer.shadowOpacity = 0
         emptyButton.addTarget(self, action: #selector(addConfigTapped), for: .primaryActionTriggered)
 
         let plusConfig = UIImage.SymbolConfiguration(pointSize: 30, weight: .medium)
@@ -263,7 +182,7 @@ class TVLaunchpadViewController: UIViewController {
         let addLabel = UILabel()
         addLabel.text = String(localized: "Add a Configuration")
         addLabel.font = .systemFont(ofSize: 38, weight: .medium)
-        addLabel.textColor = .white
+        addLabel.textColor = .label
 
         let emptyChevronConfig = UIImage.SymbolConfiguration(pointSize: 20, weight: .semibold)
         let rightChevron = UIImageView(image: UIImage(systemName: "chevron.right", withConfiguration: emptyChevronConfig))
@@ -278,11 +197,11 @@ class TVLaunchpadViewController: UIViewController {
         content.alignment = .center
         content.translatesAutoresizingMaskIntoConstraints = false
         content.isUserInteractionEnabled = false
-        emptyButton.addSubview(content)
+        emptyButton.contentView.addSubview(content)
 
         NSLayoutConstraint.activate([
-            content.leadingAnchor.constraint(equalTo: emptyButton.leadingAnchor, constant: 32),
-            content.trailingAnchor.constraint(equalTo: emptyButton.trailingAnchor, constant: -32),
+            content.leadingAnchor.constraint(equalTo: emptyButton.leadingAnchor, constant: 40),
+            content.trailingAnchor.constraint(equalTo: emptyButton.trailingAnchor, constant: -40),
             content.topAnchor.constraint(equalTo: emptyButton.topAnchor, constant: 24),
             content.bottomAnchor.constraint(equalTo: emptyButton.bottomAnchor, constant: -24),
         ])
@@ -301,7 +220,7 @@ class TVLaunchpadViewController: UIViewController {
         leftContainer.translatesAutoresizingMaskIntoConstraints = false
         leftContainer.addSubview(leftStack)
 
-        let rightStack = UIStackView(arrangedSubviews: [statsButton, configButton, emptyButton])
+        let rightStack = UIStackView(arrangedSubviews: [configButton, emptyButton])
         rightStack.axis = .vertical
         rightStack.alignment = .center
         rightStack.spacing = 28
@@ -331,7 +250,6 @@ class TVLaunchpadViewController: UIViewController {
             rightStack.centerXAnchor.constraint(equalTo: rightContainer.centerXAnchor),
             rightStack.centerYAnchor.constraint(equalTo: rightContainer.centerYAnchor),
 
-            statsButton.widthAnchor.constraint(equalToConstant: 620),
             configButton.widthAnchor.constraint(equalToConstant: 620),
             emptyButton.widthAnchor.constraint(equalToConstant: 620),
         ])
@@ -344,16 +262,7 @@ class TVLaunchpadViewController: UIViewController {
         updatePowerButton()
         updateStatusLabel()
         updateConfigCard()
-        updateTrafficStats()
 
-        // Animate the gradient only when the connected state actually flips, so the
-        // once-per-second traffic-stats updates don't restart its 0.6s color animation.
-        let connected = isConnected
-        if connected != lastRenderedConnectedState {
-            lastRenderedConnectedState = connected
-            updateGradientColors(animated: true)
-        }
-        
         if let startError = tunnel.startError {
             tunnel.startError = nil
             presentStartError(startError)
@@ -369,17 +278,13 @@ class TVLaunchpadViewController: UIViewController {
     // MARK: - UI Updates
 
     private func updateUI() {
-        updateGradientColors(animated: true)
         updatePowerButton()
         updateStatusLabel()
-        updateTrafficStats()
         updateConfigCard()
     }
 
     private func updatePowerButton() {
-        let disabled = container.configurationStore.hasConfigurations && (!tunnel.isManagerReady || tunnel.rawStatus.isTransitioning)
-        powerButton.isEnabled = !disabled
-        powerButton.alpha = disabled ? 0.5 : 1.0
+        powerIcon.alpha = isPowerButtonDisabled ? 0.5 : 1.0
 
         if isTransitioning {
             powerIcon.isHidden = true
@@ -389,28 +294,21 @@ class TVLaunchpadViewController: UIViewController {
             activityIndicator.stopAnimating()
         }
 
-        UIView.animate(withDuration: 0.4) {
-            self.powerButton.backgroundColor = UIColor.white.withAlphaComponent(self.isConnected ? 0.25 : 0.15)
+        let indicatorColor: UIColor
+        if isConnected {
+            indicatorColor = .systemGreen
+        } else if isTransitioning {
+            indicatorColor = .systemOrange
+        } else {
+            indicatorColor = UIColor.systemGray.withAlphaComponent(0.8)
+        }
+        UIView.animate(withDuration: 0.6, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState]) {
+            self.powerIndicator.backgroundColor = indicatorColor
         }
     }
 
     private func updateStatusLabel() {
         statusLabel.text = tunnel.status.localizedText
-        UIView.animate(withDuration: 0.3) {
-            self.statusLabel.textColor = self.isConnected ? .white : .secondaryLabel
-        }
-    }
-
-    private func updateTrafficStats() {
-        let shouldShow = isConnected
-        if statsButton.isHidden == shouldShow {
-            UIView.animate(withDuration: 0.3) {
-                self.statsButton.isHidden = !shouldShow
-                self.statsButton.alpha = shouldShow ? 1 : 0
-            }
-        }
-        uploadLabel.text = Formatting.formatBytes(container.stats.bytesOut)
-        downloadLabel.text = Formatting.formatBytes(container.stats.bytesIn)
     }
 
     private func updateConfigCard() {
@@ -420,16 +318,13 @@ class TVLaunchpadViewController: UIViewController {
 
         if let configuration = selection.selectedConfiguration {
             configNameLabel.text = configuration.name
-            UIView.animate(withDuration: 0.3) {
-                self.configIcon.tintColor = self.isConnected ? UIColor.white.withAlphaComponent(0.7) : .secondaryLabel
-                self.configNameLabel.textColor = self.isConnected ? .white : .label
-            }
         }
     }
 
     // MARK: - Actions
 
     @objc private func powerButtonTapped() {
+        guard !isPowerButtonDisabled else { return }
         guard container.configurationStore.hasConfigurations else {
             addConfigTapped()
             return
@@ -455,27 +350,5 @@ class TVLaunchpadViewController: UIViewController {
 
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
         [powerButton]
-    }
-
-    override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
-        super.didUpdateFocus(in: context, with: coordinator)
-
-        coordinator.addCoordinatedAnimations {
-            for button in [self.powerButton, self.statsButton, self.configButton, self.emptyButton] {
-                let isFocused = context.nextFocusedView === button
-                let wasUnfocused = context.previouslyFocusedView === button
-
-                if isFocused {
-                    let scale: CGFloat = button === self.powerButton ? 1.1 : 1.03
-                    button.transform = CGAffineTransform(scaleX: scale, y: scale)
-                    button.layer.shadowOpacity = 0.4
-                    button.layer.shadowRadius = button === self.powerButton ? 30 : 15
-                }
-                if wasUnfocused {
-                    button.transform = .identity
-                    button.layer.shadowOpacity = 0
-                }
-            }
-        }
     }
 }
