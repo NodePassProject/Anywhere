@@ -51,7 +51,9 @@ struct PurifyView: View {
                 }
                 
                 Section {
-                    Toggle("Prevent DNS Leak", isOn: $appSettings.preventDNSLeak)
+                    let enforced = appSettings.proxyMode.enforcedPreventDNSLeak
+                    Toggle("Prevent DNS Leak", isOn: enforced.map { .constant($0) } ?? $appSettings.preventDNSLeak)
+                        .disabled(enforced != nil)
                 } footer: {
                     Text("Provide extra DNS security.")
                 }

@@ -61,4 +61,12 @@ package nonisolated enum ProxyMode: String, CaseIterable {
         case .strictGlobal, .global, .routed: false
         }
     }
+
+    package var enforcedPreventDNSLeak: Bool? {
+        switch self {
+        case .strictGlobal, .global: true
+        case .direct: false
+        case .routed, .strictDirect: nil
+        }
+    }
 }

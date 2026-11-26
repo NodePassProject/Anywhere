@@ -33,6 +33,7 @@ class TVPurifyViewController: TVSettingsViewController {
     override var sections: [TVSettingsSection] {
         let blockUDP = AWCore.getBlockUDP()
         let adBlockRuleSet = container.routingRuleSetStore.adBlockRuleSet
+        let enforcedPreventDNSLeak = AWCore.getProxyMode().enforcedPreventDNSLeak
         return [
             TVSettingsSection(items: [
                 .toggle(
@@ -79,7 +80,8 @@ class TVPurifyViewController: TVSettingsViewController {
                 .toggle(
                     String(localized: "Prevent DNS Leak"),
                     summary: String(localized: "Provide extra DNS security."),
-                    isOn: AWCore.getPreventDNSLeak()
+                    isOn: enforcedPreventDNSLeak ?? AWCore.getPreventDNSLeak(),
+                    isEnabled: enforcedPreventDNSLeak == nil
                 ) { newValue in
                     AWCore.setPreventDNSLeak(newValue)
                     AWNotificationCenter.post(.tunnelSettings)

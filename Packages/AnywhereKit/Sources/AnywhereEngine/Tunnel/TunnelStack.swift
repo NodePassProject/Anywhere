@@ -427,7 +427,7 @@ package actor TunnelStack {
             quicPolicy: appliesMITMAndPurify ? settings.quicPolicy : .unblocked,
             blockWebRTC: appliesMITMAndPurify && settings.blockWebRTC,
             mitmEnabled: appliesMITMAndPurify && allowsMITM && mitmEnabled,
-            preventDNSLeak: appliesMITMAndPurify ? settings.preventDNSLeak : true
+            preventDNSLeak: proxyMode.enforcedPreventDNSLeak ?? (!appliesMITMAndPurify || settings.preventDNSLeak)
         )
     }
 
