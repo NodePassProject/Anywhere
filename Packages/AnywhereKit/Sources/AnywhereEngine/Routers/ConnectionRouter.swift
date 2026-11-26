@@ -47,6 +47,9 @@ package nonisolated final class ConnectionRouter: Sendable {
         let scope = policy.ruleScope
         guard SyntheticAddressPool.isSyntheticAddress(ip) else {
             guard let match = domainRouter.matchIP(ip, scope: scope) else {
+                if TunnelAddress.isOnLink(ip), policy.defaultRouteTarget != .direct {
+                    return RouteDecision(host: ip, hostIsResolvedDomain: false, action: .unreachable)
+                }
                 return RouteDecision(host: ip, hostIsResolvedDomain: false, action: .route(target: .default, configuration: nil, ruleSetName: nil))
             }
             return RouteDecision(
