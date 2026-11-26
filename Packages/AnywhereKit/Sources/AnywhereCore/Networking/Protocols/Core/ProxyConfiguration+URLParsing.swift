@@ -73,7 +73,7 @@ nonisolated extension ProxyConfiguration {
             remaining = String(remaining[..<questionIndex])
         }
         if let queryString {
-            let validatedKeys: Set<String> = ["net", "morph", "cipher"]
+            let validatedKeys: Set<String> = ["net", "morph", "grade", "cipher"]
             var seenKeys = Set<String>()
             for parameter in queryString.split(separator: "&", omittingEmptySubsequences: false) {
                 let keyValue = parameter.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
@@ -122,12 +122,20 @@ nonisolated extension ProxyConfiguration {
         } else {
             cipher = .chacha
         }
-        let (morph, grade): (Bool, NowhereMorphGrade)
+        let morph: Bool
         switch parameters["morph"] {
-        case nil, "1": (morph, grade) = (true, .full)
-        case "0": (morph, grade) = (false, .full)
-        case "2": (morph, grade) = (true, .core)
+        case nil, "1": morph = true
+        case "0": morph = false
         default: throw AnywhereError.parse(.invalidURL("Invalid Nowhere morph value"))
+        }
+        let grade: NowhereMorphGrade
+        if let rawGrade = parameters["grade"] {
+            guard let parsed = NowhereMorphGrade(rawValue: rawGrade) else {
+                throw AnywhereError.parse(.invalidURL("Invalid Nowhere grade value"))
+            }
+            grade = parsed
+        } else {
+            grade = .full
         }
 
         return ProxyConfiguration(

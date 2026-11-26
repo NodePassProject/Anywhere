@@ -23,8 +23,6 @@ package nonisolated enum NowhereMorphGrade: String, Codable, CaseIterable, Senda
         case .core: String(localized: "Core", bundle: .module)
         }
     }
-
-    var morphValue: Int { self == .full ? 1 : 2 }
 }
 
 package nonisolated enum NowhereMorphCipher: String, Codable, CaseIterable, Sendable {

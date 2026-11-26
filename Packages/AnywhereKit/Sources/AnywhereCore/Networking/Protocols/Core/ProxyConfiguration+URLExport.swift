@@ -50,8 +50,11 @@ extension ProxyConfiguration {
         let usernameCharacters = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
         let encodedKey = configuration.key.addingPercentEncoding(withAllowedCharacters: usernameCharacters) ?? ""
         let fragment = name.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed) ?? name
-        var parameters = ["net=\(configuration.network.rawValue)", "morph=\(configuration.morph ? configuration.grade.morphValue : 0)"]
-        if configuration.morph { parameters.append("cipher=\(configuration.cipher.rawValue)") }
+        var parameters = ["net=\(configuration.network.rawValue)", "morph=\(configuration.morph ? 1 : 0)"]
+        if configuration.morph {
+            parameters.append("grade=\(configuration.grade.rawValue)")
+            parameters.append("cipher=\(configuration.cipher.rawValue)")
+        }
         return "nowhere://\(encodedKey)@\(bracketedServerAddress):\(serverPort)?\(parameters.joined(separator: "&"))#\(fragment)"
     }
 
