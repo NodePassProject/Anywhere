@@ -47,6 +47,23 @@ package nonisolated enum H2Framing {
         return (type, flags, sid, payload)
     }
 
+    package static func headerBlockFragment(_ payload: Data, flags: UInt8) -> Data? {
+        var start = payload.startIndex
+        var end = payload.endIndex
+        if flags & 0x08 != 0 {
+            guard start < end else { return nil }
+            let padLength = Int(payload[start])
+            start += 1
+            guard end - start >= padLength else { return nil }
+            end -= padLength
+        }
+        if flags & 0x20 != 0 {
+            guard end - start >= 5 else { return nil }
+            start += 5
+        }
+        return payload[start..<end]
+    }
+
     package static func readUInt32(_ data: Data) -> UInt32 {
         (UInt32(data[data.startIndex]) << 24) | (UInt32(data[data.startIndex + 1]) << 16)
         | (UInt32(data[data.startIndex + 2]) << 8) | UInt32(data[data.startIndex + 3])

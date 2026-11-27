@@ -27,7 +27,10 @@ package nonisolated final class XHTTPConnection: Sendable {
     package func configureRole(_ role: XHTTPChannelRole) { state.withLock { $0.role = role } }
 
     package var uploadChannel: XHTTPConnection? { state.withLock { $0.uploadChannel } }
-    package func attachUploadChannel(_ channel: XHTTPConnection?) { state.withLock { $0.uploadChannel = channel } }
+    package func attachUploadChannel(_ channel: XHTTPConnection?) {
+        state.withLock { $0.uploadChannel = channel }
+        channel?.state.withLock { $0.uploadOwner = self }
+    }
 
     package var xmuxLease: XHTTPXMUXMultiplexerLease? { state.withLock { $0.xmuxLease } }
     package func configureXMUXLease(_ lease: XHTTPXMUXMultiplexerLease) { state.withLock { $0.xmuxLease = lease } }
@@ -79,6 +82,8 @@ package nonisolated final class XHTTPConnection: Sendable {
 
         package var role: XHTTPChannelRole = .combined
         package var uploadChannel: XHTTPConnection?
+        package weak var uploadOwner: XHTTPConnection?
+        package var uploadFailure: Error?
         package var xmuxLease: XHTTPXMUXMultiplexerLease?
         package var h2UploadStreamId: UInt32 = 3
         package var h2DownloadStreamId: UInt32 = 1
@@ -110,6 +115,7 @@ package nonisolated final class XHTTPConnection: Sendable {
         package var h2StreamReceiveConsumed: Int = 0
 
         package var h2NextPacketStreamId: UInt32 = 3
+        package var h2PendingPacketStreams: Set<UInt32> = []
 
         package var h3Download: XHTTPH3RequestStream?
         package var h3Upload: XHTTPH3RequestStream?
@@ -359,6 +365,17 @@ package nonisolated final class XHTTPConnection: Sendable {
     // MARK: - Receive
 
     package func receive() async throws -> Data? {
+        let data: Data?
+        do {
+            data = try await receiveDownload()
+        } catch {
+            throw state.withLock { $0.uploadFailure } ?? error
+        }
+        if data == nil, let failure = state.withLock({ $0.uploadFailure }) { throw failure }
+        return data
+    }
+
+    private func receiveDownload() async throws -> Data? {
         if usesSharedH2 {
             guard let stream = state.withLock({ $0.sharedH2Download }) else { return nil }
             do {
@@ -476,22 +493,52 @@ package nonisolated final class XHTTPConnection: Sendable {
 
     // MARK: - Packet-Up
 
+    package func failUpload(_ detail: String) -> Error {
+        let error = AnywhereError.proxy(.xhttp, .tunnelRejected(detail: "upload \(detail)"))
+        let (failure, owner) = state.withLock { state -> (Error, XHTTPConnection?) in
+            if state.uploadFailure == nil { state.uploadFailure = error }
+            return (state.uploadFailure ?? error, state.uploadOwner)
+        }
+        if let owner {
+            _ = owner.failUpload(detail)
+        } else {
+            cancel()
+        }
+        return failure
+    }
+
     private func sendPacketUp(_ data: Data) async throws {
+        do {
+            try await sendPacketUpPieces(data)
+        } catch {
+            throw state.withLock { $0.uploadFailure } ?? error
+        }
+    }
+
+    private func sendPacketUpPieces(_ data: Data) async throws {
         try await packetUpChain.run { [self] in
-            let closed = state.withLock { $0.phase == .cancelled }
-            if closed { throw AnywhereError.proxy(.xhttp, .connectionClosed(detail: nil)) }
+            let maxSize = max(1, configuration.scMaxEachPostBytes)
+            var offset = data.startIndex
+            repeat {
+                let end = data.index(offset, offsetBy: maxSize, limitedBy: data.endIndex) ?? data.endIndex
+                let piece = (offset == data.startIndex && end == data.endIndex) ? data : Data(data[offset..<end])
+                offset = end
 
-            try await rateLimitPacketUp()
+                let closed = state.withLock { $0.phase == .cancelled }
+                if closed { throw AnywhereError.proxy(.xhttp, .connectionClosed(detail: nil)) }
 
-            if usesSharedH2 {
-                try await sendSharedH2PacketUp(data: data)
-            } else if useHTTP3 {
-                try await sendH3PacketUp(data: data)
-            } else if useHTTP2 {
-                try await sendH2PacketUp(data: data)
-            } else {
-                try await sendPacketUpHTTP11(data: data)
-            }
+                try await rateLimitPacketUp()
+
+                if usesSharedH2 {
+                    try await sendSharedH2PacketUp(data: piece)
+                } else if useHTTP3 {
+                    try await sendH3PacketUp(data: piece)
+                } else if useHTTP2 {
+                    try await sendH2PacketUp(data: piece)
+                } else {
+                    try await sendPacketUpHTTP11(data: piece)
+                }
+            } while offset < data.endIndex
         }
     }
 
@@ -974,6 +1021,8 @@ package nonisolated final class XHTTPH2Multiplexer: XHTTPXMUXMultiplexerPoolable
         package var draining = false
         package var receiveConsumed = 0
         package var sendWindow: Int
+        package var rejectionHandler: (@Sendable (String) -> Void)?
+        package var responseSeen = false
     }
 
     private enum Phase: PhaseTransitionable {
@@ -1180,6 +1229,18 @@ package nonisolated final class XHTTPH2Multiplexer: XHTTPXMUXMultiplexerPoolable
     }
 
     private func handleHeaders(streamId: UInt32, flags: UInt8, payload: Data) -> PumpEffect? {
+        let rejection: (handler: @Sendable (String) -> Void, detail: String)? = state.withLock { state in
+            guard var stream = state.streams[streamId], !stream.responseSeen,
+                  let handler = stream.rejectionHandler else { return nil }
+            stream.responseSeen = true
+            state.streams[streamId] = stream
+            guard let block = H2Framing.headerBlockFragment(payload, flags: flags) else {
+                return (handler, "malformed response headers")
+            }
+            return XHTTPConnection.checkH2ResponseStatus(block).map { (handler, $0) }
+        }
+        if let rejection { rejection.handler(rejection.detail) }
+
         if let statusError = Self.h2StatusError(payload) {
             return state.withLock { state in
                 guard var stream = state.streams[streamId] else { return nil }
@@ -1201,7 +1262,16 @@ package nonisolated final class XHTTPH2Multiplexer: XHTTPXMUXMultiplexerPoolable
     }
 
     private func handleEnd(streamId: UInt32, reset: Bool = false) -> PumpEffect? {
-        state.withLock { state in
+        if reset {
+            let handler: (@Sendable (String) -> Void)? = state.withLock { state in
+                guard var stream = state.streams[streamId], !stream.responseSeen else { return nil }
+                stream.responseSeen = true
+                state.streams[streamId] = stream
+                return stream.rejectionHandler
+            }
+            handler?("stream reset before response")
+        }
+        return state.withLock { state in
             guard var stream = state.streams[streamId] else { return nil }
             if stream.draining {
                 stream.endRemote()
@@ -1359,11 +1429,16 @@ package nonisolated final class XHTTPH2Multiplexer: XHTTPXMUXMultiplexerPoolable
 
     // MARK: Streams
     
-    package func openStream(headerBlock: Data, endStream: Bool) -> (stream: XHTTPH2Stream, headersSent: SerialSender.Pending) {
+    package func openStream(
+        headerBlock: Data,
+        endStream: Bool,
+        onRejected: (@Sendable (String) -> Void)? = nil
+    ) -> (stream: XHTTPH2Stream, headersSent: SerialSender.Pending) {
         state.withLock { state in
             let id = state.nextStreamId
             state.nextStreamId += 2
             var stream = StreamState(sendWindow: state.peerInitialWindow)
+            stream.rejectionHandler = onRejected
             if endStream { stream.endLocal() }
             state.streams[id] = stream
             let flags = XHTTPConnection.h2FlagEndHeaders | (endStream ? XHTTPConnection.h2FlagEndStream : 0)
@@ -1380,7 +1455,11 @@ package nonisolated final class XHTTPH2Multiplexer: XHTTPXMUXMultiplexerPoolable
             stream.draining = true
             state.connReceiveConsumed += stream.receiveBuffer.count
             stream.receiveBuffer = Data()
-            state.streams[streamId] = stream
+            if stream.phase == .closed {
+                state.streams.removeValue(forKey: streamId)
+            } else {
+                state.streams[streamId] = stream
+            }
         }
     }
 
@@ -1509,6 +1588,7 @@ package nonisolated final class XHTTPH1Multiplexer: XHTTPXMUXMultiplexerPoolable
         var parseBuffer = Data()
         var lease: XHTTPXMUXMultiplexerLease?
         var drainTask: Task<Void, Never>?
+        var rejectionSignal: AsyncStream<String>.Continuation?
     }
 
     private let state = Mutex(State())
@@ -1526,26 +1606,40 @@ package nonisolated final class XHTTPH1Multiplexer: XHTTPXMUXMultiplexerPoolable
     package var isPoolClosed: Bool { state.withLock { $0.phase != .reusable } }
 
     package func poolClose() {
-        let (alreadyClosed, drainTask): (Bool, Task<Void, Never>?) = state.withLock { state in
-            guard state.transition(to: .closed) else { return (true, nil) }
+        let (alreadyClosed, drainTask, signal): (Bool, Task<Void, Never>?, AsyncStream<String>.Continuation?) = state.withLock { state in
+            guard state.transition(to: .closed) else { return (true, nil, nil) }
             let drainTask = state.drainTask
             state.drainTask = nil
-            return (false, drainTask)
+            let signal = state.rejectionSignal
+            state.rejectionSignal = nil
+            return (false, drainTask, signal)
         }
         if alreadyClosed { return }
+        signal?.finish()
         drainTask?.cancel()
         transport.cancel()
     }
 
     package var sessionTransport: any ByteTransport {
-        SessionTransport(multiplexer: self)
+        let (rejections, signal) = AsyncStream.makeStream(of: String.self)
+        let (previous, closed) = state.withLock { state -> (AsyncStream<String>.Continuation?, Bool) in
+            let previous = state.rejectionSignal
+            let closed = state.phase == .closed
+            state.rejectionSignal = closed ? nil : signal
+            return (previous, closed)
+        }
+        previous?.finish()
+        if closed { signal.finish() }
+        return SessionTransport(multiplexer: self, rejections: rejections)
     }
 
     private final class SessionTransport: ByteTransport, Sendable {
         private let multiplexer: XHTTPH1Multiplexer
+        private let rejections: AsyncStream<String>
 
-        init(multiplexer: XHTTPH1Multiplexer) {
+        init(multiplexer: XHTTPH1Multiplexer, rejections: AsyncStream<String>) {
             self.multiplexer = multiplexer
+            self.rejections = rejections
         }
 
         var isReady: Bool { !multiplexer.isPoolClosed }
@@ -1555,18 +1649,26 @@ package nonisolated final class XHTTPH1Multiplexer: XHTTPXMUXMultiplexerPoolable
             try await multiplexer.transport.send(data)
         }
 
-        func receive() async throws -> TransportChunk { .end }
+        func receive() async throws -> TransportChunk {
+            for await detail in rejections {
+                throw AnywhereError.proxy(.xhttp, .tunnelRejected(detail: detail))
+            }
+            return .end
+        }
 
         func cancel() { multiplexer.releaseToPool() }
     }
 
     private func releaseToPool() {
-        let lease: XHTTPXMUXMultiplexerLease? = state.withLock { state in
+        let (lease, signal): (XHTTPXMUXMultiplexerLease?, AsyncStream<String>.Continuation?) = state.withLock { state in
             if state.outstanding != 0 || !state.parseBuffer.isEmpty { state.transition(to: .poisoned) }
             let lease = state.lease
             state.lease = nil
-            return lease
+            let signal = state.rejectionSignal
+            state.rejectionSignal = nil
+            return (lease, signal)
         }
+        signal?.finish()
         lease?.release()
     }
 
@@ -1602,38 +1704,50 @@ package nonisolated final class XHTTPH1Multiplexer: XHTTPXMUXMultiplexerPoolable
     }
 
     private func consume(_ data: Data) {
-        state.withLock { state in
-            guard state.phase == .reusable else { return }
-            state.parseBuffer.append(data)
-            while true {
-                switch state.parseState {
-                case .headers:
-                    guard let r = state.parseBuffer.range(of: Data([0x0D, 0x0A, 0x0D, 0x0A])) else {
-                        if state.parseBuffer.count > XHTTPConnection.maxResponseHeaderSize { state.transition(to: .poisoned) }
-                        return
-                    }
-                    let headerData = Data(state.parseBuffer[state.parseBuffer.startIndex..<r.lowerBound])
-                    state.parseBuffer = Data(state.parseBuffer[r.upperBound...])
-                    guard let header = String(data: headerData, encoding: .ascii), header.hasPrefix("HTTP/1.") else {
-                        state.transition(to: .poisoned); return
-                    }
-                    let lower = header.lowercased()
-                    if lower.contains("transfer-encoding:"), lower.contains("chunked") {
-                        state.transition(to: .poisoned); return
-                    }
-                    guard let length = Self.contentLength(in: header), length >= 0 else {
-                        state.transition(to: .poisoned); return
-                    }
-                    if length == 0 { completeResponseLocked(&state) } else { state.parseState = .body(length) }
-                case .body(let remaining):
-                    guard !state.parseBuffer.isEmpty else { return }
-                    let take = min(remaining, state.parseBuffer.count)
-                    state.parseBuffer.removeFirst(take)
-                    state.parseBuffer = state.parseBuffer.isEmpty ? Data() : Data(state.parseBuffer)
-                    let left = remaining - take
-                    if left == 0 { state.parseState = .headers; completeResponseLocked(&state) }
-                    else { state.parseState = .body(left); return }
+        let (rejections, signal): ([String], AsyncStream<String>.Continuation?) = state.withLock { state in
+            var rejections: [String] = []
+            parseResponses(data, state: &state, rejections: &rejections)
+            return (rejections, state.rejectionSignal)
+        }
+        guard let signal else { return }
+        for detail in rejections { signal.yield(detail) }
+    }
+
+    private func parseResponses(_ data: Data, state: inout State, rejections: inout [String]) {
+        guard state.phase == .reusable else { return }
+        state.parseBuffer.append(data)
+        while true {
+            switch state.parseState {
+            case .headers:
+                guard let r = state.parseBuffer.range(of: Data([0x0D, 0x0A, 0x0D, 0x0A])) else {
+                    if state.parseBuffer.count > XHTTPConnection.maxResponseHeaderSize { state.transition(to: .poisoned) }
+                    return
                 }
+                let headerData = Data(state.parseBuffer[state.parseBuffer.startIndex..<r.lowerBound])
+                state.parseBuffer = Data(state.parseBuffer[r.upperBound...])
+                guard let header = String(data: headerData, encoding: .ascii), header.hasPrefix("HTTP/1.") else {
+                    state.transition(to: .poisoned); return
+                }
+                let statusField = header.split(separator: " ", maxSplits: 2).dropFirst().first
+                if statusField != "200" {
+                    rejections.append("status \(statusField.map(String.init) ?? "?")")
+                }
+                let lower = header.lowercased()
+                if lower.contains("transfer-encoding:"), lower.contains("chunked") {
+                    state.transition(to: .poisoned); return
+                }
+                guard let length = Self.contentLength(in: header), length >= 0 else {
+                    state.transition(to: .poisoned); return
+                }
+                if length == 0 { completeResponseLocked(&state) } else { state.parseState = .body(length) }
+            case .body(let remaining):
+                guard !state.parseBuffer.isEmpty else { return }
+                let take = min(remaining, state.parseBuffer.count)
+                state.parseBuffer.removeFirst(take)
+                state.parseBuffer = state.parseBuffer.isEmpty ? Data() : Data(state.parseBuffer)
+                let left = remaining - take
+                if left == 0 { state.parseState = .headers; completeResponseLocked(&state) }
+                else { state.parseState = .body(left); return }
             }
         }
     }

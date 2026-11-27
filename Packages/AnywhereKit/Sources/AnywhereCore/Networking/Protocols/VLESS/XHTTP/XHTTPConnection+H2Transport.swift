@@ -127,7 +127,7 @@ extension XHTTPConnection {
             case Self.h2FrameHeaders:
                 let isDownload = frame.streamId == 0 || frame.streamId == downloadStreamId
                 if isDownload {
-                    if let rejection = checkH2ResponseStatus(frame.payload) {
+                    if let rejection = Self.checkH2ResponseStatus(frame.payload) {
                         throw AnywhereError.proxy(.xhttp, .handshakeFailed(detail: "H2 response rejected: \(rejection)"))
                     }
                     state.withLock { $0.h2ResponseReceived = true }
@@ -244,6 +244,7 @@ extension XHTTPConnection {
             if state.phase != .live { return .closed }
             let streamId = state.h2NextPacketStreamId
             state.h2NextPacketStreamId += 2
+            state.h2PendingPacketStreams.insert(streamId)
             let seq = state.nextSeq
             state.nextSeq += 1
             let maxSize = state.h2MaxFrameSize
@@ -452,9 +453,16 @@ extension XHTTPConnection {
                         markH2Closed()
                         return nil
                     } else if !state.withLock({ $0.h2ResponseReceived }) {
-                        if checkH2ResponseStatus(frame.payload) == nil {
+                        if Self.checkH2ResponseStatus(frame.payload) == nil {
                             state.withLock { $0.h2ResponseReceived = true }
                         }
+                    }
+                } else if state.withLock({ $0.h2PendingPacketStreams.remove(frame.streamId) != nil }) {
+                    guard let block = H2Framing.headerBlockFragment(frame.payload, flags: frame.flags) else {
+                        throw failUpload("malformed response headers")
+                    }
+                    if let rejection = Self.checkH2ResponseStatus(block) {
+                        throw failUpload(rejection)
                     }
                 }
 
@@ -493,6 +501,9 @@ extension XHTTPConnection {
                 if isDownloadStream {
                     markH2Closed()
                     return nil
+                }
+                if state.withLock({ $0.h2PendingPacketStreams.remove(frame.streamId) != nil }) {
+                    throw failUpload("stream reset before response")
                 }
 
             default:
@@ -559,7 +570,9 @@ extension XHTTPConnection {
         let bodyLength = bodyInHeaders ? 0 : data.count
         let headers = encodeH2UploadHeaders(seq: seq, contentLength: bodyLength, uplinkData: dataFields)
         let headersOnly = bodyInHeaders || data.isEmpty
-        let (stream, headersSent) = shared.openStream(headerBlock: headers, endStream: headersOnly)
+        let (stream, headersSent) = shared.openStream(headerBlock: headers, endStream: headersOnly) { [weak self] detail in
+            _ = self?.failUpload(detail)
+        }
 
         do {
             try await headersSent.value()

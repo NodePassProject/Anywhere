@@ -297,7 +297,7 @@ nonisolated extension XHTTPConnection {
 
     // MARK: HTTP/2 Response Status
     
-    package func checkH2ResponseStatus(_ headerBlock: Data) -> String? {
+    package static func checkH2ResponseStatus(_ headerBlock: Data) -> String? {
         guard !headerBlock.isEmpty else { return "empty header block" }
         
         var offset = headerBlock.startIndex

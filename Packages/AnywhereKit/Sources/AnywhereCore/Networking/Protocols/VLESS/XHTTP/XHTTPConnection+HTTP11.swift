@@ -102,6 +102,9 @@ extension XHTTPConnection {
                 let chunk: TransportChunk
                 do {
                     chunk = try await upload.receive()
+                } catch AnywhereError.proxy(.xhttp, .tunnelRejected(let detail)) {
+                    _ = self.failUpload(detail)
+                    return
                 } catch {
                     return
                 }
@@ -148,7 +151,9 @@ extension XHTTPConnection {
     }
 
     package func performUploadOnlyHTTP11Setup() async throws {
-        let upload = NonCancelingByteTransport(download)
+        let upload: any ByteTransport = mode == .streamUp
+            ? NonCancelingByteTransport(download)
+            : XHTTPH1Multiplexer(transport: NonCancelingByteTransport(download)).sessionTransport
         state.withLock { $0.uploadTransport = upload }
 
         if mode == .streamUp {
@@ -264,14 +269,8 @@ extension XHTTPConnection {
         guard let upload = state.withLock({ $0.uploadTransport }) else {
             throw AnywhereError.proxy(.xhttp, .handshakeFailed(detail: "Upload connection not established"))
         }
-        let maxSize = max(1, configuration.scMaxEachPostBytes)
-        var remaining = data
-        repeat {
-            let piece = Data(remaining.prefix(maxSize))
-            remaining = Data(remaining.dropFirst(maxSize))
-            let seq = state.withLock { state -> Int64 in let s = state.nextSeq; state.nextSeq += 1; return s }
-            try await sendSinglePost(data: piece, seq: seq, upload: upload)
-        } while !remaining.isEmpty
+        let seq = state.withLock { state -> Int64 in let s = state.nextSeq; state.nextSeq += 1; return s }
+        try await sendSinglePost(data: data, seq: seq, upload: upload)
     }
 
     private func sendSinglePost(data: Data, seq: Int64, upload: any ByteTransport) async throws {

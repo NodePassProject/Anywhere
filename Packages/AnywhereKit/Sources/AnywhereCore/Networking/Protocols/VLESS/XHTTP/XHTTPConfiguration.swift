@@ -478,20 +478,12 @@ package nonisolated struct XHTTPConfiguration: Codable, Equatable, Hashable {
 
         let noGRPCHeader = extra["noGRPCHeader"] as? Bool ?? false
         
-        var scMaxEachPostBytes = 1_000_000
-        if let range = extra["scMaxEachPostBytes"] as? [String: Any] {
-            scMaxEachPostBytes = range["to"] as? Int ?? 1_000_000
-        } else if let value = extra["scMaxEachPostBytes"] as? Int {
-            scMaxEachPostBytes = value
-        }
-        
-        var scMinPostsIntervalMs = 30
-        if let range = extra["scMinPostsIntervalMs"] as? [String: Any] {
-            scMinPostsIntervalMs = range["to"] as? Int ?? 30
-        } else if let value = extra["scMinPostsIntervalMs"] as? Int {
-            scMinPostsIntervalMs = value
-        }
-        
+        let scMaxEachPostBytesRange = XHTTPXMUXMultiplexerRange.parse(extra["scMaxEachPostBytes"])
+        let scMaxEachPostBytes = scMaxEachPostBytesRange.to > 0 ? scMaxEachPostBytesRange.to : 1_000_000
+
+        let scMinPostsIntervalMsRange = XHTTPXMUXMultiplexerRange.parse(extra["scMinPostsIntervalMs"])
+        let scMinPostsIntervalMs = scMinPostsIntervalMsRange.to > 0 ? scMinPostsIntervalMsRange.to : 30
+
         var xPaddingFrom = 100
         var xPaddingTo = 1000
         let xPaddingRange = XHTTPXMUXMultiplexerRange.parse(extra["xPaddingBytes"])
@@ -515,15 +507,9 @@ package nonisolated struct XHTTPConfiguration: Codable, Equatable, Hashable {
         let seqKey = extra["seqKey"] as? String ?? ""
 
         let sessionIDTable = extra["sessionIDTable"] as? String ?? ""
-        var sessionIDLengthFrom = 0
-        var sessionIDLengthTo = 0
-        if let range = extra["sessionIDLength"] as? [String: Any] {
-            sessionIDLengthFrom = range["from"] as? Int ?? 0
-            sessionIDLengthTo = range["to"] as? Int ?? 0
-        } else if let value = extra["sessionIDLength"] as? Int {
-            sessionIDLengthFrom = value
-            sessionIDLengthTo = value
-        }
+        let sessionIDLengthRange = XHTTPXMUXMultiplexerRange.parse(extra["sessionIDLength"])
+        let sessionIDLengthFrom = sessionIDLengthRange.from
+        let sessionIDLengthTo = sessionIDLengthRange.to
 
         let uplinkDataPlacement = XHTTPPlacement(rawValue: extra["uplinkDataPlacement"] as? String ?? "body") ?? .body
 
@@ -541,7 +527,8 @@ package nonisolated struct XHTTPConfiguration: Codable, Equatable, Hashable {
         case .cookie: defaultUplinkChunkSize = 3072
         default: defaultUplinkChunkSize = 0
         }
-        let uplinkChunkSize = extra["uplinkChunkSize"] as? Int ?? defaultUplinkChunkSize
+        let uplinkChunkSizeRange = XHTTPXMUXMultiplexerRange.parse(extra["uplinkChunkSize"])
+        let uplinkChunkSize = uplinkChunkSizeRange.to > 0 ? uplinkChunkSizeRange.to : defaultUplinkChunkSize
 
         let xmux = (extra["xmux"] as? [String: Any]).map(XHTTPXMUXMultiplexerConfiguration.parse)
 

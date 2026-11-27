@@ -124,6 +124,10 @@ extension XHTTPConnection {
             }
             stream.drainResponse()
         }
+        Task { [weak self] in
+            guard let status = try? await stream.awaitResponseStatus(), status != 200 else { return }
+            _ = self?.failUpload("status \(status)")
+        }
     }
 
     // MARK: Receive
