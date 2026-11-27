@@ -9,12 +9,12 @@ import UIKit
 import AnywhereCore
 import AnywhereData
 
-class TVChainListViewController: UITableViewController {
-
+class TVChainListViewController: TVCardGridViewController {
     private let container: AppContainer
     private lazy var operations = Operations(container: container)
     private let coordinator: ChainRowCoordinator
-    private var dataSource: UITableViewDiffableDataSource<Int, UUID>!
+    private var dataSource: UICollectionViewDiffableDataSource<Int, UUID>!
+    private var hasApplied = false
 
     init(container: AppContainer) {
         self.container = container
@@ -37,10 +37,7 @@ class TVChainListViewController: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = String(localized: "Chains")
-        tableView = UITableView(frame: .zero, style: .grouped)
-        tableView.register(TVChainCell.self, forCellReuseIdentifier: TVChainCell.reuseIdentifier)
-        tableView.rowHeight = UITableView.automaticDimension
-        tableView.estimatedRowHeight = 80
+        collectionView.register(TVChainCell.self, forCellWithReuseIdentifier: TVChainCell.reuseIdentifier)
 
         let addButton = UIBarButtonItem(barButtonSystemItem: .add, target: self, action: #selector(addTapped))
         addButton.tintColor = .label
@@ -58,48 +55,50 @@ class TVChainListViewController: UITableViewController {
     
     override func updateProperties() {
         super.updateProperties()
-        applySnapshot(coordinator.models)
+        applySnapshot()
     }
 
+    // MARK: - Grid
+
+    override var cardHeight: CGFloat { 164 }
+
+    override var initialFocusIndexPath: IndexPath? {
+        guard let id = container.selection.selectedChainId else { return nil }
+        return dataSource.indexPath(for: id)
+    }
+
+    override func loadContentIfNeeded() {
+        guard !hasApplied else { return }
+        applySnapshot()
+    }
+
+    // MARK: - Data Source
+
     private func configureDataSource() {
-        dataSource = UITableViewDiffableDataSource<Int, UUID>(tableView: tableView) { [coordinator] tableView, indexPath, id in
-            let cell = tableView.dequeueReusableCell(withIdentifier: TVChainCell.reuseIdentifier, for: indexPath) as! TVChainCell
+        dataSource = UICollectionViewDiffableDataSource<Int, UUID>(collectionView: collectionView) { [coordinator] collectionView, indexPath, id in
+            let cell = collectionView.dequeueReusableCell(withReuseIdentifier: TVChainCell.reuseIdentifier, for: indexPath) as! TVChainCell
             guard let model = coordinator.model(for: id) else { return cell }
             cell.configurationUpdateHandler = { cell, _ in
                 (cell as? TVChainCell)?.configure(model)
             }
             return cell
         }
-        dataSource.defaultRowAnimation = .fade
     }
 
-    private func applySnapshot(_ models: [ChainListItem]) {
+    private func applySnapshot() {
+        let models = coordinator.models
         var snapshot = NSDiffableDataSourceSnapshot<Int, UUID>()
         snapshot.appendSections([0])
         snapshot.appendItems(models.map(\.id), toSection: 0)
-        let animate = !dataSource.snapshot().itemIdentifiers.isEmpty
+        let animate = hasApplied
+        hasApplied = true
         dataSource.apply(snapshot, animatingDifferences: animate)
-        updateEmptyState(isEmpty: models.isEmpty)
-    }
-
-    // MARK: - Focus
-
-    override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
-        super.didUpdateFocus(in: context, with: coordinator)
-        coordinator.addCoordinatedAnimations {
-            if let cell = context.nextFocusedView as? UITableViewCell {
-                cell.overrideUserInterfaceStyle = .light
-            }
-            if let cell = context.previouslyFocusedView as? UITableViewCell {
-                cell.overrideUserInterfaceStyle = .unspecified
-            }
-        }
+        emptyMessage = models.isEmpty ? String(localized: "No Chains") : nil
     }
 
     // MARK: - Selection
 
-    override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        defer { tableView.deselectRow(at: indexPath, animated: true) }
+    func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         guard let id = dataSource.itemIdentifier(for: indexPath), let chain = chain(id) else { return }
         let configurations = container.configurationStore.configurations
         let proxies = chain.resolveProxies(from: configurations)
@@ -110,8 +109,10 @@ class TVChainListViewController: UITableViewController {
 
     // MARK: - Context Menu
 
-    override func tableView(_ tableView: UITableView, contextMenuConfigurationForRowAt indexPath: IndexPath, point: CGPoint) -> UIContextMenuConfiguration? {
-        guard let id = dataSource.itemIdentifier(for: indexPath), let chain = chain(id) else { return nil }
+    func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemsAt indexPaths: [IndexPath], point: CGPoint) -> UIContextMenuConfiguration? {
+        guard let indexPath = indexPaths.first,
+              let id = dataSource.itemIdentifier(for: indexPath),
+              let chain = chain(id) else { return nil }
         let configurations = container.configurationStore.configurations
         let proxies = chain.resolveProxies(from: configurations)
         let isValid = proxies.count == chain.proxyIds.count && proxies.count >= 2
@@ -173,20 +174,5 @@ class TVChainListViewController: UITableViewController {
 
     private func chain(_ id: UUID) -> ProxyChain? {
         container.chainStore.chains.first { $0.id == id }
-    }
-
-    // MARK: - Empty State
-
-    private func updateEmptyState(isEmpty: Bool) {
-        guard isEmpty else {
-            tableView.backgroundView = nil
-            return
-        }
-        let emptyLabel = UILabel()
-        emptyLabel.text = String(localized: "No Chains")
-        emptyLabel.textColor = .secondaryLabel
-        emptyLabel.font = .systemFont(ofSize: 32, weight: .medium)
-        emptyLabel.textAlignment = .center
-        tableView.backgroundView = emptyLabel
     }
 }

@@ -9,84 +9,65 @@ import UIKit
 import AnywhereCore
 import AnywhereData
 
-class TVProxyCell: UITableViewCell {
+final class TVProxyCell: TVCardCell {
     static let reuseIdentifier = "TVProxyCell"
+
+    private enum Layout {
+        static let verticalPadding: CGFloat = 24
+        static let tagsHeight: CGFloat = 32
+        static let latencySpacing: CGFloat = 12
+    }
 
     private let nameLabel = UILabel()
     private let checkmarkView = UIImageView()
+    private let tagsView = TVProxyTagsView()
+    private let latencyView = TVLatencyView()
 
-    private let tagsRow = UIStackView()
-
-    private var tagContainers: [(container: UIView, label: UILabel)] = []
-    private static let maxTags = 5
-
-    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
-        super.init(style: style, reuseIdentifier: reuseIdentifier)
-        setupViews()
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    private func setupViews() {
-        let vStack = UIStackView()
-        vStack.axis = .vertical
-        vStack.alignment = .leading
-        vStack.spacing = 8
-        vStack.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(vStack)
-        NSLayoutConstraint.activate([
-            vStack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 40),
-            vStack.trailingAnchor.constraint(lessThanOrEqualTo: contentView.trailingAnchor, constant: -40),
-            vStack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 16),
-            vStack.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -16),
-        ])
-
-        let nameRow = UIStackView()
-        nameRow.axis = .horizontal
-        nameRow.spacing = 12
-        nameRow.alignment = .center
+    override init(frame: CGRect) {
+        super.init(frame: frame)
 
         nameLabel.font = .systemFont(ofSize: 32, weight: .medium)
-        nameLabel.textColor = .label
-        nameLabel.setContentHuggingPriority(.required, for: .horizontal)
-        nameRow.addArrangedSubview(nameLabel)
+        nameLabel.lineBreakMode = .byTruncatingTail
+        nameLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        nameLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-        let checkmarkConfig = UIImage.SymbolConfiguration(pointSize: 32, weight: .medium)
-        checkmarkView.image = UIImage(systemName: "checkmark", withConfiguration: checkmarkConfig)
+        checkmarkView.image = UIImage(
+            systemName: "checkmark.circle.fill",
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 28, weight: .semibold)
+        )
         checkmarkView.tintColor = .systemBlue
         checkmarkView.setContentHuggingPriority(.required, for: .horizontal)
-        nameRow.addArrangedSubview(checkmarkView)
+        checkmarkView.setContentCompressionResistancePriority(.required, for: .horizontal)
 
-        vStack.addArrangedSubview(nameRow)
+        let nameRow = UIStackView(arrangedSubviews: [nameLabel, checkmarkView])
+        nameRow.axis = .horizontal
+        nameRow.alignment = .center
+        nameRow.spacing = 12
+        nameRow.translatesAutoresizingMaskIntoConstraints = false
 
-        tagsRow.axis = .horizontal
-        tagsRow.spacing = 8
-        tagsRow.alignment = .center
+        tagsView.translatesAutoresizingMaskIntoConstraints = false
 
-        for _ in 0..<Self.maxTags {
-            let label = UILabel()
-            label.font = .systemFont(ofSize: 20, weight: .medium)
-            label.textColor = .secondaryLabel
-            label.translatesAutoresizingMaskIntoConstraints = false
+        latencyView.translatesAutoresizingMaskIntoConstraints = false
 
-            let container = UIView()
-            container.backgroundColor = UIColor { $0.userInterfaceStyle == .light ? UIColor.black.withAlphaComponent(0.1) : UIColor.white.withAlphaComponent(0.1) }
-            container.layer.cornerRadius = 8
-            container.addSubview(label)
-            NSLayoutConstraint.activate([
-                label.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 12),
-                label.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -12),
-                label.topAnchor.constraint(equalTo: container.topAnchor, constant: 4),
-                label.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -4),
-            ])
+        contentView.addSubview(nameRow)
+        contentView.addSubview(tagsView)
+        contentView.addSubview(latencyView)
 
-            tagsRow.addArrangedSubview(container)
-            tagContainers.append((container, label))
-        }
+        NSLayoutConstraint.activate([
+            nameRow.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: Metrics.padding),
+            nameRow.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -Metrics.padding),
+            nameRow.topAnchor.constraint(equalTo: contentView.topAnchor, constant: Layout.verticalPadding),
 
-        vStack.addArrangedSubview(tagsRow)
+            tagsView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: Metrics.padding),
+            tagsView.trailingAnchor.constraint(equalTo: latencyView.leadingAnchor, constant: -Layout.latencySpacing),
+            tagsView.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -Layout.verticalPadding),
+            tagsView.heightAnchor.constraint(equalToConstant: Layout.tagsHeight),
+
+            latencyView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -Metrics.padding),
+            latencyView.centerYAnchor.constraint(equalTo: tagsView.centerYAnchor),
+        ])
+
+        updateFocusAppearance()
     }
 
     // MARK: - Configuration
@@ -94,56 +75,96 @@ class TVProxyCell: UITableViewCell {
     func configure(_ item: ProxyListItem) {
         nameLabel.text = item.name
         checkmarkView.isHidden = !item.isSelected
-
-        let tags = item.tags(morphLabel: String(localized: "Morph"))
-        for (index, pair) in tagContainers.enumerated() {
-            if index < tags.count {
-                pair.label.text = tags[index]
-                pair.container.isHidden = false
-            } else {
-                pair.container.isHidden = true
-            }
-        }
-
-        applyLatency(item.latency)
+        tagsView.tags = item.tags(morphLabel: String(localized: "Morph"))
+        latencyView.latency = item.latency
     }
 
-    private func applyLatency(_ latency: LatencyResult?) {
-        guard let latency else {
-            accessoryView = nil
-            return
-        }
-        switch latency {
-        case .testing:
-            let spinner = UIActivityIndicatorView(style: .medium)
-            spinner.startAnimating()
-            accessoryView = spinner
-        case .success(let ms):
-            let label = UILabel()
-            label.font = .monospacedDigitSystemFont(ofSize: 22, weight: .regular)
-            label.text = Formatting.formatMilliseconds(ms)
-            label.textColor = ms < 300 ? .systemGreen : ms < 500 ? .systemOrange : .systemRed
-            label.sizeToFit()
-            accessoryView = label
-        case .failed:
-            let label = UILabel()
-            label.font = .monospacedDigitSystemFont(ofSize: 22, weight: .regular)
-            label.text = String(localized: "timeout")
-            label.textColor = .secondaryLabel
-            label.sizeToFit()
-            accessoryView = label
-        case .insecure:
-            let label = UILabel()
-            label.font = .monospacedDigitSystemFont(ofSize: 22, weight: .regular)
-            label.text = String(localized: "insecure")
-            label.textColor = .secondaryLabel
-            label.sizeToFit()
-            accessoryView = label
-        }
+    override func updateFocusAppearance() {
+        super.updateFocusAppearance()
+        overrideUserInterfaceStyle = isFocused ? .light : .unspecified
+        nameLabel.textColor = primaryTextColor
+        tagsView.tagColor = primaryTextColor
+        latencyView.secondaryColor = secondaryTextColor
     }
 
     override func prepareForReuse() {
         super.prepareForReuse()
-        accessoryView = nil
+        configurationUpdateHandler = nil
+        latencyView.latency = nil
+    }
+}
+
+final class TVProxyTagsView: UIView {
+    private enum Layout {
+        static let spacing: CGFloat = 8
+        static let horizontalPadding: CGFloat = 12
+        static let cornerRadius: CGFloat = 8
+    }
+
+    private var chips: [(container: UIView, label: UILabel)] = []
+
+    var tags: [String] = [] {
+        didSet {
+            guard tags != oldValue else { return }
+            reloadChips()
+        }
+    }
+
+    var tagColor: UIColor = .label {
+        didSet { applyColors() }
+    }
+
+    private func reloadChips() {
+        while chips.count < tags.count {
+            let label = UILabel()
+            label.font = .systemFont(ofSize: 20, weight: .medium)
+            label.textAlignment = .center
+            let container = UIView()
+            container.layer.cornerRadius = Layout.cornerRadius
+            container.layer.cornerCurve = .continuous
+            container.addSubview(label)
+            addSubview(container)
+            chips.append((container, label))
+        }
+        for (index, chip) in chips.enumerated() {
+            chip.label.text = index < tags.count ? tags[index] : nil
+        }
+        applyColors()
+        setNeedsLayout()
+    }
+
+    private func applyColors() {
+        for chip in chips {
+            chip.label.textColor = tagColor.withAlphaComponent(0.6)
+            chip.container.backgroundColor = tagColor.withAlphaComponent(0.1)
+        }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let isRightToLeft = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        var offset: CGFloat = 0
+        var isOverflowing = false
+        for (index, chip) in chips.enumerated() {
+            guard index < tags.count, !isOverflowing else {
+                chip.container.isHidden = true
+                continue
+            }
+            let width = ceil(chip.label.intrinsicContentSize.width) + Layout.horizontalPadding * 2
+            if offset + width > bounds.width {
+                isOverflowing = true
+                chip.container.isHidden = true
+                continue
+            }
+            chip.container.isHidden = false
+            chip.container.frame = CGRect(
+                x: isRightToLeft ? bounds.width - offset - width : offset,
+                y: 0,
+                width: width,
+                height: bounds.height
+            )
+            chip.label.frame = chip.container.bounds
+            offset += width + Layout.spacing
+        }
     }
 }

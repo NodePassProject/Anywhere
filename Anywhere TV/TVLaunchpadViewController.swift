@@ -46,6 +46,10 @@ class TVLaunchpadViewController: UIViewController {
     private let configChevron = UIImageView()
 
     private let emptyButton = TVGlassButton(interactive: true, focusedScale: 1.06)
+    private let emptyIcon = UIImageView()
+    private let emptyActivityIndicator = UIActivityIndicatorView(style: .medium)
+
+    private lazy var importer = TVProxyImporter(container: container, presenter: self)
 
     private var isConnected: Bool { tunnel.rawStatus == .connected }
     private var isTransitioning: Bool { tunnel.rawStatus.isTransitioning }
@@ -175,9 +179,13 @@ class TVLaunchpadViewController: UIViewController {
         emptyButton.addTarget(self, action: #selector(addConfigTapped), for: .primaryActionTriggered)
 
         let plusConfig = UIImage.SymbolConfiguration(pointSize: 30, weight: .medium)
-        let plusIcon = UIImageView(image: UIImage(systemName: "plus.circle.fill", withConfiguration: plusConfig))
-        plusIcon.tintColor = .systemBlue
-        plusIcon.setContentHuggingPriority(.required, for: .horizontal)
+        emptyIcon.image = UIImage(systemName: "plus.circle.fill", withConfiguration: plusConfig)
+        emptyIcon.tintColor = .systemBlue
+        emptyIcon.setContentHuggingPriority(.required, for: .horizontal)
+
+        emptyActivityIndicator.hidesWhenStopped = true
+        emptyActivityIndicator.color = .label
+        emptyActivityIndicator.setContentHuggingPriority(.required, for: .horizontal)
 
         let addLabel = UILabel()
         addLabel.text = String(localized: "Add a Configuration")
@@ -192,7 +200,7 @@ class TVLaunchpadViewController: UIViewController {
         let spacer = UIView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
-        let content = UIStackView(arrangedSubviews: [plusIcon, addLabel, spacer, rightChevron])
+        let content = UIStackView(arrangedSubviews: [emptyIcon, emptyActivityIndicator, addLabel, spacer, rightChevron])
         content.spacing = 16
         content.alignment = .center
         content.translatesAutoresizingMaskIntoConstraints = false
@@ -262,6 +270,7 @@ class TVLaunchpadViewController: UIViewController {
         updatePowerButton()
         updateStatusLabel()
         updateConfigCard()
+        updateEmptyCard()
 
         if let startError = tunnel.startError {
             tunnel.startError = nil
@@ -321,6 +330,16 @@ class TVLaunchpadViewController: UIViewController {
         }
     }
 
+    private func updateEmptyCard() {
+        let isImporting = importer.isImporting
+        emptyIcon.isHidden = isImporting
+        if isImporting {
+            emptyActivityIndicator.startAnimating()
+        } else {
+            emptyActivityIndicator.stopAnimating()
+        }
+    }
+
     // MARK: - Actions
 
     @objc private func powerButtonTapped() {
@@ -340,10 +359,7 @@ class TVLaunchpadViewController: UIViewController {
     }
 
     @objc private func addConfigTapped() {
-        let addVC = TVAddProxyViewController(container: container)
-        let nav = UINavigationController(rootViewController: addVC)
-        nav.modalPresentationStyle = .fullScreen
-        present(nav, animated: true)
+        importer.begin()
     }
 
     // MARK: - Focus

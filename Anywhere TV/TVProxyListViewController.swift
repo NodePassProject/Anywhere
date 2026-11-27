@@ -14,16 +14,33 @@ private nonisolated enum ProxySectionID: Hashable {
     case subscription(UUID)
 }
 
-class TVProxyListViewController: UITableViewController {
-
+class TVProxyListViewController: TVCardGridViewController {
     private let container: AppContainer
     private lazy var operations = Operations(container: container)
     private let coordinator: ProxyRowCoordinator
-    private var dataSource: UITableViewDiffableDataSource<ProxySectionID, UUID>!
+    private var dataSource: UICollectionViewDiffableDataSource<ProxySectionID, UUID>!
     private var hasApplied = false
 
     private var collapsedSubscriptions = Set<UUID>()
     private var updatingSubscriptionIds = Set<UUID>()
+
+    private lazy var importer: TVProxyImporter = {
+        let importer = TVProxyImporter(container: container, presenter: self)
+        importer.onImport = { [weak self] configuration in
+            self?.pendingFocusID = configuration.id
+        }
+        return importer
+    }()
+    private var addItem = UIBarButtonItem()
+    private var testAllItem = UIBarButtonItem()
+    private lazy var importingItem: UIBarButtonItem = {
+        let indicator = UIActivityIndicatorView(style: .medium)
+        indicator.color = .label
+        indicator.startAnimating()
+        return UIBarButtonItem(customView: indicator)
+    }()
+    private var showsImportActivity = false
+    private var pendingFocusID: UUID?
 
     init(container: AppContainer) {
         self.container = container
@@ -45,41 +62,76 @@ class TVProxyListViewController: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = String(localized: "Proxies")
-        tableView = UITableView(frame: .zero, style: .grouped)
-        tableView.register(TVProxyCell.self, forCellReuseIdentifier: TVProxyCell.reuseIdentifier)
-        tableView.register(TVSubscriptionHeaderView.self, forHeaderFooterViewReuseIdentifier: TVSubscriptionHeaderView.reuseIdentifier)
-        tableView.rowHeight = UITableView.automaticDimension
-        tableView.estimatedRowHeight = 80
 
-        let addButton = UIBarButtonItem(barButtonSystemItem: .add, target: self, action: #selector(addTapped))
-        addButton.tintColor = .label
+        collectionView.register(TVProxyCell.self, forCellWithReuseIdentifier: TVProxyCell.reuseIdentifier)
+        collectionView.register(
+            TVSubscriptionHeaderView.self,
+            forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader,
+            withReuseIdentifier: TVSubscriptionHeaderView.reuseIdentifier
+        )
+
+        addItem = UIBarButtonItem(barButtonSystemItem: .add, target: self, action: #selector(addTapped))
+        addItem.tintColor = .label
 
         let testAllImageConfiguration = UIImage.SymbolConfiguration(pointSize: 40, weight: .medium)
         let testAllImage = UIImage(systemName: "gauge.with.dots.needle.67percent", withConfiguration: testAllImageConfiguration)
-        let testAllButton = UIBarButtonItem(image: testAllImage, style: .plain, target: self, action: #selector(testAllTapped))
-        testAllButton.tintColor = .label
-        testAllButton.accessibilityLabel = String(localized: "Test Latency")
+        testAllItem = UIBarButtonItem(image: testAllImage, style: .plain, target: self, action: #selector(testAllTapped))
+        testAllItem.tintColor = .label
+        testAllItem.accessibilityLabel = String(localized: "Test Latency")
 
-        navigationItem.rightBarButtonItems = [addButton, testAllButton]
+        navigationItem.rightBarButtonItems = [addItem, testAllItem]
 
         configureDataSource()
     }
-    
+
     override func updateProperties() {
         super.updateProperties()
         applySnapshot()
+        updateImportActivity()
     }
 
+    // MARK: - Grid
+
+    override var initialFocusIndexPath: IndexPath? {
+        guard container.selection.selectedChainId == nil,
+              let id = container.selection.selectedConfiguration?.id else { return nil }
+        return dataSource.indexPath(for: id)
+    }
+
+    override func hasHeader(inSection section: Int) -> Bool {
+        if case .subscription? = dataSource?.sectionIdentifier(for: section) { return true }
+        return false
+    }
+
+    override func loadContentIfNeeded() {
+        guard !hasApplied else { return }
+        applySnapshot()
+    }
+
+    // MARK: - Data Source
+
     private func configureDataSource() {
-        dataSource = UITableViewDiffableDataSource<ProxySectionID, UUID>(tableView: tableView) { [coordinator] tableView, indexPath, id in
-            let cell = tableView.dequeueReusableCell(withIdentifier: TVProxyCell.reuseIdentifier, for: indexPath) as! TVProxyCell
+        dataSource = UICollectionViewDiffableDataSource<ProxySectionID, UUID>(collectionView: collectionView) { [coordinator] collectionView, indexPath, id in
+            let cell = collectionView.dequeueReusableCell(withReuseIdentifier: TVProxyCell.reuseIdentifier, for: indexPath) as! TVProxyCell
             guard let model = coordinator.model(for: id) else { return cell }
             cell.configurationUpdateHandler = { cell, _ in
                 (cell as? TVProxyCell)?.configure(model)
             }
             return cell
         }
-        dataSource.defaultRowAnimation = .fade
+        dataSource.supplementaryViewProvider = { [weak self] collectionView, kind, indexPath in
+            let header = collectionView.dequeueReusableSupplementaryView(
+                ofKind: kind,
+                withReuseIdentifier: TVSubscriptionHeaderView.reuseIdentifier,
+                for: indexPath
+            ) as! TVSubscriptionHeaderView
+            if let self,
+               case .subscription(let subscriptionID)? = dataSource.sectionIdentifier(for: indexPath.section),
+               let subscription = subscription(subscriptionID) {
+                configureHeader(header, subscription: subscription)
+            }
+            return header
+        }
     }
 
     private func applySnapshot() {
@@ -103,24 +155,12 @@ class TVProxyListViewController: UITableViewController {
         hasApplied = true
         dataSource.apply(snapshot, animatingDifferences: animate) { [weak self] in
             self?.refreshVisibleHeaders()
+            self?.focusPendingItem()
         }
-        updateEmptyState(isEmpty: models.isEmpty)
+        emptyMessage = models.isEmpty ? String(localized: "No Proxies") : nil
     }
 
     // MARK: - Section Headers
-
-    override func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
-        guard case .subscription(let subscriptionID)? = dataSource.sectionIdentifier(for: section),
-              let subscription = subscription(subscriptionID) else { return nil }
-        let header = tableView.dequeueReusableHeaderFooterView(withIdentifier: TVSubscriptionHeaderView.reuseIdentifier) as! TVSubscriptionHeaderView
-        configureHeader(header, subscription: subscription)
-        return header
-    }
-
-    override func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
-        if case .subscription? = dataSource.sectionIdentifier(for: section) { return 100 }
-        return UITableView.automaticDimension
-    }
 
     private func configureHeader(_ header: TVSubscriptionHeaderView, subscription: Subscription) {
         header.onCollapse = { [weak self] in self?.toggleCollapse(subscription) }
@@ -133,12 +173,13 @@ class TVProxyListViewController: UITableViewController {
             isUpdating: updatingSubscriptionIds.contains(subscription.id)
         )
     }
-    
+
     private func refreshVisibleHeaders() {
-        for section in 0..<tableView.numberOfSections {
-            guard case .subscription(let subID)? = dataSource.sectionIdentifier(for: section),
-                  let header = tableView.headerView(forSection: section) as? TVSubscriptionHeaderView,
-                  let subscription = subscription(subID) else { continue }
+        let kind = UICollectionView.elementKindSectionHeader
+        for indexPath in collectionView.indexPathsForVisibleSupplementaryElements(ofKind: kind) {
+            guard case .subscription(let subscriptionID)? = dataSource.sectionIdentifier(for: indexPath.section),
+                  let header = collectionView.supplementaryView(forElementKind: kind, at: indexPath) as? TVSubscriptionHeaderView,
+                  let subscription = subscription(subscriptionID) else { continue }
             configureHeader(header, subscription: subscription)
         }
     }
@@ -149,32 +190,28 @@ class TVProxyListViewController: UITableViewController {
 
     // MARK: - Focus
 
-    override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
-        super.didUpdateFocus(in: context, with: coordinator)
-        coordinator.addCoordinatedAnimations {
-            if let cell = context.nextFocusedView as? UITableViewCell {
-                cell.overrideUserInterfaceStyle = .light
-            }
-            if let cell = context.previouslyFocusedView as? UITableViewCell {
-                cell.overrideUserInterfaceStyle = .unspecified
-            }
-        }
+    private func focusPendingItem() {
+        guard let id = pendingFocusID, let indexPath = dataSource.indexPath(for: id) else { return }
+        pendingFocusID = nil
+        focusItem(at: indexPath)
     }
 
     // MARK: - Selection
 
-    override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        defer { tableView.deselectRow(at: indexPath, animated: true) }
-        guard let id = dataSource.itemIdentifier(for: indexPath),
-              let configuration = container.configurationStore.configurations.first(where: { $0.id == id }) else { return }
+    func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        guard let configuration = configuration(at: indexPath) else { return }
         operations.selection.select(configuration)
+    }
+
+    private func configuration(at indexPath: IndexPath) -> ProxyConfiguration? {
+        guard let id = dataSource.itemIdentifier(for: indexPath) else { return nil }
+        return container.configurationStore.configurations.first { $0.id == id }
     }
 
     // MARK: - Context Menu
 
-    override func tableView(_ tableView: UITableView, contextMenuConfigurationForRowAt indexPath: IndexPath, point: CGPoint) -> UIContextMenuConfiguration? {
-        guard let id = dataSource.itemIdentifier(for: indexPath),
-              let configuration = container.configurationStore.configurations.first(where: { $0.id == id }) else { return nil }
+    func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemsAt indexPaths: [IndexPath], point: CGPoint) -> UIContextMenuConfiguration? {
+        guard let indexPath = indexPaths.first, let configuration = configuration(at: indexPath) else { return nil }
 
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
             guard let self else { return nil }
@@ -200,10 +237,15 @@ class TVProxyListViewController: UITableViewController {
     // MARK: - Actions
 
     @objc private func addTapped() {
-        let addVC = TVAddProxyViewController(container: container)
-        let nav = UINavigationController(rootViewController: addVC)
-        nav.modalPresentationStyle = .fullScreen
-        present(nav, animated: true)
+        importer.begin()
+    }
+
+    private func updateImportActivity() {
+        let isImporting = importer.isImporting
+        guard isImporting != showsImportActivity else { return }
+        showsImportActivity = isImporting
+        navigationItem.rightBarButtonItems = [isImporting ? importingItem : addItem, testAllItem]
+        (parent as? TVProxiesPageViewController)?.reloadBarButtonItems()
     }
 
     @objc private func testAllTapped() {
@@ -273,20 +315,5 @@ class TVProxyListViewController: UITableViewController {
             }
         })
         present(alert, animated: true)
-    }
-
-    // MARK: - Empty State
-
-    private func updateEmptyState(isEmpty: Bool) {
-        guard isEmpty else {
-            tableView.backgroundView = nil
-            return
-        }
-        let emptyLabel = UILabel()
-        emptyLabel.text = String(localized: "No Proxies")
-        emptyLabel.textColor = .secondaryLabel
-        emptyLabel.font = .systemFont(ofSize: 32, weight: .medium)
-        emptyLabel.textAlignment = .center
-        tableView.backgroundView = emptyLabel
     }
 }

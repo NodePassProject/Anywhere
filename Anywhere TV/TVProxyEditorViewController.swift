@@ -13,7 +13,7 @@ class TVProxyEditorViewController: UITableViewController {
 
     // MARK: - Properties
 
-    private let existingConfiguration: ProxyConfiguration?
+    private let existingConfiguration: ProxyConfiguration
     private let onSave: (ProxyConfiguration) -> Void
 
     private var selectedProtocol: OutboundProtocol = .nowhere
@@ -510,7 +510,7 @@ class TVProxyEditorViewController: UITableViewController {
             sections.append((nil, httpMaskRows))
         }
 
-        if isSudoku && existingConfiguration != nil {
+        if isSudoku {
             sections.append((nil, [
                 .toggle(label: String(localized: "Tsumux", comment: "Tsumux for Sudoku protocol"), isOn: sudokuTsumux, key: .sudokuTsumux),
             ]))
@@ -648,7 +648,7 @@ class TVProxyEditorViewController: UITableViewController {
 
     // MARK: - Init
 
-    init(configuration: ProxyConfiguration? = nil, onSave: @escaping (ProxyConfiguration) -> Void) {
+    init(configuration: ProxyConfiguration, onSave: @escaping (ProxyConfiguration) -> Void) {
         self.existingConfiguration = configuration
         self.onSave = onSave
         super.init(style: .grouped)
@@ -660,7 +660,7 @@ class TVProxyEditorViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        title = existingConfiguration != nil ? String(localized: "Edit Configuration") : String(localized: "Add Configuration")
+        title = String(localized: "Edit Configuration")
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "cell")
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 80
@@ -669,9 +669,7 @@ class TVProxyEditorViewController: UITableViewController {
         navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel, target: self, action: #selector(cancelTapped))
         navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .save, target: self, action: #selector(saveTapped))
 
-        if let configuration = existingConfiguration {
-            populateFromExisting(configuration)
-        }
+        populateFromExisting(existingConfiguration)
         updateSaveButton()
     }
 
@@ -1138,7 +1136,7 @@ class TVProxyEditorViewController: UITableViewController {
         }
         let parsedUUID: UUID
         if isNowhere || isHysteria || isTrojan || isAnyTLS || isShadowsocks || isSOCKS5 || isSudoku || isRFC || isDirect {
-            parsedUUID = existingConfiguration?.id ?? UUID()
+            parsedUUID = existingConfiguration.id
         } else {
             guard let parsed = UUID(uuidString: vlessUUID) else { return }
             parsedUUID = parsed
@@ -1308,7 +1306,7 @@ class TVProxyEditorViewController: UITableViewController {
                             fingerprint: anytlsFingerprint
                         )
                     ),
-                    inheritingTuningFrom: existingConfiguration?.anytls
+                    inheritingTuningFrom: existingConfiguration.anytls
                 )
             )
         case .shadowsocks:
@@ -1350,11 +1348,11 @@ class TVProxyEditorViewController: UITableViewController {
         }
 
         let configuration = ProxyConfiguration(
-            id: existingConfiguration?.id ?? UUID(),
+            id: existingConfiguration.id,
             name: name,
             serverAddress: isDirect ? "" : bareAddress,
             serverPort: port,
-            subscriptionId: existingConfiguration?.subscriptionId,
+            subscriptionId: existingConfiguration.subscriptionId,
             outbound: outbound
         )
 

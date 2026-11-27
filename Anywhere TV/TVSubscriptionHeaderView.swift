@@ -9,7 +9,7 @@ import UIKit
 import AnywhereCore
 import AnywhereData
 
-class TVSubscriptionHeaderView: UITableViewHeaderFooterView {
+class TVSubscriptionHeaderView: UICollectionReusableView {
     static let reuseIdentifier = "TVSubscriptionHeaderView"
 
     private let collapseButton = UIButton(configuration: .plain())
@@ -23,8 +23,8 @@ class TVSubscriptionHeaderView: UITableViewHeaderFooterView {
     var onUpdate: (() -> Void)?
     var onDelete: (() -> Void)?
 
-    override init(reuseIdentifier: String?) {
-        super.init(reuseIdentifier: reuseIdentifier)
+    override init(frame: CGRect) {
+        super.init(frame: frame)
         setupViews()
     }
 
@@ -34,9 +34,10 @@ class TVSubscriptionHeaderView: UITableViewHeaderFooterView {
 
     private func setupViews() {
         collapseButton.configuration?.imagePadding = 10
+        collapseButton.configuration?.titleLineBreakMode = .byTruncatingTail
         collapseButton.configuration?.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
             var outgoing = incoming
-            outgoing.font = UIFont.systemFont(ofSize: 24, weight: .semibold)
+            outgoing.font = UIFont.systemFont(ofSize: 26, weight: .semibold)
             return outgoing
         }
         editButton.configuration?.image = UIImage(systemName: "pencil")
@@ -54,23 +55,23 @@ class TVSubscriptionHeaderView: UITableViewHeaderFooterView {
 
         for view in [collapseButton, editButton, updateButton, deleteButton, spinner] {
             view.translatesAutoresizingMaskIntoConstraints = false
-            contentView.addSubview(view)
+            addSubview(view)
         }
 
         NSLayoutConstraint.activate([
-            collapseButton.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 40),
-            collapseButton.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+            collapseButton.leadingAnchor.constraint(equalTo: leadingAnchor),
+            collapseButton.centerYAnchor.constraint(equalTo: centerYAnchor),
             collapseButton.trailingAnchor.constraint(lessThanOrEqualTo: editButton.leadingAnchor, constant: -20),
 
-            deleteButton.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -40),
-            deleteButton.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
-            updateButton.trailingAnchor.constraint(equalTo: deleteButton.leadingAnchor, constant: -20),
-            updateButton.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
-            editButton.trailingAnchor.constraint(equalTo: updateButton.leadingAnchor, constant: -20),
-            editButton.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+            deleteButton.trailingAnchor.constraint(equalTo: trailingAnchor),
+            deleteButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+            updateButton.trailingAnchor.constraint(equalTo: deleteButton.leadingAnchor, constant: -12),
+            updateButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+            editButton.trailingAnchor.constraint(equalTo: updateButton.leadingAnchor, constant: -12),
+            editButton.centerYAnchor.constraint(equalTo: centerYAnchor),
 
-            spinner.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -40),
-            spinner.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+            spinner.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -28),
+            spinner.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
     }
 

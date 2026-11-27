@@ -103,7 +103,17 @@ class TVProxiesPageViewController: UIViewController {
         return elements
     }
 
+    // MARK: - Focus
+
+    override var preferredFocusEnvironments: [UIFocusEnvironment] {
+        currentChild.map { [$0] } ?? super.preferredFocusEnvironments
+    }
+
     // MARK: - Children
+
+    func reloadBarButtonItems() {
+        navigationItem.rightBarButtonItems = [moreItem] + (currentChild?.navigationItem.rightBarButtonItems ?? [])
+    }
 
     private func show(_ child: UIViewController) {
         guard child !== currentChild else { return }
@@ -122,7 +132,7 @@ class TVProxiesPageViewController: UIViewController {
         child.didMove(toParent: self)
         currentChild = child
 
-        navigationItem.rightBarButtonItems = [moreItem] + (child.navigationItem.rightBarButtonItems ?? [])
+        reloadBarButtonItems()
         AWCore.setProxiesPageProxyType(child === proxiesViewController ? "servers" : "chains")
         child.setNeedsUpdateProperties()
     }

@@ -9,97 +9,80 @@ import UIKit
 import AnywhereCore
 import AnywhereData
 
-/// Pre-creates all subviews once; `configure(…)` updates text/visibility without rebuilding the hierarchy.
-class TVChainCell: UITableViewCell {
-
+final class TVChainCell: TVCardCell {
     static let reuseIdentifier = "TVChainCell"
+
+    private enum Layout {
+        static let verticalPadding: CGFloat = 24
+        static let routeSpacing: CGFloat = 8
+        static let latencySpacing: CGFloat = 12
+    }
 
     private let nameLabel = UILabel()
     private let checkmarkView = UIImageView()
-
-    private let routeRow = UIStackView()
-    private var routeLabels: [UILabel] = []
-    private var routeArrows: [UIImageView] = []
-    private static let maxProxies = 8
-
+    private let routeLabel = UILabel()
     private let infoLabel = UILabel()
+    private let latencyView = TVLatencyView()
 
-    private let errorLabel = UILabel()
+    private var proxyNames: [String] = []
+    private var isValid = true
 
-    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
-        super.init(style: style, reuseIdentifier: reuseIdentifier)
-        setupViews()
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    private func setupViews() {
-        let vStack = UIStackView()
-        vStack.axis = .vertical
-        vStack.alignment = .leading
-        vStack.spacing = 8
-        vStack.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(vStack)
-        NSLayoutConstraint.activate([
-            vStack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 40),
-            vStack.trailingAnchor.constraint(lessThanOrEqualTo: contentView.trailingAnchor, constant: -40),
-            vStack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 16),
-            vStack.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -16),
-        ])
-
-        let nameRow = UIStackView()
-        nameRow.axis = .horizontal
-        nameRow.spacing = 12
-        nameRow.alignment = .center
+    override init(frame: CGRect) {
+        super.init(frame: frame)
 
         nameLabel.font = .systemFont(ofSize: 32, weight: .medium)
-        nameLabel.textColor = .label
-        nameLabel.setContentHuggingPriority(.required, for: .horizontal)
-        nameRow.addArrangedSubview(nameLabel)
+        nameLabel.lineBreakMode = .byTruncatingTail
+        nameLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        nameLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-        let checkmarkConfig = UIImage.SymbolConfiguration(pointSize: 32, weight: .medium)
-        checkmarkView.image = UIImage(systemName: "checkmark", withConfiguration: checkmarkConfig)
+        checkmarkView.image = UIImage(
+            systemName: "checkmark.circle.fill",
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 28, weight: .semibold)
+        )
         checkmarkView.tintColor = .systemBlue
         checkmarkView.setContentHuggingPriority(.required, for: .horizontal)
-        nameRow.addArrangedSubview(checkmarkView)
+        checkmarkView.setContentCompressionResistancePriority(.required, for: .horizontal)
 
-        vStack.addArrangedSubview(nameRow)
+        let nameRow = UIStackView(arrangedSubviews: [nameLabel, checkmarkView])
+        nameRow.axis = .horizontal
+        nameRow.alignment = .center
+        nameRow.spacing = 12
+        nameRow.translatesAutoresizingMaskIntoConstraints = false
 
-        routeRow.axis = .horizontal
-        routeRow.spacing = 6
-        routeRow.alignment = .center
-
-        let arrowConfig = UIImage.SymbolConfiguration(pointSize: 12, weight: .regular)
-        for i in 0..<Self.maxProxies {
-            if i > 0 {
-                let arrow = UIImageView(image: UIImage(systemName: "arrow.right", withConfiguration: arrowConfig))
-                arrow.tintColor = .tertiaryLabel
-                arrow.setContentHuggingPriority(.required, for: .horizontal)
-                routeRow.addArrangedSubview(arrow)
-                routeArrows.append(arrow)
-            }
-
-            let label = UILabel()
-            label.font = .systemFont(ofSize: 22, weight: .regular)
-            label.textColor = .secondaryLabel
-            label.lineBreakMode = .byTruncatingTail
-            label.setContentHuggingPriority(.required, for: .horizontal)
-            routeRow.addArrangedSubview(label)
-            routeLabels.append(label)
-        }
-
-        vStack.addArrangedSubview(routeRow)
+        routeLabel.font = .systemFont(ofSize: 22, weight: .regular)
+        routeLabel.lineBreakMode = .byTruncatingMiddle
+        routeLabel.translatesAutoresizingMaskIntoConstraints = false
 
         infoLabel.font = .systemFont(ofSize: 20, weight: .regular)
-        infoLabel.textColor = .tertiaryLabel
         infoLabel.lineBreakMode = .byTruncatingTail
-        vStack.addArrangedSubview(infoLabel)
+        infoLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        infoLabel.translatesAutoresizingMaskIntoConstraints = false
 
-        errorLabel.font = .systemFont(ofSize: 22, weight: .regular)
-        errorLabel.textColor = .systemRed
-        vStack.addArrangedSubview(errorLabel)
+        latencyView.translatesAutoresizingMaskIntoConstraints = false
+
+        contentView.addSubview(nameRow)
+        contentView.addSubview(routeLabel)
+        contentView.addSubview(infoLabel)
+        contentView.addSubview(latencyView)
+
+        NSLayoutConstraint.activate([
+            nameRow.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: Metrics.padding),
+            nameRow.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -Metrics.padding),
+            nameRow.topAnchor.constraint(equalTo: contentView.topAnchor, constant: Layout.verticalPadding),
+
+            routeLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: Metrics.padding),
+            routeLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -Metrics.padding),
+            routeLabel.topAnchor.constraint(equalTo: nameRow.bottomAnchor, constant: Layout.routeSpacing),
+
+            infoLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: Metrics.padding),
+            infoLabel.trailingAnchor.constraint(lessThanOrEqualTo: latencyView.leadingAnchor, constant: -Layout.latencySpacing),
+            infoLabel.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -Layout.verticalPadding),
+
+            latencyView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -Metrics.padding),
+            latencyView.centerYAnchor.constraint(equalTo: infoLabel.centerYAnchor),
+        ])
+
+        updateFocusAppearance()
     }
 
     // MARK: - Configuration
@@ -107,76 +90,48 @@ class TVChainCell: UITableViewCell {
     func configure(_ item: ChainListItem) {
         nameLabel.text = item.name
         checkmarkView.isHidden = !item.isSelected
-
-        if item.isValid {
-            routeRow.isHidden = false
-            infoLabel.isHidden = false
-            errorLabel.isHidden = true
-            contentView.alpha = 1.0
-
-            let proxyNames = item.proxyNames
-            for (index, label) in routeLabels.enumerated() {
-                if index < proxyNames.count {
-                    label.text = proxyNames[index]
-                    label.isHidden = false
-                } else {
-                    label.isHidden = true
-                }
-                // routeArrows is offset by 1: arrow[i-1] precedes label[i]
-                if index > 0 {
-                    routeArrows[index - 1].isHidden = index >= proxyNames.count
-                }
-            }
-
-            infoLabel.text = item.infoText
-        } else {
-            routeRow.isHidden = true
-            infoLabel.isHidden = true
-            errorLabel.isHidden = false
-            errorLabel.text = String(localized: "Invalid chain — some proxies are missing")
-            contentView.alpha = 0.6
-        }
-
-        applyLatency(item.latency, isValid: item.isValid)
+        proxyNames = item.proxyNames
+        isValid = item.isValid
+        infoLabel.text = item.isValid ? item.infoText : nil
+        latencyView.latency = item.isValid ? item.latency : nil
+        contentView.alpha = item.isValid ? 1 : 0.6
+        updateRoute()
     }
 
-    private func applyLatency(_ latency: LatencyResult?, isValid: Bool) {
-        guard isValid, let latency else {
-            accessoryView = nil
+    private func updateRoute() {
+        guard isValid else {
+            routeLabel.attributedText = nil
+            routeLabel.text = String(localized: "Invalid chain — some proxies are missing")
+            routeLabel.textColor = .systemRed
             return
         }
-        switch latency {
-        case .testing:
-            let spinner = UIActivityIndicatorView(style: .medium)
-            spinner.startAnimating()
-            accessoryView = spinner
-        case .success(let ms):
-            let label = UILabel()
-            label.font = .monospacedDigitSystemFont(ofSize: 22, weight: .regular)
-            label.text = Formatting.formatMilliseconds(ms)
-            label.textColor = ms < 300 ? .systemGreen : ms < 500 ? .systemOrange : .systemRed
-            label.sizeToFit()
-            accessoryView = label
-        case .failed:
-            let label = UILabel()
-            label.font = .monospacedDigitSystemFont(ofSize: 22, weight: .regular)
-            label.text = String(localized: "timeout")
-            label.textColor = .secondaryLabel
-            label.sizeToFit()
-            accessoryView = label
-        case .insecure:
-            let label = UILabel()
-            label.font = .monospacedDigitSystemFont(ofSize: 22, weight: .regular)
-            label.text = String(localized: "insecure")
-            label.textColor = .secondaryLabel
-            label.sizeToFit()
-            accessoryView = label
+        let route = NSMutableAttributedString()
+        for (index, name) in proxyNames.enumerated() {
+            if index > 0 {
+                route.append(NSAttributedString(string: "  →  ", attributes: [.foregroundColor: tertiaryTextColor]))
+            }
+            route.append(NSAttributedString(string: name, attributes: [.foregroundColor: secondaryTextColor]))
         }
+        routeLabel.attributedText = route
+    }
+
+    private var tertiaryTextColor: UIColor {
+        primaryTextColor.withAlphaComponent(0.3)
+    }
+
+    override func updateFocusAppearance() {
+        super.updateFocusAppearance()
+        overrideUserInterfaceStyle = isFocused ? .light : .unspecified
+        nameLabel.textColor = primaryTextColor
+        infoLabel.textColor = tertiaryTextColor
+        latencyView.secondaryColor = secondaryTextColor
+        updateRoute()
     }
 
     override func prepareForReuse() {
         super.prepareForReuse()
-        accessoryView = nil
-        contentView.alpha = 1.0
+        configurationUpdateHandler = nil
+        latencyView.latency = nil
+        contentView.alpha = 1
     }
 }
