@@ -33,8 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/hiDandelion/AnywhereRules.git",
       "state" : {
-        "revision" : "1a7940ecdc003c81fb8b65036d39a42ec8be4a97",
-        "version" : "1.0.0"
+        "revision" : "3f1318e6dfd364aeaf301f200919f1d5c94b3a79",
+        "version" : "1.0.1"
       }
     },
     {
