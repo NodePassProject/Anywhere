@@ -1,13 +1,58 @@
 {
-  "originHash" : "cf185425e5d03a6fc7a6db6830cb97ada9a3d876054d809039398c09051f6918",
+  "originHash" : "d58c3327b6334eeb95f7a3c3045f8f210595e92be6c1fd4a334fe15f049c7238",
   "pins" : [
+    {
+      "identity" : "anywhereip",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/NodePassProject/AnywhereIP.git",
+      "state" : {
+        "revision" : "6da5b73a65a8b0fa0a99e8f1430f65e62ca85e99",
+        "version" : "2.7.0"
+      }
+    },
+    {
+      "identity" : "anywherekit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/NodePassProject/AnywhereKit.git",
+      "state" : {
+        "revision" : "ac6457adbb9d9b3c33968411b71d8a2ad69d0dac",
+        "version" : "2.7.0"
+      }
+    },
+    {
+      "identity" : "anywherequic",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/NodePassProject/AnywhereQUIC.git",
+      "state" : {
+        "revision" : "5b7cccb97d1d353c41f37ef60dcd9ac930e89f5c",
+        "version" : "2.7.0"
+      }
+    },
     {
       "identity" : "anywhererules",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/hiDandelion/AnywhereRules.git",
       "state" : {
-        "branch" : "main",
-        "revision" : "1a7940ecdc003c81fb8b65036d39a42ec8be4a97"
+        "revision" : "1a7940ecdc003c81fb8b65036d39a42ec8be4a97",
+        "version" : "1.0.0"
+      }
+    },
+    {
+      "identity" : "blake",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/NodePassProject/BLAKE.git",
+      "state" : {
+        "revision" : "1023ae1e7189376cb5f81d830fd7aad076595a08",
+        "version" : "1.0.0"
+      }
+    },
+    {
+      "identity" : "yaml",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/NodePassProject/YAML.git",
+      "state" : {
+        "revision" : "532f84e4fad5b361784df93ca1d49a652894fbdc",
+        "version" : "1.0.0"
       }
     }
   ],

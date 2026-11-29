@@ -449,7 +449,7 @@
 			mainGroup = CB1C105C2F23B81500B74CD8;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				A1A1C0DE0000000000000001 /* XCLocalSwiftPackageReference "Packages/AnywhereKit" */,
+				A1A1C0DE0000000000000001 /* XCRemoteSwiftPackageReference "AnywhereKit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = CB1C10662F23B81500B74CD8 /* Products */;
@@ -1087,48 +1087,61 @@
 		};
 /* End XCConfigurationList section */
 
-/* Begin XCLocalSwiftPackageReference section */
-		A1A1C0DE0000000000000001 /* XCLocalSwiftPackageReference "Packages/AnywhereKit" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = Packages/AnywhereKit;
+/* Begin XCRemoteSwiftPackageReference section */
+		A1A1C0DE0000000000000001 /* XCRemoteSwiftPackageReference "AnywhereKit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/NodePassProject/AnywhereKit.git";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 2.7.0;
+			};
 		};
-/* End XCLocalSwiftPackageReference section */
+/* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
 		A1A1C0DE0000000000000011 /* AnywhereCore */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = A1A1C0DE0000000000000001 /* XCRemoteSwiftPackageReference "AnywhereKit" */;
 			productName = AnywhereCore;
 		};
 		A1A1C0DE0000000000000012 /* AnywhereData */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = A1A1C0DE0000000000000001 /* XCRemoteSwiftPackageReference "AnywhereKit" */;
 			productName = AnywhereData;
 		};
 		A1A1C0DE0000000000000013 /* AnywhereCore */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = A1A1C0DE0000000000000001 /* XCRemoteSwiftPackageReference "AnywhereKit" */;
 			productName = AnywhereCore;
 		};
 		A1A1C0DE0000000000000014 /* AnywhereData */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = A1A1C0DE0000000000000001 /* XCRemoteSwiftPackageReference "AnywhereKit" */;
 			productName = AnywhereData;
 		};
 		A1A1C0DE0000000000000015 /* AnywhereCore */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = A1A1C0DE0000000000000001 /* XCRemoteSwiftPackageReference "AnywhereKit" */;
 			productName = AnywhereCore;
 		};
 		A1A1C0DE0000000000000016 /* AnywhereEngine */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = A1A1C0DE0000000000000001 /* XCRemoteSwiftPackageReference "AnywhereKit" */;
 			productName = AnywhereEngine;
 		};
 		A1A1C0DE0000000000000017 /* AnywhereCore */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = A1A1C0DE0000000000000001 /* XCRemoteSwiftPackageReference "AnywhereKit" */;
 			productName = AnywhereCore;
 		};
 		A1A1C0DE0000000000000018 /* AnywhereCore */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = A1A1C0DE0000000000000001 /* XCRemoteSwiftPackageReference "AnywhereKit" */;
 			productName = AnywhereCore;
 		};
 		A1A1C0DE0000000000000019 /* AnywhereData */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = A1A1C0DE0000000000000001 /* XCRemoteSwiftPackageReference "AnywhereKit" */;
 			productName = AnywhereData;
 		};
 /* End XCSwiftPackageProductDependency section */

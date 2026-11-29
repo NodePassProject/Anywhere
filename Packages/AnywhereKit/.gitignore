@@ -1,5 +1,0 @@
-.build/
-.swiftpm/
-.DS_Store
-*.xcodeproj
-Package.resolved
