@@ -21,7 +21,6 @@ package final class ProxyListItem: Identifiable {
     package var securityLayerTag: String?
     package var isVision: Bool
     package var isMorph: Bool
-    package var isTsumux: Bool
     package var isSelected: Bool
     package var latency: LatencyResult?
 
@@ -31,7 +30,6 @@ package final class ProxyListItem: Identifiable {
         if let securityLayerTag { result.append(securityLayerTag) }
         if isVision { result.append("Vision") }
         if isMorph { result.append(morphLabel) }
-        if isTsumux { result.append("Tsumux") }
         return result
     }
 
@@ -45,7 +43,6 @@ package final class ProxyListItem: Identifiable {
         securityLayerTag = configuration.displaySecurityLayerTag
         isVision = configuration.hasVisionFlow
         isMorph = configuration.nowhereMorph
-        isTsumux = configuration.sudokuTsumux
         self.isSelected = isSelected
         self.latency = latency
     }
@@ -58,7 +55,6 @@ package final class ProxyListItem: Identifiable {
         if securityLayerTag != configuration.displaySecurityLayerTag { securityLayerTag = configuration.displaySecurityLayerTag }
         if isVision != configuration.hasVisionFlow { isVision = configuration.hasVisionFlow }
         if isMorph != configuration.nowhereMorph { isMorph = configuration.nowhereMorph }
-        if isTsumux != configuration.sudokuTsumux { isTsumux = configuration.sudokuTsumux }
         if self.isSelected != isSelected { self.isSelected = isSelected }
         if self.latency != latency { self.latency = latency }
     }

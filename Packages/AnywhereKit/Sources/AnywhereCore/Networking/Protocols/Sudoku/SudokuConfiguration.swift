@@ -113,14 +113,6 @@ package nonisolated enum SudokuMultiplex: String, CaseIterable, Codable, Hashabl
     package var displayName: String { rawValue.uppercased() }
 }
 
-package nonisolated enum TsudokuUDP: String, CaseIterable, Codable, Hashable {
-    case off
-    case on
-    case force
-
-    package var displayName: String { rawValue.uppercased() }
-}
-
 package nonisolated struct SudokuHTTPMaskConfiguration: Codable, Hashable {
     package var disable: Bool
     package var mode: SudokuHTTPMaskMode
@@ -165,13 +157,6 @@ package nonisolated struct SudokuConfiguration: Codable, Hashable {
     package var multiplex: SudokuMultiplex
     package var httpMask: SudokuHTTPMaskConfiguration
 
-    package var tsumux: Bool
-    package var serverKey: String
-    package var paddingRate: Double
-    package var udp: TsudokuUDP
-    package var httpht: Bool
-    package var httphtHost: String
-
     package init(
         key: String,
         aeadMethod: SudokuAEADMethod = .chacha20Poly1305,
@@ -181,13 +166,7 @@ package nonisolated struct SudokuConfiguration: Codable, Hashable {
         customTables: [String] = [],
         enablePureDownlink: Bool = true,
         multiplex: SudokuMultiplex = .off,
-        httpMask: SudokuHTTPMaskConfiguration = .init(),
-        tsumux: Bool = false,
-        serverKey: String = "",
-        paddingRate: Double = 0,
-        udp: TsudokuUDP = .on,
-        httpht: Bool = false,
-        httphtHost: String = ""
+        httpMask: SudokuHTTPMaskConfiguration = .init()
     ) {
         self.key = key.trimmingCharacters(in: .whitespacesAndNewlines)
         self.aeadMethod = aeadMethod
@@ -198,16 +177,6 @@ package nonisolated struct SudokuConfiguration: Codable, Hashable {
         self.enablePureDownlink = enablePureDownlink
         self.multiplex = multiplex
         self.httpMask = httpMask
-        self.tsumux = tsumux
-        self.serverKey = serverKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        self.paddingRate = paddingRate.isFinite ? max(0, min(1, paddingRate)) : 0
-        self.udp = udp
-        self.httpht = httpht
-        self.httphtHost = httphtHost.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    package static func isTsudokuKey(_ s: String) -> Bool {
-        Data(tsudokuBase64URL: s.trimmingCharacters(in: .whitespacesAndNewlines))?.count == 32
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -220,12 +189,6 @@ package nonisolated struct SudokuConfiguration: Codable, Hashable {
         case enablePureDownlink
         case multiplex
         case httpMask
-        case tsumux
-        case serverKey
-        case paddingRate
-        case udp
-        case httpht
-        case httphtHost
     }
 
     package init(from decoder: Decoder) throws {
@@ -239,13 +202,7 @@ package nonisolated struct SudokuConfiguration: Codable, Hashable {
             customTables: try container.decodeIfPresent([String].self, forKey: .customTables) ?? [],
             enablePureDownlink: try container.decodeIfPresent(Bool.self, forKey: .enablePureDownlink) ?? true,
             multiplex: try container.decodeIfPresent(SudokuMultiplex.self, forKey: .multiplex) ?? .off,
-            httpMask: try container.decodeIfPresent(SudokuHTTPMaskConfiguration.self, forKey: .httpMask) ?? .init(),
-            tsumux: try container.decodeIfPresent(Bool.self, forKey: .tsumux) ?? false,
-            serverKey: try container.decodeIfPresent(String.self, forKey: .serverKey) ?? "",
-            paddingRate: try container.decodeIfPresent(Double.self, forKey: .paddingRate) ?? 0,
-            udp: try container.decodeIfPresent(TsudokuUDP.self, forKey: .udp) ?? .on,
-            httpht: try container.decodeIfPresent(Bool.self, forKey: .httpht) ?? false,
-            httphtHost: try container.decodeIfPresent(String.self, forKey: .httphtHost) ?? ""
+            httpMask: try container.decodeIfPresent(SudokuHTTPMaskConfiguration.self, forKey: .httpMask) ?? .init()
         )
     }
 
@@ -260,13 +217,6 @@ package nonisolated struct SudokuConfiguration: Codable, Hashable {
         try container.encode(enablePureDownlink, forKey: .enablePureDownlink)
         try container.encode(multiplex, forKey: .multiplex)
         try container.encode(httpMask, forKey: .httpMask)
-        guard tsumux else { return }
-        try container.encode(tsumux, forKey: .tsumux)
-        try container.encode(serverKey, forKey: .serverKey)
-        try container.encode(paddingRate, forKey: .paddingRate)
-        try container.encode(udp, forKey: .udp)
-        try container.encode(httpht, forKey: .httpht)
-        try container.encode(httphtHost, forKey: .httphtHost)
     }
 
     /// Plural entries win when any is usable; otherwise the legacy single-table field is the fallback.

@@ -29,15 +29,9 @@ package nonisolated final class SudokuMultiplexerRegistry: Sendable {
 
     private init() {}
 
-    package func seal() {
-        state.withLock { $0.sealed = true }
-        TsudokuNodes.shared.seal()
-    }
+    package func seal() { state.withLock { $0.sealed = true } }
 
-    package func unseal() {
-        state.withLock { $0.sealed = false }
-        TsudokuNodes.shared.unseal()
-    }
+    package func unseal() { state.withLock { $0.sealed = false } }
 
     package func pool(for configuration: ProxyConfiguration, directDialHost: String) -> SudokuMultiplexerPool? {
         guard case .sudoku = configuration.outbound else {
@@ -78,10 +72,7 @@ package nonisolated final class SudokuMultiplexerRegistry: Sendable {
 }
 
 nonisolated extension SudokuMultiplexerRegistry: TransportPool {
-    package func reclaim() {
-        closeAll()
-        TsudokuNodes.shared.reclaim()
-    }
+    package func reclaim() { closeAll() }
 }
 
 // MARK: - SudokuMultiplexerPool

@@ -96,12 +96,6 @@ class TVProxyEditorViewController: UITableViewController {
     private var sudokuHTTPMaskTLS = false
     private var sudokuHTTPMaskHost = ""
     private var sudokuHTTPMaskPathRoot = ""
-    private var sudokuTsumux = false
-    private var sudokuServerKey = ""
-    private var sudokuPaddingRateText = "0"
-    private var sudokuUDP: TsudokuUDP = .on
-    private var sudokuHTTPHT = false
-    private var sudokuHTTPHTHost = ""
 
     private var trojanPassword = ""
     private var trojanSNI = ""
@@ -138,10 +132,6 @@ class TVProxyEditorViewController: UITableViewController {
     private var isVLESSTLS: Bool { vlessSecurity == "tls" }
     private var isHysteria: Bool { selectedProtocol == .hysteria }
     private var isSudoku: Bool { selectedProtocol == .sudoku }
-    private var isTsumux: Bool { isSudoku && sudokuTsumux }
-    private var sudokuPaddingRate: Double? {
-        Double(sudokuPaddingRateText.replacingOccurrences(of: ",", with: ".")).flatMap { (0...1).contains($0) ? $0 : nil }
-    }
     private var isTrojan: Bool { selectedProtocol == .trojan }
     private var isAnyTLS: Bool { selectedProtocol == .anytls }
     private var isShadowsocks: Bool { selectedProtocol == .shadowsocks }
@@ -188,7 +178,6 @@ class TVProxyEditorViewController: UITableViewController {
         case sudokuPureDownlink
         case sudokuHTTPMaskEnabled, sudokuHTTPMaskMode, sudokuHTTPMaskTLS
         case sudokuHTTPMaskHost, sudokuHTTPMaskPathRoot, sudokuMultiplex
-        case sudokuTsumux, sudokuServerKey, sudokuPaddingRate, sudokuUDP, sudokuHTTPHT, sudokuHTTPHTHost
         case trojanPassword, trojanSNI, trojanALPN, trojanECHEnabled, trojanECH, trojanFingerprint
         case anytlsPassword, anytlsSNI, anytlsALPN, anytlsECHEnabled, anytlsECH, anytlsFingerprint
         case ssPassword, ssMethod
@@ -247,10 +236,6 @@ class TVProxyEditorViewController: UITableViewController {
                 serverRows.append(.text(label: String(localized: "Maximum Packet Size", comment: "Maximum Packet Size for Hysteria protocol Gecko obfuscation"), value: hysteriaObfuscationMaxText, placeholder: String(HysteriaObfuscation.geckoMaxPacketSizeDefault), key: .hysteriaObfuscationMax))
                 serverRows.append(.text(label: String(localized: "Minimum Packet Size", comment: "Minimum Packet Size for Hysteria protocol Gecko obfuscation"), value: hysteriaObfuscationMinText, placeholder: String(HysteriaObfuscation.geckoMinPacketSizeDefault), key: .hysteriaObfuscationMin))
             }
-        } else if isTsumux {
-            serverRows.append(.text(label: String(localized: "Server Key", comment: "Server Key for Sudoku protocol Tsumux feature"), value: sudokuServerKey, placeholder: String(localized: "Server Key", comment: "Server Key for Sudoku protocol Tsumux feature"), key: .sudokuServerKey))
-            serverRows.append(.text(label: String(localized: "Private Key", comment: "Private Key for Sudoku protocol Tsumux feature"), value: sudokuKey, placeholder: String(localized: "Private Key", comment: "Private Key for Sudoku protocol Tsumux feature"), key: .sudokuKey))
-            serverRows.append(.text(label: String(localized: "Padding Rate", comment: "Padding Rate for Sudoku protocol Tsumux feature"), value: sudokuPaddingRateText, placeholder: "0", key: .sudokuPaddingRate))
         } else if isSudoku {
             serverRows.append(.text(label: String(localized: "Sudoku.Key"), value: sudokuKey, placeholder: String(localized: "Sudoku.Key"), key: .sudokuKey))
             serverRows.append(.selection(label: String(localized: "AEAD", comment: "AEAD for Sudoku protocol"), value: sudokuAEADMethod.displayName, options: SudokuAEADMethod.allCases.map { ($0.displayName, $0.rawValue) }, key: .sudokuAEADMethod))
@@ -365,10 +350,6 @@ class TVProxyEditorViewController: UITableViewController {
                 hysteriaNetworkRows.append(.text(label: String(localized: "Download Speed", comment: "Download Speed for Hysteria protocol"), value: hysteriaDownloadMbpsText, placeholder: String(localized: "Mbps"), key: .hysteriaDownloadMbps))
             }
             sections.append((nil, hysteriaNetworkRows))
-        } else if isTsumux {
-            sections.append((nil, [
-                .selection(label: String(localized: "UDP"), value: sudokuUDP.displayName, options: TsudokuUDP.allCases.map { ($0.displayName, $0.rawValue) }, key: .sudokuUDP),
-            ]))
         } else if isSudoku {
             sections.append((nil, [
                 .toggle(label: String(localized: "Pure Downlink", comment: "Pure Downlink for Sudoku protocol"), isOn: sudokuPureDownlinkEnabled, key: .sudokuPureDownlink),
@@ -489,15 +470,7 @@ class TVProxyEditorViewController: UITableViewController {
             }
         }
 
-        if isTsumux {
-            var httphtRows: [RowType] = [
-                .toggle(label: String(localized: "HTTPHT", comment: "HTTPHT for Sudoku protocol Tsumux feature"), isOn: sudokuHTTPHT, key: .sudokuHTTPHT),
-            ]
-            if sudokuHTTPHT {
-                httphtRows.append(.text(label: String(localized: "Host"), value: sudokuHTTPHTHost, placeholder: "http://server", key: .sudokuHTTPHTHost))
-            }
-            sections.append((nil, httphtRows))
-        } else if isSudoku {
+        if isSudoku {
             var httpMaskRows: [RowType] = [
                 .toggle(label: String(localized: "HTTP Mask", comment: "HTTP Mask for Sudoku protocol"), isOn: sudokuHTTPMaskEnabled, key: .sudokuHTTPMaskEnabled),
             ]
@@ -508,12 +481,6 @@ class TVProxyEditorViewController: UITableViewController {
                 httpMaskRows.append(.text(label: String(localized: "Path Root", comment: "Path Root for Sudoku protocol HTTP Mask feature"), value: sudokuHTTPMaskPathRoot, placeholder: String(localized: "Path Root", comment: "Path Root for Sudoku protocol HTTP Mask feature"), key: .sudokuHTTPMaskPathRoot))
             }
             sections.append((nil, httpMaskRows))
-        }
-
-        if isSudoku {
-            sections.append((nil, [
-                .toggle(label: String(localized: "Tsumux", comment: "Tsumux for Sudoku protocol"), isOn: sudokuTsumux, key: .sudokuTsumux),
-            ]))
         }
 
         return sections
@@ -628,10 +595,6 @@ class TVProxyEditorViewController: UITableViewController {
                 else { return false }
             }
             return true
-        }
-        if isTsumux {
-            guard sudokuPaddingRate != nil else { return false }
-            return SudokuConfiguration.isTsudokuKey(sudokuServerKey) && SudokuConfiguration.isTsudokuKey(sudokuKey)
         }
         if isSudoku {
             guard !sudokuKey.isEmpty else { return false }
@@ -880,13 +843,6 @@ class TVProxyEditorViewController: UITableViewController {
         case .sudokuHTTPMaskPathRoot: sudokuHTTPMaskPathRoot = value
         case .sudokuMultiplex:
             if let mode = SudokuMultiplex(rawValue: value) { sudokuMultiplex = mode }
-        case .sudokuTsumux: sudokuTsumux = value == "true"
-        case .sudokuServerKey: sudokuServerKey = value
-        case .sudokuPaddingRate: sudokuPaddingRateText = value
-        case .sudokuUDP:
-            if let udp = TsudokuUDP(rawValue: value) { sudokuUDP = udp }
-        case .sudokuHTTPHT: sudokuHTTPHT = value == "true"
-        case .sudokuHTTPHTHost: sudokuHTTPHTHost = value
         case .trojanPassword: trojanPassword = value
         case .trojanSNI: trojanSNI = value
         case .trojanALPN: trojanALPN = value
@@ -1032,12 +988,6 @@ class TVProxyEditorViewController: UITableViewController {
             sudokuHTTPMaskTLS = sudoku.httpMask.tls
             sudokuHTTPMaskHost = sudoku.httpMask.host
             sudokuHTTPMaskPathRoot = sudoku.httpMask.pathRoot
-            sudokuTsumux = sudoku.tsumux
-            sudokuServerKey = sudoku.serverKey
-            sudokuPaddingRateText = String(sudoku.paddingRate)
-            sudokuUDP = sudoku.udp
-            sudokuHTTPHT = sudoku.httpht
-            sudokuHTTPHTHost = sudoku.httphtHost
         case .trojan(let trojan):
             let tls = trojan.tlsConfiguration ?? TLSConfiguration(serverName: "")
             trojanPassword = trojan.password
@@ -1265,13 +1215,7 @@ class TVProxyEditorViewController: UITableViewController {
                         tls: sudokuHTTPMaskTLS,
                         host: sudokuHTTPMaskHost,
                         pathRoot: sudokuHTTPMaskPathRoot
-                    ),
-                    tsumux: sudokuTsumux,
-                    serverKey: sudokuServerKey,
-                    paddingRate: sudokuPaddingRate ?? 0,
-                    udp: sudokuUDP,
-                    httpht: sudokuHTTPHT,
-                    httphtHost: sudokuHTTPHTHost
+                    )
                 )
             )
         case .trojan:

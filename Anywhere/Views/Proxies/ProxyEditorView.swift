@@ -95,12 +95,6 @@ struct ProxyEditorView: View {
     @State private var sudokuHTTPMaskTLS = false
     @State private var sudokuHTTPMaskHost = ""
     @State private var sudokuHTTPMaskPathRoot = ""
-    @State private var sudokuTsumux = false
-    @State private var sudokuServerKey = ""
-    @State private var sudokuPaddingRateText = "0"
-    @State private var sudokuUDP: TsudokuUDP = .on
-    @State private var sudokuHTTPHT = false
-    @State private var sudokuHTTPHTHost = ""
     
     @State private var trojanPassword = ""
     @State private var trojanSNI = ""
@@ -137,10 +131,6 @@ struct ProxyEditorView: View {
     private var isVLESSTLS: Bool { vlessSecurity == "tls" }
     private var isHysteria: Bool { selectedProtocol == .hysteria }
     private var isSudoku: Bool { selectedProtocol == .sudoku }
-    private var isTsumux: Bool { isSudoku && sudokuTsumux }
-    private var sudokuPaddingRate: Double? {
-        Double(sudokuPaddingRateText.replacingOccurrences(of: ",", with: ".")).flatMap { (0...1).contains($0) ? $0 : nil }
-    }
     private var isTrojan: Bool { selectedProtocol == .trojan }
     private var isAnyTLS: Bool { selectedProtocol == .anytls }
     private var isShadowsocks: Bool { selectedProtocol == .shadowsocks }
@@ -174,10 +164,6 @@ struct ProxyEditorView: View {
                 else { return false }
             }
             return true
-        }
-        if isTsumux {
-            guard sudokuPaddingRate != nil else { return false }
-            return SudokuConfiguration.isTsudokuKey(sudokuServerKey) && SudokuConfiguration.isTsudokuKey(sudokuKey)
         }
         if isSudoku {
             guard !sudokuKey.isEmpty else { return false }
@@ -251,14 +237,6 @@ struct ProxyEditorView: View {
                 }
                 
                 moreSettings
-
-                        if isSudoku && configuration != nil {
-                    Section {
-                        Toggle(isOn: $sudokuTsumux) {
-                            TextWithColorfulIcon(title: "Tsumux", comment: "Tsumux for Sudoku protocol", systemName: "point.3.connected.trianglepath.dotted", foregroundStyle: .white, backgroundStyle: .pink.gradient)
-                        }
-                    }
-                }
             }
             .navigationTitle(configuration != nil ? "Edit Configuration" : "Add Configuration")
             .navigationBarTitleDisplayMode(.inline)
@@ -361,30 +339,6 @@ struct ProxyEditorView: View {
                     } label: {
                         TextWithColorfulIcon(title: "Minimum Packet Size", comment: "Minimum Packet Size for Hysteria protocol Gecko obfuscation", systemName: "minus.circle.fill", foregroundStyle: .white, backgroundStyle: .orange.gradient)
                     }
-                }
-            } else if isTsumux {
-                LabeledContent {
-                    TextField(String(localized: "Server Key", comment: "Server Key for Sudoku protocol Tsumux feature"), text: $sudokuServerKey)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                        .multilineTextAlignment(.trailing)
-                } label: {
-                    TextWithColorfulIcon(title: "Server Key", comment: "Server Key for Sudoku protocol Tsumux feature", systemName: "key.horizontal.fill", foregroundStyle: .white, backgroundStyle: .teal.gradient)
-                }
-                LabeledContent {
-                    TextField(String(localized: "Private Key", comment: "Private Key for Sudoku protocol Tsumux feature"), text: $sudokuKey)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                        .multilineTextAlignment(.trailing)
-                } label: {
-                    TextWithColorfulIcon(title: "Private Key", comment: "Private Key for Sudoku protocol Tsumux feature", systemName: "key.fill", foregroundStyle: .white, backgroundStyle: .green.gradient)
-                }
-                LabeledContent {
-                    TextField(String("0"), text: $sudokuPaddingRateText)
-                        .keyboardType(.decimalPad)
-                        .multilineTextAlignment(.trailing)
-                } label: {
-                    TextWithColorfulIcon(title: "Padding Rate", comment: "Padding Rate for Sudoku protocol Tsumux feature", systemName: "plus.circle.fill", foregroundStyle: .white, backgroundStyle: .orange.gradient)
                 }
             } else if isSudoku {
                 LabeledContent {
@@ -688,14 +642,6 @@ struct ProxyEditorView: View {
                         TextWithColorfulIcon(title: "Download Speed", comment: "Download Speed for Hysteria protocol", systemName: "arrow.down.circle.fill", foregroundStyle: .white, backgroundStyle: .blue.gradient)
                     }
                 }
-            }
-        } else if isTsumux {
-            Picker(selection: $sudokuUDP) {
-                ForEach(TsudokuUDP.allCases, id: \.self) { udp in
-                    Text(udp.displayName).tag(udp)
-                }
-            } label: {
-                TextWithColorfulIcon(title: "UDP", systemName: "arrow.up.arrow.down.circle.fill", foregroundStyle: .white, backgroundStyle: .teal.gradient)
             }
         } else if isSudoku {
             Toggle(isOn: $sudokuEnablePureDownlink) {
@@ -1059,24 +1005,7 @@ struct ProxyEditorView: View {
             }
         }
         
-        if isTsumux {
-            Section {
-                Toggle(isOn: $sudokuHTTPHT) {
-                    TextWithColorfulIcon(title: "HTTPHT", comment: "HTTPHT for Sudoku protocol Tsumux feature", systemName: "theatermasks.fill", foregroundStyle: .white, backgroundStyle: .purple.gradient)
-                }
-                if sudokuHTTPHT {
-                    LabeledContent {
-                        TextField(String("http://server"), text: $sudokuHTTPHTHost)
-                            .keyboardType(.URL)
-                            .autocorrectionDisabled()
-                            .textInputAutocapitalization(.never)
-                            .multilineTextAlignment(.trailing)
-                    } label: {
-                        TextWithColorfulIcon(title: "Host", systemName: "network", foregroundStyle: .white, backgroundStyle: .blue.gradient)
-                    }
-                }
-            }
-        } else if isSudoku {
+        if isSudoku {
             Section {
                 Toggle(isOn: $sudokuHTTPMaskEnabled) {
                     TextWithColorfulIcon(title: "HTTP Mask", comment: "HTTP Mask for Sudoku protocol", systemName: "theatermasks.fill", foregroundStyle: .white, backgroundStyle: .purple.gradient)
@@ -1232,12 +1161,6 @@ struct ProxyEditorView: View {
             sudokuHTTPMaskTLS = configuration.httpMask.tls
             sudokuHTTPMaskHost = configuration.httpMask.host
             sudokuHTTPMaskPathRoot = configuration.httpMask.pathRoot
-            sudokuTsumux = configuration.tsumux
-            sudokuServerKey = configuration.serverKey
-            sudokuPaddingRateText = String(configuration.paddingRate)
-            sudokuUDP = configuration.udp
-            sudokuHTTPHT = configuration.httpht
-            sudokuHTTPHTHost = configuration.httphtHost
         case .trojan(let configuration):
             let tls = configuration.tlsConfiguration ?? TLSConfiguration(serverName: "")
             trojanPassword = configuration.password
@@ -1478,13 +1401,7 @@ struct ProxyEditorView: View {
                         tls: sudokuHTTPMaskTLS,
                         host: sudokuHTTPMaskHost,
                         pathRoot: sudokuHTTPMaskPathRoot
-                    ),
-                    tsumux: sudokuTsumux,
-                    serverKey: sudokuServerKey,
-                    paddingRate: sudokuPaddingRate ?? 0,
-                    udp: sudokuUDP,
-                    httpht: sudokuHTTPHT,
-                    httphtHost: sudokuHTTPHTHost
+                    )
                 )
             )
         case .trojan:

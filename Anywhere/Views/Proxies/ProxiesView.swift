@@ -656,9 +656,6 @@ struct ProxiesView: View {
                         if item.isMorph {
                             TagBadge(text: String(localized: "Morph"), color: .indigo)
                         }
-                        if item.isTsumux {
-                            TagBadge(text: "Tsumux", color: .pink)
-                        }
                     }
                 }
 

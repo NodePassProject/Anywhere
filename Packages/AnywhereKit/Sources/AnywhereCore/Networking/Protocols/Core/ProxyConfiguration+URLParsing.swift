@@ -38,7 +38,7 @@ nonisolated extension ProxyConfiguration {
             return try parseHysteria(url: url)
         }
         if url.hasPrefix("sudoku://") {
-            return try url.contains("@") ? parseTsudoku(url: url) : parseSudoku(url: url)
+            return try parseSudoku(url: url)
         }
         if url.hasPrefix("trojan://") {
             return try parseTrojan(url: url)
@@ -589,7 +589,7 @@ nonisolated extension ProxyConfiguration {
 
     // MARK: - Shared Link Decomposition
     
-    struct LinkBody {
+    private struct LinkBody {
         let userInfo: String
         let host: String
         let port: UInt16
@@ -598,7 +598,7 @@ nonisolated extension ProxyConfiguration {
         let fragment: String?
     }
     
-    static func splitLinkBody(
+    private static func splitLinkBody(
         _ url: String,
         scheme: String,
         label: String,

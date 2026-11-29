@@ -12,7 +12,6 @@ extension ProxyClient {
         guard case .sudoku(let sudoku) = configuration.outbound else {
             throw AnywhereError.proxy(.sudoku, .protocolViolation(detail: "missing Sudoku protocol settings"))
         }
-        if sudoku.tsumux { return try await connectWithTsudoku(request, sudoku) }
 
         let destinationHost = request.host
         let destinationPort = request.port
