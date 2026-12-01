@@ -1101,7 +1101,7 @@
 			repositoryURL = "https://github.com/NodePassProject/AnywhereKit.git";
 			requirement = {
 				kind = upToNextMinorVersion;
-				minimumVersion = 2.7.0;
+				minimumVersion = 2.8.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

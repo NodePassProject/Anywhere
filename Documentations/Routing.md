@@ -73,6 +73,14 @@ additionally remembered, so follow-up packets to them are dropped at intake. A
 resolved-IP fallback reject is not remembered: it rejects only the connection
 that triggered it, since the domain's resolved address can change.
 
+**MITM hosts are exempt from reject.** While [MITM](MITM.md) applies to the
+source, a host under an enabled MITM rule set's domain suffixes is never
+rejected by a domain, CIDR, or Process Name rule. The reject is skipped: the
+host is routed by the next tier that matches it with another action, or takes
+the default route when none does. It resolves to a synthetic address at DNS
+time and is not remembered as rejected. A literal-IP connection is the
+exception: its CIDR or Process Name reject is decided before the host is known.
+
 A destination that matches **no** rule takes the default route. Rules only
 override that default where they match — an empty or fully-unmatched rule base
 changes nothing.
@@ -176,7 +184,9 @@ How a match applies:
   connection.
 - A process rule in a set assigned **REJECT** rejects that process's
   connections. The destination is not remembered, so other processes can still
-  reach it.
+  reach it. A host under an enabled MITM rule set's suffixes is exempt while
+  MITM applies to the source; a process rule in a later tier with another
+  action then decides the route.
 - The process is looked up when a TCP connection or UDP flow is opened, and
   only while at least one Process Name rule is loaded. DNS queries are not
   attributed. A flow with no local socket — traffic forwarded for another
@@ -420,6 +430,9 @@ deeper suffix wins within the tier regardless of set order.
 - **Reject is enforced early.** Reject-matched domains get null DNS answers;
   reject-marked domains and IPs are dropped at packet intake. Resolved-IP
   fallback rejects are per connection and never mark the domain.
+- **MITM beats reject.** A host under an enabled MITM rule set's suffixes
+  ignores domain, CIDR, and Process Name rejects while MITM applies to the
+  source, and follows the next tier that matches it or the default route.
 - **First tier wins.** ADBlock > Built-in > User > Neutral > Country Bypass; a
   higher tier beats a more-specific rule in a lower one.
 - **Most-specific wins within a tier.** Deepest suffix, longest keyword,

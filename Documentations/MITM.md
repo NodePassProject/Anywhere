@@ -40,6 +40,11 @@ address when the connection was routed by one, otherwise the request's
 authority (absolute-form target, or the `Host` header). MITM must be enabled by
 the master toggle, and the matching rule set must be enabled.
 
+A rule set's suffixes also outrank routing **REJECT**: a host they match is not
+rejected by a domain, CIDR, or Process Name rule, so a set can intercept a host
+that an ad-block or other reject rule set would otherwise drop. See
+[Routing](Routing.md#how-it-works).
+
 An intercepted **HTTPS** connection is handled in four steps:
 
 1. Mint a leaf certificate for the requested host (cached, per host) and
@@ -808,7 +813,8 @@ nothing your script holds across the suspension can change underneath it — exc
 store value after a fetch rather than caching it across one.
 
 > **Security.** `Anywhere.http` follows the tunnel's routing rules — a `reject`
-> rule blocks the fetch, a `proxy` rule routes it — but there is **no SSRF
+> rule blocks the fetch unless the host is under an enabled rule set's suffixes,
+> a `proxy` rule routes it — but there is **no SSRF
 > filtering** beyond those rules: any host not rejected is reachable, including
 > `localhost`, `*.local`, and loopback / link-local (incl. the cloud-metadata
 > address) / private / ULA ranges, which are dialed directly. It is both an
