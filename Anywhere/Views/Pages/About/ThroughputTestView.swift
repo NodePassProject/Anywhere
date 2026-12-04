@@ -14,6 +14,7 @@ struct ThroughputTestView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var model = ThroughputTestModel()
+    @State private var failure: ThroughputTestModel.Failure?
 
     var body: some View {
         @Bindable var model = model
@@ -70,8 +71,6 @@ struct ThroughputTestView: View {
             } footer: {
                 if !tunnel.isTunnelActive {
                     Text("Anywhere is not connected.")
-                } else if let failure = model.failure {
-                    Text(Self.message(for: failure))
                 }
             }
 
@@ -104,6 +103,17 @@ struct ThroughputTestView: View {
             }
         }
         .navigationTitle("Throughput Test")
+        .onChange(of: model.failure) { _, failure in
+            self.failure = failure
+        }
+        .alert("Error", isPresented: Binding(
+            get: { failure != nil },
+            set: { if !$0 { failure = nil } }
+        ), presenting: failure) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { failure in
+            Text(Self.message(for: failure))
+        }
         .onChange(of: model.isRunning) { _, isRunning in
             UIApplication.shared.isIdleTimerDisabled = isRunning
         }
