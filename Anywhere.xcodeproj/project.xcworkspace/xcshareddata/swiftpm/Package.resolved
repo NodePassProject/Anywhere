@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/NodePassProject/AnywhereIP.git",
       "state" : {
-        "revision" : "6da5b73a65a8b0fa0a99e8f1430f65e62ca85e99",
-        "version" : "2.7.0"
+        "revision" : "1b74d8ee0a98d8dcbf929386758a9d0aee502f1f",
+        "version" : "2.8.1"
       }
     },
     {
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/NodePassProject/AnywhereKit.git",
       "state" : {
-        "revision" : "27be7f44974e69c2c12d54d584a47d7adf96ffb3",
-        "version" : "2.8.0"
+        "revision" : "b3d2edef1f91bab938ebe87fba67236e8899ed0f",
+        "version" : "2.8.2"
       }
     },
     {
