@@ -260,6 +260,14 @@ final class AppSettings {
     }
     
     // MARK: - Persist + certificate policy
+    
+    var powerMode: PowerMode {
+        didSet {
+            guard powerMode != oldValue else { return }
+            AWCore.setPowerMode(powerMode)
+            onTunnelBehaviorChange?()
+        }
+    }
 
     var allowInsecure: Bool {
         didSet {
@@ -354,7 +362,8 @@ final class AppSettings {
         tunnelIncludedRoutes = AWCore.getTunnelIncludedRoutes()
 
         allowInsecure = AWCore.getAllowInsecure()
-
+        
+        powerMode = AWCore.getPowerMode()
         alwaysOnEnabled = AWCore.getAlwaysOnEnabled()
         excludeAPNs = AWCore.getTunnelExcludeAPNs()
         excludeCellularServices = AWCore.getTunnelExcludeCellularServices()

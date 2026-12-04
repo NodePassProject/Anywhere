@@ -85,7 +85,7 @@ struct ChainEditorView: View {
                             VStack(alignment: .leading) {
                                 Text(proxy.name)
                                     .font(.body)
-                                Text("\(proxy.serverAddress):\(proxy.serverPort, format: .number.grouping(.never))")
+                                Text(verbatim: "\(proxy.serverAddress):\(proxy.serverPort)")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }

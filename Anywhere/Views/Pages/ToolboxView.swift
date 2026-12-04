@@ -25,6 +25,11 @@ struct ToolboxView: View {
                 
                 Section {
                     NavigationLink {
+                        EnergyView()
+                    } label: {
+                        TextWithColorfulIcon(title: "Energy", systemName: "bolt.fill", foregroundStyle: .white, backgroundStyle: .green.gradient)
+                    }
+                    NavigationLink {
                         DataView()
                     } label: {
                         TextWithColorfulIcon(title: "Data", systemName: "cylinder.split.1x2.fill", foregroundStyle: .white, backgroundStyle: .gray.gradient)
