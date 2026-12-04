@@ -13,6 +13,7 @@ enum Page: Equatable, Hashable, Identifiable, CaseIterable {
     case launchpad
     case dashboard
     case toolbox
+    case energy
     case data
     case personalization
     case tunnel
@@ -30,17 +31,18 @@ enum Page: Equatable, Hashable, Identifiable, CaseIterable {
         case .launchpad: 0
         case .dashboard: 1
         case .toolbox: 2
-        case .data: 3
-        case .personalization: 4
-        case .tunnel: 5
-        case .purify: 6
-        case .routing: 7
-        case .mitm: 8
-        case .modules: 9
-        case .trustedCertificates: 10
-        case .scenarioMode: 11
-        case .diagnosis: 12
-        case .about: 13
+        case .energy: 3
+        case .data: 4
+        case .personalization: 5
+        case .tunnel: 6
+        case .purify: 7
+        case .routing: 8
+        case .mitm: 9
+        case .modules: 10
+        case .trustedCertificates: 11
+        case .scenarioMode: 12
+        case .diagnosis: 13
+        case .about: 14
         }
     }
     
@@ -49,6 +51,7 @@ enum Page: Equatable, Hashable, Identifiable, CaseIterable {
         case .launchpad: String(localized: "Launchpad")
         case .dashboard: String(localized: "Dashboard")
         case .toolbox: String(localized: "Toolbox")
+        case .energy: String(localized: "Energy")
         case .data: String(localized: "Data")
         case .personalization: String(localized: "Personalization")
         case .tunnel: String(localized: "Tunnel")
@@ -68,6 +71,7 @@ enum Page: Equatable, Hashable, Identifiable, CaseIterable {
         case .launchpad: "anywhere"
         case .dashboard: "rectangle.3.group"
         case .toolbox: "latch.2.case"
+        case .energy: "bolt"
         case .data: "cylinder.split.1x2"
         case .personalization: "paintpalette"
         case .tunnel: "hammer"

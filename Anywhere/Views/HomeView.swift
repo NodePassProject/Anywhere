@@ -32,6 +32,8 @@ struct HomeView: View {
                     }
 
                     Section("App") {
+                        Label(Page.energy.name, systemImage: Page.energy.symbol)
+                            .tag(Page.energy)
                         Label(Page.data.name, systemImage: Page.data.symbol)
                             .tag(Page.data)
                         Label(Page.personalization.name, systemImage: Page.personalization.symbol)
@@ -73,6 +75,8 @@ struct HomeView: View {
                     DashboardView()
                 case .toolbox:
                     ToolboxView()
+                case .energy:
+                    EnergyView()
                 case .data:
                     DataView()
                 case .personalization:
@@ -102,21 +106,21 @@ struct HomeView: View {
                 Tab(Page.launchpad.name, image: Page.launchpad.symbol, value: Page.launchpad) {
                     LaunchpadView()
                 }
-                
                 Tab(Page.dashboard.name, systemImage: Page.dashboard.symbol, value: Page.dashboard) {
                     DashboardView()
                 }
-                
                 Tab(Page.toolbox.name, systemImage: Page.toolbox.symbol, value: Page.toolbox) {
                     ToolboxView()
                 }
                 
                 if horizontalSizeClass != .compact {
                     TabSection {
+                        Tab(Page.energy.name, systemImage: Page.energy.symbol, value: Page.energy) {
+                            EnergyView()
+                        }
                         Tab(Page.data.name, systemImage: Page.data.symbol, value: Page.data) {
                             DataView()
                         }
-                        
                         Tab(Page.personalization.name, systemImage: Page.personalization.symbol, value: Page.personalization) {
                             PersonalizationView()
                         }
@@ -129,19 +133,15 @@ struct HomeView: View {
                         Tab(Page.tunnel.name, systemImage: Page.tunnel.symbol, value: Page.tunnel) {
                             TunnelView()
                         }
-                        
                         Tab(Page.purify.name, systemImage: Page.purify.symbol, value: Page.purify) {
                             PurifyView()
                         }
-                        
                         Tab(Page.routing.name, systemImage: Page.routing.symbol, value: Page.routing) {
                             RoutingView()
                         }
-                        
                         Tab(Page.mitm.name, systemImage: Page.mitm.symbol, value: Page.mitm) {
                             MITMView()
                         }
-                        
                         Tab(Page.modules.name, systemImage: Page.modules.symbol, value: Page.modules) {
                             ModulesView()
                         }
@@ -154,7 +154,6 @@ struct HomeView: View {
                         Tab(Page.trustedCertificates.name, systemImage: Page.trustedCertificates.symbol, value: Page.trustedCertificates) {
                             TrustedCertificatesView()
                         }
-                        
                         Tab(Page.scenarioMode.name, systemImage: Page.scenarioMode.symbol, value: Page.scenarioMode) {
                             ScenarioModeView()
                         }
@@ -167,7 +166,6 @@ struct HomeView: View {
                         Tab(Page.diagnosis.name, systemImage: Page.diagnosis.symbol, value: Page.diagnosis) {
                             DiagnosisView()
                         }
-                        
                         Tab(Page.about.name, systemImage: Page.about.symbol, value: Page.about) {
                             AboutView()
                         }

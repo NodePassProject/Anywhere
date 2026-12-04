@@ -56,7 +56,7 @@ private struct PowerModeCard: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.quaternary.opacity(isSelected ? 0.5 : 0.25), in: Self.shape)
+            .background(.quaternary.opacity(0.25), in: Self.shape)
             .overlay {
                 Self.shape.strokeBorder(Color.accentColor, lineWidth: 2)
                     .opacity(isSelected ? 1 : 0)
@@ -95,7 +95,7 @@ private struct PowerModeMeter: View {
                 .overlay(alignment: .leading) {
                     GeometryReader { proxy in
                         Capsule()
-                            .fill(tint.gradient)
+                            .fill(tint)
                             .frame(width: proxy.size.width * value)
                     }
                 }
