@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Workspace
+   version = "1.0">
+   <FileRef
+      location = "group:Anywhere.xcodeproj">
+   </FileRef>
+   <FileRef
+      location = "container:../AnywhereKit">
+   </FileRef>
+   <FileRef
+      location = "container:../AnywhereIP">
+   </FileRef>
+   <FileRef
+      location = "container:../AnywhereQUIC">
+   </FileRef>
+   <FileRef
+      location = "container:../BLAKE">
+   </FileRef>
+   <FileRef
+      location = "container:../YAML">
+   </FileRef>
+   <FileRef
+      location = "container:../AnywhereRules">
+   </FileRef>
+</Workspace>
