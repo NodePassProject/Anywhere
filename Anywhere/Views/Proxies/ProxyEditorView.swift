@@ -23,8 +23,8 @@ struct ProxyEditorView: View {
     @State private var nowhereKey = ""
     @State private var nowhereNetwork: NowhereNetwork = .tcp
     @State private var nowhereMorph = true
-    @State private var nowhereGrade: NowhereMorphGrade = .full
-    @State private var nowhereCipher: NowhereMorphCipher = .chacha
+    @State private var nowhereGrade: NowhereMorphGrade = .default
+    @State private var nowhereCipher: NowhereMorphCipher = .default
     @State private var nowhereMorphPrelude: NowhereMorphPrelude = .fade
 
     @State private var vlessUUID = ""

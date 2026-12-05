@@ -147,7 +147,7 @@ Link from a webpage:
 Open from another iOS app:
 
 ```swift
-if let url = URL(string: "anywhere://add-proxy?link=nowhere://0123456789abcdef0123456789abcdef@host:443?net=udp&morph=1") {
+if let url = URL(string: "anywhere://add-proxy?link=nowhere://0123456789abcdef0123456789abcdef@host:443?net=udp") {
     UIApplication.shared.open(url)
 }
 ```

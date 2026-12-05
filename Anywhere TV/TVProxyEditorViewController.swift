@@ -24,8 +24,8 @@ class TVProxyEditorViewController: UITableViewController {
     private var nowhereKey = ""
     private var nowhereNetwork: NowhereNetwork = .tcp
     private var nowhereMorph = true
-    private var nowhereGrade: NowhereMorphGrade = .full
-    private var nowhereCipher: NowhereMorphCipher = .chacha
+    private var nowhereGrade: NowhereMorphGrade = .default
+    private var nowhereCipher: NowhereMorphCipher = .default
     private var nowhereMorphPrelude: NowhereMorphPrelude = .fade
 
     private var vlessUUID = ""
