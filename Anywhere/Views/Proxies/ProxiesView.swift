@@ -164,11 +164,16 @@ struct ProxiesView: View {
             ChainEditorView { chain in
                 operations.chains.add(chain)
             }
+            .environment(configurationStore)
+            .environment(subscriptionStore)
         }
         .sheet(isPresented: $showingGroupAddSheet) {
             GroupEditorView(kind: proxyType == .servers ? .servers : .chains) { group in
                 operations.groups.add(group)
             }
+            .environment(configurationStore)
+            .environment(chainStore)
+            .environment(groupStore)
         }
         .sheet(item: $configurationToEdit) { configuration in
             ProxyEditorView(configuration: configuration) { updated in
@@ -179,11 +184,16 @@ struct ProxiesView: View {
             ChainEditorView(chain: chain) { updated in
                 operations.chains.update(updated)
             }
+            .environment(configurationStore)
+            .environment(subscriptionStore)
         }
         .sheet(item: $groupToEdit) { group in
             GroupEditorView(kind: group.kind, group: group) { updated in
                 operations.groups.update(updated)
             }
+            .environment(configurationStore)
+            .environment(chainStore)
+            .environment(groupStore)
         }
         .sheet(item: $subscriptionToEdit) { subscription in
             SubscriptionEditorView(subscription: subscription) { name, configurationIds in
@@ -192,6 +202,7 @@ struct ProxiesView: View {
                 }
                 operations.configurations.reorder(for: subscription.id, to: configurationIds)
             }
+            .environment(configurationStore)
         }
         .alert("Update Failed", isPresented: $showingSubscriptionError) {
             Button("OK", role: .cancel) { }

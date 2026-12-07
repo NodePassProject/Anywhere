@@ -14,6 +14,8 @@ struct ContentView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(Operations.self) private var operations
     @Environment(MITMRuleSetStore.self) private var mitmRuleSetStore
+    @Environment(ConfigurationStore.self) private var configurationStore
+    @Environment(ChainStore.self) private var chainStore
     @Environment(DeepLinkManager.self) private var deepLinkManager
     @State private var onboardingCompleted = AWCore.getOnboardingCompleted()
     @State private var showingDeepLinkAddSheet = false
@@ -51,6 +53,8 @@ struct ContentView: View {
                         ImportRuleSetView(link: link)
                             .environment(operations)
                             .environment(mitmRuleSetStore)
+                            .environment(configurationStore)
+                            .environment(chainStore)
                     }
                 }
                 .sheet(isPresented: $showingImportModuleSheet, onDismiss: { pendingModuleLink = nil }) {
@@ -58,6 +62,8 @@ struct ContentView: View {
                         ImportModuleView(link: link)
                             .environment(operations)
                             .environment(mitmRuleSetStore)
+                            .environment(configurationStore)
+                            .environment(chainStore)
                     }
                 }
                 .alert(String(localized: "Routing Rules Updated"), isPresented: showOrphanedAlert) {

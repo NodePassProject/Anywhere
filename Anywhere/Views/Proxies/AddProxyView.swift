@@ -42,8 +42,6 @@ fileprivate enum Method: String, CaseIterable, Identifiable {
 struct AddProxyView: View {
     @Environment(\.dismiss) var dismiss
     @Environment(Operations.self) private var operations
-    @Environment(ConfigurationStore.self) private var configurationStore
-    
     @Binding var showingManualAddSheet: Bool
     var deepLinkURL: String?
 
@@ -342,8 +340,7 @@ struct AddProxyView: View {
                     iconLight: result.iconLight,
                     iconDark: result.iconDark
                 )
-                operations.subscriptions.add(subscription, result: result)
-                if let first = configurationStore.configurations(for: subscription).first {
+                if let first = operations.subscriptions.add(subscription, result: result).first {
                     operations.selection.selectIfNone(first)
                 }
                 dismiss()

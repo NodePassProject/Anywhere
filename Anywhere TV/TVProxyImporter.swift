@@ -112,9 +112,9 @@ final class TVProxyImporter: NSObject, UITextFieldDelegate {
                     iconLight: result.iconLight,
                     iconDark: result.iconDark
                 )
-                operations.subscriptions.add(subscription, result: result)
+                let stored = operations.subscriptions.add(subscription, result: result)
                 isImporting = false
-                if let first = container.configurationStore.configurations(for: subscription).first {
+                if let first = stored.first {
                     finish(with: first)
                 }
             } catch {
