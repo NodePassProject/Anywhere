@@ -53,33 +53,19 @@ struct MainControlView: View {
             minSpacing: 20,
             centerOffset: centerOffset
         ) {
-            VStack(spacing: 20) {
-                PowerButton(
-                    isConnected: isConnected,
-                    isTransitioning: isTransitioning,
-                    isLoading: isLoading,
-                    isDisabled: isPowerButtonDisabled,
-                    animatesChanges: connectionEffectsEnabled
-                ) {
-                    guard !isLoading else { return }
-                    if configurationStore.hasConfigurations {
-                        withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
-                            operations.tunnel.toggle()
-                        }
-                    } else {
-                        showingAddSheet = true
+            PowerButton(
+                isConnected: isConnected,
+                isLoading: isLoading,
+                isDisabled: isPowerButtonDisabled,
+                animatesChanges: connectionEffectsEnabled
+            ) {
+                guard !isLoading else { return }
+                if configurationStore.hasConfigurations {
+                    withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
+                        operations.tunnel.toggle()
                     }
-                }
-
-                let status = tunnelController.status
-                HStack {
-                    if [.connecting, .disconnecting, .reasserting].contains(status) {
-                        ProgressView()
-                            .controlSize(.mini)
-                    }
-                    Text(status.localizedText)
-                        .font(.headline)
-                        .foregroundStyle(.secondary)
+                } else {
+                    showingAddSheet = true
                 }
             }
 
@@ -94,6 +80,13 @@ struct MainControlView: View {
             (proxy.safeAreaInsets.bottom - proxy.safeAreaInsets.top) / 2
         } action: { offset in
             centerOffset = offset
+        }
+        .overlay(alignment: .topLeading) {
+            StatusCapsule(
+                status: tunnelController.status,
+                animatesChanges: connectionEffectsEnabled
+            )
+            .padding(.top, 8)
         }
         .padding(.horizontal)
         .animation(connectionEffectsEnabled ? Animation.bouncy : nil, value: isConnected)
@@ -169,17 +162,10 @@ private struct PowerButton: View {
     private static let circleDiameter: CGFloat = 140
 
     let isConnected: Bool
-    let isTransitioning: Bool
     let isLoading: Bool
     let isDisabled: Bool
     let animatesChanges: Bool
     let action: () -> Void
-
-    private var indicatorColor: Color {
-        if isConnected { return .green }
-        if isTransitioning { return .orange }
-        return .gray.opacity(0.8)
-    }
 
     var body: some View {
         Button(action: action) {
@@ -199,18 +185,10 @@ private struct PowerButton: View {
                         .fill(background)
                         .frame(width: Self.circleDiameter, height: Self.circleDiameter)
                 }
-                ZStack {
-                    Image(systemName: "power")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(height: 40)
-                    Image(systemName: "circle.fill")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(height: 5)
-                        .foregroundStyle(indicatorColor)
-                        .offset(y: 45)
-                }
+                Image(systemName: "power")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: 40)
             }
             .contentShape(Circle())
         }
@@ -219,6 +197,62 @@ private struct PowerButton: View {
         .animation(animatesChanges ? Animation.easeInOut(duration: 0.6) : nil, value: isConnected)
     }
     
+    private var background: Color {
+        let data = colorScheme == .light
+            ? settings.statCardBackgroundLightData
+            : settings.statCardBackgroundDarkData
+        return data.flatMap(Color.init(archivedData:)) ?? .statCardBackground
+    }
+}
+
+// MARK: - Status Capsule
+
+private struct StatusCapsule: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(AppSettings.self) private var settings
+
+    let status: VPNStatus
+    let animatesChanges: Bool
+
+    private var indicatorColor: Color {
+        if status == .connected { return .green }
+        if status.isTransitioning { return .orange }
+        return .gray.opacity(0.8)
+    }
+
+    var body: some View {
+        Group {
+            if #available(iOS 27.0, *) {
+                label
+                    .glassEffect(.regular, in: .capsule)
+            } else if #available(iOS 26.0, *) {
+                label
+                    .glassEffect(.clear, in: .capsule)
+            } else {
+                label
+                    .background(
+                        Capsule()
+                            .fill(background)
+                    )
+            }
+        }
+        .animation(animatesChanges ? Animation.snappy : nil, value: status)
+    }
+
+    private var label: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "circle.fill")
+                .font(.system(size: 7))
+                .foregroundStyle(indicatorColor)
+                .symbolEffect(.pulse, isActive: status.isTransitioning)
+            Text(status.localizedText)
+                .font(.footnote.weight(.semibold))
+                .contentTransition(.interpolate)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+    }
+
     private var background: Color {
         let data = colorScheme == .light
             ? settings.statCardBackgroundLightData
