@@ -63,13 +63,27 @@ struct ToggleVPNIntent: SetValueIntent {
         guard let manager = try await loadManager() else { return .result() }
 
         if value {
-            if !manager.isEnabled {
+            let alwaysOn = AWCore.getAlwaysOnEnabled()
+            if !manager.isEnabled || manager.isOnDemandEnabled != alwaysOn {
                 manager.isEnabled = true
+                if alwaysOn {
+                    let rule = NEOnDemandRuleConnect()
+                    rule.interfaceTypeMatch = .any
+                    manager.onDemandRules = [rule]
+                    manager.isOnDemandEnabled = true
+                } else {
+                    manager.isOnDemandEnabled = false
+                    manager.onDemandRules = nil
+                }
                 try await manager.saveToPreferences()
                 try await manager.loadFromPreferences()
             }
             try manager.connection.startVPNTunnel()
         } else {
+            if manager.isOnDemandEnabled {
+                manager.isOnDemandEnabled = false
+                try? await manager.saveToPreferences()
+            }
             manager.connection.stopVPNTunnel()
         }
 
