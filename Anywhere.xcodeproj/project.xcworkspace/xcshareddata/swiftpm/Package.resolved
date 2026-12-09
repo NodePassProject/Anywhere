@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/NodePassProject/AnywhereKit.git",
       "state" : {
-        "revision" : "3fd01eb292ee49dc208222f6d847810e87655e47",
-        "version" : "2.8.8"
+        "revision" : "3ef9f85b0e609f89913298c787c2c311c3c33aca",
+        "version" : "2.8.9"
       }
     },
     {

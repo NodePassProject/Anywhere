@@ -1,0 +1,15 @@
+{
+  "originHash" : "0688efc8a01542965a4e9ff247d7cc71ec475359a46133c946158fb1f2e985a5",
+  "pins" : [
+    {
+      "identity" : "anywhererules",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/hiDandelion/AnywhereRules.git",
+      "state" : {
+        "branch" : "main",
+        "revision" : "1a7940ecdc003c81fb8b65036d39a42ec8be4a97"
+      }
+    }
+  ],
+  "version" : 3
+}
