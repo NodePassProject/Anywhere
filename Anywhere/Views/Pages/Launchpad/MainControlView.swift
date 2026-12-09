@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import WidgetKit
 import NetworkExtension
 import AnywhereCore
 import AnywhereData
@@ -48,8 +49,8 @@ struct MainControlView: View {
 
     var body: some View {
         MainControlLayout(
-            idealSpacingRatio: 0.12,
-            maxSpacing: 100,
+            idealSpacingRatio: 0.15,
+            maxSpacing: 120,
             minSpacing: 20,
             centerOffset: centerOffset
         ) {
@@ -81,12 +82,13 @@ struct MainControlView: View {
         } action: { offset in
             centerOffset = offset
         }
-        .overlay(alignment: .topLeading) {
-            StatusCapsule(
-                status: tunnelController.status,
-                animatesChanges: connectionEffectsEnabled
-            )
-            .padding(.top, 8)
+        .overlay(alignment: .bottom) {
+            HStack(spacing: 8) {
+                StatusCapsule(status: tunnelController.status)
+                ModeMenu()
+            }
+            .animation(connectionEffectsEnabled ? Animation.snappy : nil, value: tunnelController.status)
+            .padding(.bottom, 8)
         }
         .padding(.horizontal)
         .animation(connectionEffectsEnabled ? Animation.bouncy : nil, value: isConnected)
@@ -212,7 +214,6 @@ private struct StatusCapsule: View {
     @Environment(AppSettings.self) private var settings
 
     let status: VPNStatus
-    let animatesChanges: Bool
 
     private var indicatorColor: Color {
         if status == .connected { return .green }
@@ -221,22 +222,19 @@ private struct StatusCapsule: View {
     }
 
     var body: some View {
-        Group {
-            if #available(iOS 27.0, *) {
-                label
-                    .glassEffect(.regular, in: .capsule)
-            } else if #available(iOS 26.0, *) {
-                label
-                    .glassEffect(.clear, in: .capsule)
-            } else {
-                label
-                    .background(
-                        Capsule()
-                            .fill(background)
-                    )
-            }
+        if #available(iOS 27.0, *) {
+            label
+                .glassEffect(.regular, in: .capsule)
+        } else if #available(iOS 26.0, *) {
+            label
+                .glassEffect(.clear, in: .capsule)
+        } else {
+            label
+                .background(
+                    Capsule()
+                        .fill(background)
+                )
         }
-        .animation(animatesChanges ? Animation.snappy : nil, value: status)
     }
 
     private var label: some View {
@@ -251,6 +249,64 @@ private struct StatusCapsule: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
+    }
+
+    private var background: Color {
+        let data = colorScheme == .light
+            ? settings.statCardBackgroundLightData
+            : settings.statCardBackgroundDarkData
+        return data.flatMap(Color.init(archivedData:)) ?? .statCardBackground
+    }
+}
+
+// MARK: - Mode Menu
+
+private struct ModeMenu: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(AppSettings.self) private var settings
+
+    @ScaledMetric(relativeTo: .footnote) private var lineHeight: CGFloat = 16
+
+    private var diameter: CGFloat { lineHeight + 14 }
+
+    var body: some View {
+        @Bindable var settings = settings
+        Menu {
+            Picker("Mode", selection: $settings.proxyMode) {
+                ForEach(ProxyMode.allCases, id: \.self) { mode in
+                    Label(mode.title, systemImage: mode.symbol).tag(mode)
+                }
+            }
+        } label: {
+            if #available(iOS 27.0, *) {
+                label
+                    .glassEffect(.regular.interactive(), in: .circle)
+            } else if #available(iOS 26.0, *) {
+                label
+                    .glassEffect(.clear.interactive(), in: .circle)
+            } else {
+                label
+                    .background(
+                        Circle()
+                            .fill(background)
+                    )
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Mode")
+        .accessibilityValue(settings.proxyMode.title)
+        .onChange(of: settings.proxyMode) {
+            ControlCenter.shared.reloadControls(ofKind: "com.argsment.Anywhere.Widget.GlobalModeToggle")
+            ControlCenter.shared.reloadControls(ofKind: "com.argsment.Anywhere.Widget.DirectModeToggle")
+        }
+    }
+
+    private var label: some View {
+        Image(systemName: settings.proxyMode.symbol)
+            .font(.footnote.weight(.semibold))
+            .contentTransition(.symbolEffect(.replace))
+            .frame(width: diameter, height: diameter)
+            .contentShape(Circle())
     }
 
     private var background: Color {
