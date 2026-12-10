@@ -48,24 +48,37 @@ struct MainControlView: View {
 
     var body: some View {
         MainControlLayout(
-            idealSpacingRatio: 0.15,
-            maxSpacing: 120,
+            idealSpacingRatio: 0.12,
+            maxSpacing: 100,
             minSpacing: 20,
             centerOffset: centerOffset
         ) {
-            PowerButton(
-                isConnected: isConnected,
-                isLoading: isLoading,
-                isDisabled: isPowerButtonDisabled,
-                animatesChanges: connectionEffectsEnabled
-            ) {
-                guard !isLoading else { return }
-                if configurationStore.hasConfigurations {
-                    withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
-                        operations.tunnel.toggle()
+            VStack(spacing: 20) {
+                PowerButton(
+                    isConnected: isConnected,
+                    isLoading: isLoading,
+                    isDisabled: isPowerButtonDisabled,
+                    animatesChanges: connectionEffectsEnabled
+                ) {
+                    guard !isLoading else { return }
+                    if configurationStore.hasConfigurations {
+                        withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
+                            operations.tunnel.toggle()
+                        }
+                    } else {
+                        showingAddSheet = true
                     }
-                } else {
-                    showingAddSheet = true
+                }
+
+                let status = tunnelController.status
+                HStack {
+                    if [.connecting, .disconnecting, .reasserting].contains(status) {
+                        ProgressView()
+                            .controlSize(.mini)
+                    }
+                    Text(status.localizedText)
+                        .font(.headline)
+                        .foregroundStyle(.secondary)
                 }
             }
 
@@ -229,7 +242,7 @@ private struct ConfigurationCapsule: View {
         Button {
             showingProxiesPage = true
         } label: {
-            ProminentCapsule {
+            ProminentGlassCapsule {
                 HStack {
                     HStack {
                         Image("anywhere.fill")
@@ -252,7 +265,7 @@ private struct ConfigurationCapsule: View {
         Button {
             showingAddSheet = true
         } label: {
-            ProminentCapsule {
+            ProminentGlassCapsule {
                 HStack(spacing: 12) {
                     Image(systemName: "plus.circle.fill")
                         .font(.title2)
@@ -270,7 +283,7 @@ private struct ConfigurationCapsule: View {
     }
 
     private var loadingCapsule: some View {
-        ProminentCapsule {
+        ProminentGlassCapsule {
             HStack(spacing: 12) {
                 ProgressView()
                 Text("Loading…")
@@ -282,7 +295,7 @@ private struct ConfigurationCapsule: View {
     }
 }
 
-private struct ProminentCapsule<Content: View>: View {
+private struct ProminentGlassCapsule<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(AppSettings.self) private var settings
     
@@ -293,13 +306,25 @@ private struct ProminentCapsule<Content: View>: View {
     }
 
     var body: some View {
-        content
-            .padding(16)
-            .contentShape(Capsule())
-            .background(
-                Capsule()
-                    .fill(background)
-            )
+        if #available(iOS 27.0, *) {
+            content
+                .padding(16)
+                .contentShape(Capsule())
+                .glassEffect(.regular.interactive(), in: .capsule)
+        } else if #available(iOS 26.0, *) {
+            content
+                .padding(16)
+                .contentShape(Capsule())
+                .glassEffect(.clear.interactive(), in: .capsule)
+        } else {
+            content
+                .padding(16)
+                .contentShape(Capsule())
+                .background(
+                    Capsule()
+                        .fill(background)
+                )
+        }
     }
     
     private var background: Color {
@@ -337,7 +362,7 @@ private struct ProminentGlassCircle<Content: View>: View {
                 .contentShape(Circle())
                 .background(
                     Circle()
-                        .fill(.white.opacity(0.2))
+                        .fill(background)
                 )
         }
     }
