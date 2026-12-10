@@ -370,20 +370,35 @@ private struct DonutSegment: Identifiable, Hashable {
 }
 
 private struct DonutChart: View {
+    private static let shareSteps: Double = 1000
+
     let segments: [DonutSegment]
 
+    private var shares: [DonutSegment] {
+        let total = segments.reduce(0) { $0 + $1.value }
+        guard total > 0 else { return segments }
+        return segments.map { segment in
+            DonutSegment(
+                id: segment.id,
+                value: (segment.value / total * Self.shareSteps).rounded(),
+                color: segment.color
+            )
+        }
+    }
+
     var body: some View {
-        Chart(segments) { segment in
+        let shares = shares
+        Chart(shares) { share in
             SectorMark(
-                angle: .value("Value", segment.value),
+                angle: .value("Value", share.value),
                 innerRadius: .ratio(0.62),
                 angularInset: 1.5
             )
             .cornerRadius(3)
-            .foregroundStyle(segment.color)
+            .foregroundStyle(share.color)
         }
         .chartLegend(.hidden)
-        .animation(.default, value: segments)
+        .animation(.default, value: shares)
     }
 }
 
