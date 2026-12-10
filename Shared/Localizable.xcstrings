@@ -5185,6 +5185,64 @@
         }
       }
     },
+    "Choose between higher peak performance and better energy efficiency." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر بين أداء أقصى أعلى وكفاءة طاقة أفضل."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose between higher peak performance and better energy efficiency."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige entre un mayor rendimiento máximo y una mejor eficiencia energética."
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بین حداکثر عملکرد بالاتر و بهره‌وری انرژی بهتر انتخاب کنید."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите между более высокой пиковой производительностью и лучшей энергоэффективностью."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha yüksek en yüksek performans ile daha iyi enerji verimliliği arasında seçim yapın."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn giữa hiệu suất tối đa cao hơn và hiệu quả năng lượng tốt hơn."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在更高的峰值性能与更好的能效之间选择。"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在更高的最高效能與更佳的能源效益之間選擇。"
+          }
+        }
+      }
+    },
     "Cipher" : {
       "localizations" : {
         "ar" : {

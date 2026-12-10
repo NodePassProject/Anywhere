@@ -11,37 +11,55 @@ import AnywhereCore
 import AnywhereData
 
 struct OnboardingView: View {
+    private enum Page: Int, CaseIterable {
+        case countryBypass
+        case adBlock
+        case powerMode
+    }
+
+    private static let maximumBottomBarWidth: CGFloat = 480
+    private static let symbolHeight: CGFloat = 64
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(AppSettings.self) private var appSettings
     @Environment(Operations.self) private var operations
     @Environment(RoutingRuleSetStore.self) private var ruleSetStore
-    @Binding var onboardingCompleted: Bool
 
     @State private var bypassCountryCode = AWCore.getBypassCountryCode()
-
-    @State private var currentPage = 0
-    @State private var isGoingForward = true
+    @State private var currentPage = Page.countryBypass
     @State private var adBlockEnabled = false
+    @State private var powerMode = AWCore.getPowerMode()
 
     var body: some View {
-        VStack(spacing: 0) {
-            VStack {
-                switch currentPage {
-                case 0: countryBypassPage
-                default: adBlockPage
+        pages
+            .interactiveDismissDisabled()
+            .onAppear {
+                if let country = CountryBypassCatalog.shared.suggestedCountryCode() {
+                    bypassCountryCode = country
                 }
             }
-            .animation(.default, value: currentPage)
-            
-            bottomBar
-                .padding(.horizontal, 24)
-                .padding(.bottom, 16)
+    }
+
+    @ViewBuilder
+    private var pages: some View {
+        let content = ZStack {
+            switch currentPage {
+            case .countryBypass: countryBypassPage
+            case .adBlock: adBlockPage
+            case .powerMode: powerModePage
+            }
         }
-        .background(
-            BackgroundGradient()
-                .ignoresSafeArea()
-        )
-        .onAppear {
-            if let country = CountryBypassCatalog.shared.suggestedCountryCode() {
-                bypassCountryCode = country
+        .animation(.default, value: currentPage)
+        .background(Color(.systemGroupedBackground))
+
+        if #available(iOS 26.0, *) {
+            content.safeAreaBar(edge: .bottom) {
+                bottomBar
+            }
+        } else {
+            content.safeAreaInset(edge: .bottom) {
+                bottomBar
+                    .background(.bar)
             }
         }
     }
@@ -49,99 +67,103 @@ struct OnboardingView: View {
     // MARK: - Bottom Bar
 
     private var bottomBar: some View {
-        HStack {
-            if currentPage > 0 {
-                Button {
-                    isGoingForward = false
-                    currentPage -= 1
-                } label: {
-                    Text("Back")
-                        .fontWeight(.medium)
-                        .foregroundStyle(.primary)
+        HStack(spacing: 12) {
+            if let previousPage = Page(rawValue: currentPage.rawValue - 1) {
+                barButton("Back", isProminent: false) {
+                    currentPage = previousPage
                 }
-                .buttonStyle(.plain)
             }
 
-            Spacer()
-
-            Button {
-                if currentPage < 1 {
-                    isGoingForward = true
-                    currentPage += 1
+            barButton(currentPage == Page.allCases.last ? "Get Started" : "Next", isProminent: true) {
+                if let nextPage = Page(rawValue: currentPage.rawValue + 1) {
+                    currentPage = nextPage
                 } else {
                     finishOnboarding()
                 }
-            } label: {
-                Text(currentPage < 1 ? "Next" : "Get Started")
-                    .fontWeight(.semibold)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 12)
-                    .background(.white.opacity(0.8), in: Capsule())
             }
-            .buttonStyle(.plain)
         }
-        .padding(.top, 8)
+        .frame(maxWidth: Self.maximumBottomBarWidth)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+    }
+
+    @ViewBuilder
+    private func barButton(_ title: LocalizedStringKey, isProminent: Bool, action: @escaping () -> Void) -> some View {
+        let button = Button(action: action) {
+            Text(title)
+                .fontWeight(isProminent ? .semibold : .medium)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+        }
+
+        if #available(iOS 26.0, *) {
+            if isProminent {
+                button.buttonStyle(.glassProminent)
+            } else {
+                button.buttonStyle(.glass)
+            }
+        } else {
+            if isProminent {
+                button.buttonStyle(.borderedProminent)
+            } else {
+                button.buttonStyle(.bordered)
+            }
+        }
+    }
+
+    // MARK: - Page Header
+
+    private func pageHeader(symbol: String, title: LocalizedStringKey, description: LocalizedStringKey) -> some View {
+        VStack(spacing: 16) {
+            Image(systemName: symbol)
+                .font(.system(size: 56))
+                .foregroundStyle(Color.accentColor)
+                .frame(height: Self.symbolHeight)
+
+            VStack(spacing: 8) {
+                Text(title)
+                    .font(.title.bold())
+                    .foregroundStyle(Color(.label))
+                Text(description)
+                    .font(.subheadline)
+                    .foregroundStyle(Color(.secondaryLabel))
+            }
+        }
+        .multilineTextAlignment(.center)
+        .textCase(nil)
+        .frame(maxWidth: .infinity)
+        .padding(.top, 24)
+        .padding(.bottom, 16)
     }
 
     // MARK: - Page 1: Country Bypass
 
     private var countryBypassPage: some View {
-        VStack {
-            VStack(spacing: 24) {
-                Spacer(minLength: 40)
-
-                Image(systemName: "globe.americas.fill")
-                    .font(.system(size: 56))
-
-                VStack(spacing: 8) {
-                    Text("Country Bypass")
-                        .font(.title.bold())
-                    Text("Route traffic to your home country directly, bypassing the proxy for faster local access.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 32)
+        List {
+            Section {
+                countryRow(title: Text("Disable"), code: "")
+                ForEach(CountryBypassCatalog.shared.supportedCountryCodes, id: \.self) { code in
+                    let name = Locale.current.localizedString(forRegionCode: code) ?? code
+                    countryRow(title: Text(verbatim: "\(flag(for: code)) \(name)"), code: code)
                 }
-                
-                ScrollView {
-                    VStack(spacing: 0) {
-                        Button {
-                            bypassCountryCode = ""
-                        } label: {
-                            HStack {
-                                Text("Disable")
-                                Spacer()
-                                if bypassCountryCode == "" {
-                                    Image(systemName: "checkmark")
-                                        .fontWeight(.semibold)
-                                        .foregroundStyle(Color.accentColor)
-                                }
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        ForEach(CountryBypassCatalog.shared.supportedCountryCodes, id: \.self) { code in
-                            Divider().opacity(0.3)
-                            countryRow(code: code) {
-                                bypassCountryCode = code
-                            }
-                        }
-                    }
-                    .background(.white.opacity(0.8), in: RoundedRectangle(cornerRadius: 24))
-                    .padding(.horizontal, 24)
-                }
+            } header: {
+                pageHeader(
+                    symbol: "globe.americas.fill",
+                    title: "Country Bypass",
+                    description: "Route traffic to your home country directly, bypassing the proxy for faster local access."
+                )
             }
         }
     }
 
-    @ViewBuilder
-    private func countryRow(code: String, action: @escaping () -> Void) -> some View {
-        let name = Locale.current.localizedString(forRegionCode: code) ?? code
-        Button(action: action) {
+    private func countryRow(title: Text, code: String) -> some View {
+        Button {
+            bypassCountryCode = code
+        } label: {
             HStack {
-                Text("\(flag(for: code)) \(name)")
+                title
+                    .foregroundStyle(.primary)
                 Spacer()
                 if bypassCountryCode == code {
                     Image(systemName: "checkmark")
@@ -149,56 +171,42 @@ struct OnboardingView: View {
                         .foregroundStyle(Color.accentColor)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(bypassCountryCode == code ? .isSelected : [])
     }
 
     // MARK: - Page 2: AD Block
 
     private var adBlockPage: some View {
-        VStack(spacing: 24) {
-            Spacer()
-
-            Image(systemName: "shield.checkered")
-                .font(.system(size: 56))
-
-            VStack(spacing: 8) {
-                Text("Block Advertisements")
-                    .font(.title.bold())
-                Text("Block ads and trackers at the network level for a cleaner browsing experience.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
+        List {
+            Section {
+                Toggle("Block Advertisements", isOn: $adBlockEnabled)
+            } header: {
+                pageHeader(
+                    symbol: "shield.checkered",
+                    title: "Block Advertisements",
+                    description: "Block ads and trackers at the network level for a cleaner browsing experience."
+                )
             }
+        }
+    }
 
-            Button {
-                withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
-                    adBlockEnabled.toggle()
-                }
-            } label: {
-                HStack {
-                    Image(systemName: adBlockEnabled ? "checkmark.shield.fill" : "shield.slash")
-                        .font(.title2)
-                        .foregroundStyle(adBlockEnabled ? .green : .secondary)
-                        .contentTransition(.symbolEffect(.replace))
-                    Text("Block Advertisements")
-                        .font(.body.weight(.medium))
-                    Spacer()
-                    Toggle("", isOn: $adBlockEnabled)
-                        .labelsHidden()
-                }
-                .padding(16)
-                .background(.white.opacity(0.8), in: RoundedRectangle(cornerRadius: 24))
+    // MARK: - Page 3: Power Mode
+
+    private var powerModePage: some View {
+        List {
+            Section {
+                PowerModePicker(selection: $powerMode)
+                    .padding(.vertical, 4)
+            } header: {
+                pageHeader(
+                    symbol: "bolt.fill",
+                    title: "Power Mode",
+                    description: "Choose between higher peak performance and better energy efficiency."
+                )
             }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 24)
-
-            Spacer()
-            Spacer()
         }
     }
 
@@ -216,12 +224,11 @@ struct OnboardingView: View {
         }
         
         operations.routingRuleSets.setBypassCountryCode(bypassCountryCode)
+        appSettings.powerMode = powerMode
 
         AWCore.setOnboardingCompleted(true)
 
-        withAnimation {
-            onboardingCompleted = true
-        }
+        dismiss()
     }
 
     // MARK: - Helpers
