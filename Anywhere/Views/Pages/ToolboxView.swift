@@ -14,8 +14,8 @@ struct ToolboxView: View {
 
     private static let horizontalPadding: CGFloat = 20
     private static let sectionSpacing: CGFloat = 26
-
-    @State private var availableWidth: CGFloat?
+    private static let cardSpacing: CGFloat = 10
+    private static let columns = [GridItem(.adaptive(minimum: 160), spacing: cardSpacing)]
 
     var body: some View {
         NavigationStack {
@@ -27,39 +27,25 @@ struct ToolboxView: View {
                             .clipShape(RoundedRectangle(cornerRadius: ToolCard.cornerRadius))
                     }
 
-                    if let availableWidth {
-                        let columns = Self.columnCount(for: availableWidth)
-                        let cardWidth = Self.cardWidth(for: availableWidth, columns: columns)
-                        ForEach(ToolSection.allCases) { section in
-                            VStack(alignment: .leading, spacing: StatCardSize.spacing) {
-                                Text(section.title)
-                                    .font(.headline)
-                                    .foregroundStyle(.secondary)
-                                    .padding(.leading, 4)
+                    ForEach(ToolSection.allCases) { section in
+                        VStack(alignment: .leading, spacing: Self.cardSpacing) {
+                            Text(section.title)
+                                .font(.headline)
+                                .foregroundStyle(.secondary)
+                                .padding(.leading, 4)
 
-                                Grid(horizontalSpacing: StatCardSize.spacing, verticalSpacing: StatCardSize.spacing) {
-                                    ForEach(Self.rows(section.tools, columns: columns), id: \.self) { row in
-                                        GridRow {
-                                            ForEach(row) { tool in
-                                                NavigationLink {
-                                                    destination(for: tool)
-                                                } label: {
-                                                    ToolCard(tool: tool, width: cardWidth)
-                                                }
-                                                .buttonStyle(ToolCardButtonStyle())
-                                            }
-                                        }
+                            LazyVGrid(columns: Self.columns, alignment: .leading, spacing: Self.cardSpacing) {
+                                ForEach(section.tools) { tool in
+                                    NavigationLink {
+                                        destination(for: tool)
+                                    } label: {
+                                        ToolCard(tool: tool)
                                     }
+                                    .buttonStyle(ToolCardButtonStyle())
                                 }
                             }
                         }
                     }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .onGeometryChange(for: CGFloat.self) { proxy in
-                    proxy.size.width
-                } action: { width in
-                    availableWidth = width
                 }
                 .padding(.top, 8)
                 .padding(.bottom, 28)
@@ -72,22 +58,6 @@ struct ToolboxView: View {
             BackgroundGradient()
                 .ignoresSafeArea()
         )
-    }
-
-    // MARK: - Layout
-
-    private static func columnCount(for width: CGFloat) -> Int {
-        max(2, StatCardSize.columnCount(fitting: width))
-    }
-
-    private static func cardWidth(for width: CGFloat, columns: Int) -> CGFloat {
-        ((width - CGFloat(columns - 1) * StatCardSize.spacing) / CGFloat(columns)).rounded(.down)
-    }
-
-    private static func rows(_ tools: [Tool], columns: Int) -> [[Tool]] {
-        stride(from: 0, to: tools.count, by: columns).map { start in
-            Array(tools[start..<min(start + columns, tools.count)])
-        }
     }
 
     // MARK: - Destinations
@@ -127,7 +97,6 @@ struct ToolboxView: View {
 
 private struct ToolCard: View {
     let tool: Tool
-    let width: CGFloat
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(AppSettings.self) private var settings
@@ -149,8 +118,7 @@ private struct ToolCard: View {
                 .padding(.top, 14)
         }
         .padding(16)
-        .frame(width: width, alignment: .topLeading)
-        .frame(maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(background, in: RoundedRectangle(cornerRadius: Self.cornerRadius))
         .contentShape(RoundedRectangle(cornerRadius: Self.cornerRadius))
     }
