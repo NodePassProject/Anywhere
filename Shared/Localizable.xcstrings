@@ -8854,64 +8854,6 @@
         }
       }
     },
-    "Enabling Reflection may reduce performance." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "قد يؤدي تفعيل \"الانعكاس\" إلى تقليل الأداء."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enabling Reflection may reduce performance."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activar Reflexión puede reducir el rendimiento."
-          }
-        },
-        "fa" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "فعال‌سازی «بازتاب» ممکن است عملکرد را کاهش دهد."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Включение «Отражения» может снизить производительность."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "\"Yansıma\"yı etkinleştirmek performansı düşürebilir."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bật Phản chiếu có thể làm giảm hiệu suất."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "启用反射可能降低性能。"
-          }
-        },
-        "zh-HK" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "啟用「反射」可能會降低效能。"
-          }
-        }
-      }
-    },
     "Encryption" : {
       "comment" : "Encryption for VLESS protocol",
       "localizations" : {
@@ -17526,64 +17468,6 @@
     "Packet Up" : {
       "shouldTranslate" : false
     },
-    "Packets sent to %@ are returned to their sender instead of being routed or proxied." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تُعاد الحِزَم المُرسَلة إلى %@ إلى مُرسِلها بدلاً من توجيهها أو تمريرها عبر الوكيل."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Packets sent to %@ are returned to their sender instead of being routed or proxied."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los paquetes enviados a %@ se devuelven al remitente en lugar de enrutarse o pasar por el proxy."
-          }
-        },
-        "fa" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "بسته‌های ارسال‌شده به %@، به‌جای مسیریابی یا عبور از پراکسی، به فرستنده‌شان بازگردانده می‌شوند."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Пакеты, отправленные на %@, возвращаются отправителю вместо маршрутизации или проксирования."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ adresine gönderilen paketler yönlendirilmek veya proxy üzerinden geçirilmek yerine gönderenine geri döndürülür."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Các gói tin được gửi đến %@ sẽ được trả lại cho người gửi thay vì được định tuyến hoặc đi qua proxy."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "发送到 %@ 的数据包会被退回给发送方，而不会进行路由或代理。"
-          }
-        },
-        "zh-HK" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "傳送至 %@ 的封包會退回給傳送者，而不會經路由或代理處理。"
-          }
-        }
-      }
-    },
     "Password" : {
       "localizations" : {
         "ar" : {
@@ -19338,64 +19222,6 @@
     },
     "Reality" : {
       "shouldTranslate" : false
-    },
-    "Reflection" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الانعكاس"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reflection"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reflexión"
-          }
-        },
-        "fa" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "بازتاب"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Отражение"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yansıma"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Phản chiếu"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "反射"
-          }
-        },
-        "zh-HK" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "反射"
-          }
-        }
-      }
     },
     "Regenerate" : {
       "localizations" : {

@@ -38,12 +38,6 @@ struct AdvancedSettingsView: View {
             }
             
             Section {
-                NavigationLink("Reflection") {
-                    ReflectionSettingsView()
-                }
-            }
-
-            Section {
                 // Remnawave is a self-hosting proxy panel
                 Toggle("Remnawave HWID", isOn: $settings.remnawaveHWIDEnabled)
             }

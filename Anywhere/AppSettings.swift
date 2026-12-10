@@ -169,13 +169,6 @@ final class AppSettings {
             AWNotificationCenter.post(.tunnelSettings)
         }
     }
-
-    var reflectionEnabled: Bool {
-        didSet {
-            AWCore.setReflectionEnabled(reflectionEnabled)
-            AWNotificationCenter.post(.tunnelSettings)
-        }
-    }
     
     var hostMappings: [HostMapping] {
         didSet {
@@ -358,7 +351,6 @@ final class AppSettings {
         proxyDNSDoHURL = AWCore.getProxyDNSDoHURL()
         proxyMode = AWCore.getProxyMode()
         quicPolicy = AWCore.getQUICPolicy()
-        reflectionEnabled = AWCore.getReflectionEnabled()
         ssidProxyModes = AWCore.getSSIDProxyModes()
         syntheticAddressExcludedDomainSuffixes = AWCore.getSyntheticAddressExcludedDomainSuffixes()
         tunnelExcludedRoutes = AWCore.getTunnelExcludedRoutes()
