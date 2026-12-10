@@ -12,13 +12,8 @@ import AnywhereData
 
 struct LaunchpadView: View {
     @Environment(TunnelController.self) private var tunnelController
-    @Environment(ConnectionStats.self) private var connectionStats
 
     @State private var connectionEffectsEnabled = false
-
-    private var isConnected: Bool {
-        tunnelController.rawStatus == .connected
-    }
 
     var body: some View {
         MainControlView(connectionEffectsEnabled: connectionEffectsEnabled)
@@ -26,10 +21,6 @@ struct LaunchpadView: View {
                 BackgroundGradient()
                     .ignoresSafeArea()
             )
-            .sensoryFeedback(trigger: isConnected) { _, _ in
-                guard connectionEffectsEnabled else { return nil }
-                return .impact
-            }
             .alert("VPN Error", isPresented: Binding(
                 get: { tunnelController.startError != nil },
                 set: { if !$0 { tunnelController.startError = nil } }
@@ -68,6 +59,5 @@ struct LaunchpadView: View {
         .environment(container.chainStore)
         .environment(container.groupStore)
         .environment(container.subscriptionStore)
-        .environment(ConnectionStats.previewSeeded())
 }
 #endif

@@ -17,11 +17,8 @@ private struct SSIDProxyModeDraft: Identifiable, Equatable {
 }
 
 struct ScenesView: View {
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.editMode) private var editMode
     @Environment(AppSettings.self) private var settings
-
-    var showsCloseButton = false
 
     @State private var ssidDrafts: [SSIDProxyModeDraft] = []
     @State private var currentSSID: String?
@@ -114,15 +111,6 @@ struct ScenesView: View {
             }
             .navigationTitle("Scenes")
             .toolbar {
-                if showsCloseButton {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button {
-                            dismiss()
-                        } label: {
-                            Label("Close", systemImage: "xmark")
-                        }
-                    }
-                }
                 ToolbarItem {
                     EditButton()
                 }

@@ -19,13 +19,11 @@ struct MainControlView: View {
     @Environment(ChainStore.self) private var chainStore
     @Environment(GroupStore.self) private var groupStore
     @Environment(SubscriptionStore.self) private var subscriptionStore
-    @Environment(ConnectionStats.self) private var connectionStats
 
     let connectionEffectsEnabled: Bool
     
     @State private var centerOffset: CGFloat = 0
     @State private var showingProxiesView = false
-    @State private var showingScenesView = false
     @State private var showingAddSheet = false
     @State private var showingManualAddSheet = false
 
@@ -83,20 +81,6 @@ struct MainControlView: View {
         } action: { offset in
             centerOffset = offset
         }
-        .overlay(alignment: .bottom) {
-            HStack(spacing: 8) {
-                StatusCapsule(status: tunnelController.status)
-                if let mode = connectionStats.proxyMode {
-                    ModeIndicator(mode: mode) {
-                        showingScenesView = true
-                    }
-                    .transition(.scale.combined(with: .opacity))
-                }
-            }
-            .animation(connectionEffectsEnabled ? Animation.snappy : nil, value: tunnelController.status)
-            .animation(connectionEffectsEnabled ? Animation.snappy : nil, value: connectionStats.proxyMode)
-            .padding(.bottom, 8)
-        }
         .padding(.horizontal)
         .animation(connectionEffectsEnabled ? Animation.bouncy : nil, value: isConnected)
         .sheet(isPresented: $showingProxiesView) {
@@ -108,9 +92,6 @@ struct MainControlView: View {
                 .environment(chainStore)
                 .environment(groupStore)
                 .environment(subscriptionStore)
-        }
-        .sheet(isPresented: $showingScenesView) {
-            ScenesView(showsCloseButton: true)
         }
         .sheet(isPresented: $showingAddSheet) {
             DynamicSheet(animation: .snappy(duration: 0.3, extraBounce: 0)) {
@@ -179,19 +160,24 @@ private struct PowerButton: View {
     let animatesChanges: Bool
     let action: () -> Void
 
+    @State private var tapCount = 0
+
     var body: some View {
-        Button(action: action) {
+        Button {
+            tapCount += 1
+            action()
+        } label: {
             ZStack {
                 if #available(iOS 27.0, *) {
                     Circle()
                         .fill(.clear)
                         .frame(width: Self.circleDiameter, height: Self.circleDiameter)
-                        .glassEffect(.regular, in: .circle)
+                        .glassEffect(isConnected ? .regular.tint(.white).interactive() : .regular.interactive(), in: .circle)
                 } else if #available(iOS 26.0, *) {
                     Circle()
                         .fill(.clear)
                         .frame(width: Self.circleDiameter, height: Self.circleDiameter)
-                        .glassEffect(.clear, in: .circle)
+                        .glassEffect(isConnected ? .clear.tint(.white).interactive() : .clear.interactive(), in: .circle)
                 } else {
                     Circle()
                         .fill(background)
@@ -201,116 +187,16 @@ private struct PowerButton: View {
                     .resizable()
                     .scaledToFit()
                     .frame(height: 40)
+                    .foregroundStyle(isConnected ? Color.accentColor : Color.primary)
             }
             .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .disabled(isDisabled)
+        .sensoryFeedback(.impact, trigger: tapCount)
         .animation(animatesChanges ? Animation.easeInOut(duration: 0.6) : nil, value: isConnected)
     }
     
-    private var background: Color {
-        let data = colorScheme == .light
-            ? settings.statCardBackgroundLightData
-            : settings.statCardBackgroundDarkData
-        return data.flatMap(Color.init(archivedData:)) ?? .statCardBackground
-    }
-}
-
-// MARK: - Status Capsule
-
-private struct StatusCapsule: View {
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(AppSettings.self) private var settings
-
-    let status: VPNStatus
-
-    private var indicatorColor: Color {
-        if status == .connected { return .green }
-        if status.isTransitioning { return .orange }
-        return .gray.opacity(0.8)
-    }
-
-    var body: some View {
-        if #available(iOS 27.0, *) {
-            label
-                .glassEffect(.regular, in: .capsule)
-        } else if #available(iOS 26.0, *) {
-            label
-                .glassEffect(.clear, in: .capsule)
-        } else {
-            label
-                .background(
-                    Capsule()
-                        .fill(background)
-                )
-        }
-    }
-
-    private var label: some View {
-        HStack(spacing: 7) {
-            Image(systemName: "circle.fill")
-                .font(.system(size: 7))
-                .foregroundStyle(indicatorColor)
-                .symbolEffect(.pulse, isActive: status.isTransitioning)
-            Text(status.localizedText)
-                .font(.footnote.weight(.semibold))
-                .contentTransition(.interpolate)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 7)
-    }
-
-    private var background: Color {
-        let data = colorScheme == .light
-            ? settings.statCardBackgroundLightData
-            : settings.statCardBackgroundDarkData
-        return data.flatMap(Color.init(archivedData:)) ?? .statCardBackground
-    }
-}
-
-// MARK: - Mode Indicator
-
-private struct ModeIndicator: View {
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(AppSettings.self) private var settings
-
-    let mode: ProxyMode
-    let action: () -> Void
-
-    @ScaledMetric(relativeTo: .footnote) private var lineHeight: CGFloat = 16
-
-    private var diameter: CGFloat { lineHeight + 14 }
-
-    var body: some View {
-        Button(action: action) {
-            if #available(iOS 27.0, *) {
-                label
-                    .glassEffect(.regular.interactive(), in: .circle)
-            } else if #available(iOS 26.0, *) {
-                label
-                    .glassEffect(.clear.interactive(), in: .circle)
-            } else {
-                label
-                    .background(
-                        Circle()
-                            .fill(background)
-                    )
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Mode")
-        .accessibilityValue(mode.title)
-    }
-
-    private var label: some View {
-        Image(systemName: mode.symbol)
-            .font(.footnote.weight(.semibold))
-            .contentTransition(.symbolEffect(.replace))
-            .frame(width: diameter, height: diameter)
-            .contentShape(Circle())
-    }
-
     private var background: Color {
         let data = colorScheme == .light
             ? settings.statCardBackgroundLightData
@@ -407,25 +293,13 @@ private struct ProminentCapsule<Content: View>: View {
     }
 
     var body: some View {
-        if #available(iOS 27.0, *) {
-            content
-                .padding(16)
-                .contentShape(Capsule())
-                .glassEffect(.regular.interactive(), in: .capsule)
-        } else if #available(iOS 26.0, *) {
-            content
-                .padding(16)
-                .contentShape(Capsule())
-                .glassEffect(.clear.interactive(), in: .capsule)
-        } else {
-            content
-                .padding(16)
-                .contentShape(Capsule())
-                .background(
-                    Capsule()
-                        .fill(background)
-                )
-        }
+        content
+            .padding(16)
+            .contentShape(Capsule())
+            .background(
+                Capsule()
+                    .fill(background)
+            )
     }
     
     private var background: Color {
@@ -436,7 +310,7 @@ private struct ProminentCapsule<Content: View>: View {
     }
 }
 
-private struct ProminentCircle<Content: View>: View {
+private struct ProminentGlassCircle<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(AppSettings.self) private var settings
     
@@ -499,6 +373,5 @@ private struct ProminentCircle<Content: View>: View {
         .environment(container.chainStore)
         .environment(container.groupStore)
         .environment(container.subscriptionStore)
-        .environment(ConnectionStats.previewSeeded())
 }
 #endif
