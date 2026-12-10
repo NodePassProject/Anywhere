@@ -21,8 +21,8 @@ enum Page: Equatable, Hashable, Identifiable, CaseIterable {
     case routing
     case mitm
     case modules
-    case trustedCertificates
-    case scenarioMode
+    case certificates
+    case scenes
     case diagnosis
     case about
     
@@ -39,8 +39,8 @@ enum Page: Equatable, Hashable, Identifiable, CaseIterable {
         case .routing: 8
         case .mitm: 9
         case .modules: 10
-        case .trustedCertificates: 11
-        case .scenarioMode: 12
+        case .certificates: 11
+        case .scenes: 12
         case .diagnosis: 13
         case .about: 14
         }
@@ -59,8 +59,8 @@ enum Page: Equatable, Hashable, Identifiable, CaseIterable {
         case .routing: String(localized: "Routing")
         case .mitm: String(localized: "MITM")
         case .modules: String(localized: "Modules")
-        case .trustedCertificates: String(localized: "Trusted Certificates")
-        case .scenarioMode: String(localized: "Scenario Mode")
+        case .certificates: String(localized: "Certificates")
+        case .scenes: String(localized: "Scenes")
         case .diagnosis: String(localized: "Diagnosis")
         case .about: String(localized: "About")
         }
@@ -79,8 +79,8 @@ enum Page: Equatable, Hashable, Identifiable, CaseIterable {
         case .routing: "arrow.triangle.branch"
         case .mitm: "key.horizontal"
         case .modules: "shippingbox"
-        case .trustedCertificates: "checkmark.seal"
-        case .scenarioMode: "network"
+        case .certificates: "checkmark.seal"
+        case .scenes: "network"
         case .diagnosis: "stethoscope"
         case .about: "info.circle"
         }

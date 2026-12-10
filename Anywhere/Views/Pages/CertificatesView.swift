@@ -1,5 +1,5 @@
 //
-//  TrustedCertificatesView.swift
+//  CertificatesView.swift
 //  Anywhere
 //
 //  Created by NodePassProject on 3/10/26.
@@ -9,7 +9,7 @@ import SwiftUI
 import AnywhereCore
 import AnywhereData
 
-struct TrustedCertificatesView: View {
+struct CertificatesView: View {
     @Environment(AppSettings.self) private var appSettings
     @Environment(Operations.self) private var operations
     @Environment(CertificateStore.self) private var certificateStore
@@ -39,37 +39,37 @@ struct TrustedCertificatesView: View {
                     .tint(.red)
                 }
                 
-                if certificateStore.fingerprints.isEmpty {
-                    Section {
+                Section {
+                    if certificateStore.fingerprints.isEmpty {
                         Text("No trusted certificates")
                             .foregroundStyle(.secondary)
-                    }
-                }
-                
-                Section {
-                    ForEach(certificateStore.fingerprints, id: \.self) { fingerprint in
-                        Text(fingerprint)
-                            .font(.system(.caption, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                            .contextMenu {
-                                Button {
-                                    UIPasteboard.general.string = fingerprint
-                                } label: {
-                                    Label("Copy", systemImage: "doc.on.doc")
+                    } else {
+                        ForEach(certificateStore.fingerprints, id: \.self) { fingerprint in
+                            Text(fingerprint)
+                                .font(.system(.caption, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                                .contextMenu {
+                                    Button {
+                                        UIPasteboard.general.string = fingerprint
+                                    } label: {
+                                        Label("Copy", systemImage: "doc.on.doc")
+                                    }
+                                    Button(role: .destructive) {
+                                        operations.certificates.remove(fingerprint)
+                                    } label: {
+                                        Label("Delete", systemImage: "trash")
+                                    }
                                 }
-                                Button(role: .destructive) {
-                                    operations.certificates.remove(fingerprint)
-                                } label: {
-                                    Label("Delete", systemImage: "trash")
-                                }
-                            }
+                        }
+                        .onDelete { offsets in
+                            operations.certificates.remove(atOffsets: offsets)
+                        }
                     }
-                    .onDelete { offsets in
-                        operations.certificates.remove(atOffsets: offsets)
-                    }
+                } header: {
+                    Text("Trusted Certificates")
                 }
             }
-            .navigationTitle("Trusted Certificates")
+            .navigationTitle("Certificates")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button {

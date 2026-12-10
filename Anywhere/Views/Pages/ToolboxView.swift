@@ -81,10 +81,10 @@ struct ToolboxView: View {
             MITMView()
         case .modules:
             ModulesView()
-        case .trustedCertificates:
-            TrustedCertificatesView()
-        case .scenarioMode:
-            ScenarioModeView()
+        case .certificates:
+            CertificatesView()
+        case .scenes:
+            ScenesView()
         case .diagnosis:
             DiagnosisView()
         case .about:

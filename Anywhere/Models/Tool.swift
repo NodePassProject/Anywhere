@@ -16,8 +16,8 @@ enum Tool: String, CaseIterable, Identifiable {
     case routing
     case mitm
     case modules
-    case trustedCertificates
-    case scenarioMode
+    case certificates
+    case scenes
     case diagnosis
     case about
 
@@ -33,8 +33,8 @@ enum Tool: String, CaseIterable, Identifiable {
         case .routing: String(localized: "Routing")
         case .mitm: String(localized: "MITM")
         case .modules: String(localized: "Modules")
-        case .trustedCertificates: String(localized: "Trusted Certificates")
-        case .scenarioMode: String(localized: "Scenario Mode")
+        case .certificates: String(localized: "Certificates")
+        case .scenes: String(localized: "Scenes")
         case .diagnosis: String(localized: "Diagnosis")
         case .about: String(localized: "About")
         }
@@ -50,8 +50,8 @@ enum Tool: String, CaseIterable, Identifiable {
         case .routing: "arrow.triangle.branch"
         case .mitm: "key.horizontal.fill"
         case .modules: "shippingbox.fill"
-        case .trustedCertificates: "checkmark.seal.fill"
-        case .scenarioMode: "network"
+        case .certificates: "checkmark.seal.fill"
+        case .scenes: "network"
         case .diagnosis: "stethoscope"
         case .about: "info.circle.fill"
         }
@@ -67,8 +67,8 @@ enum Tool: String, CaseIterable, Identifiable {
         case .routing: .purple
         case .mitm: .teal
         case .modules: .orange
-        case .trustedCertificates: .green
-        case .scenarioMode: .blue
+        case .certificates: .green
+        case .scenes: .blue
         case .diagnosis: .blue
         case .about: .gray
         }
@@ -96,7 +96,7 @@ enum ToolSection: CaseIterable, Identifiable {
         switch self {
         case .app: [.energy, .data, .personalization]
         case .vpn: [.tunnel, .purify, .routing, .mitm, .modules]
-        case .security: [.trustedCertificates, .scenarioMode]
+        case .security: [.certificates, .scenes]
         case .more: [.diagnosis, .about]
         }
     }

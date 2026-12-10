@@ -12,7 +12,7 @@ nonisolated enum TVTool: Hashable, CaseIterable {
     case tunnel
     case purify
     case routing
-    case trustedCertificates
+    case certificates
 
     var name: String {
         switch self {
@@ -20,7 +20,7 @@ nonisolated enum TVTool: Hashable, CaseIterable {
         case .tunnel: String(localized: "Tunnel")
         case .purify: String(localized: "Purify")
         case .routing: String(localized: "Routing")
-        case .trustedCertificates: String(localized: "Trusted Certificates")
+        case .certificates: String(localized: "Certificates")
         }
     }
 
@@ -30,7 +30,7 @@ nonisolated enum TVTool: Hashable, CaseIterable {
         case .tunnel: String(localized: "Configure how the tunnel operates")
         case .purify: String(localized: "Block unwanted traffic")
         case .routing: String(localized: "Control how your traffic is routed")
-        case .trustedCertificates: String(localized: "Manage the certificates you trust")
+        case .certificates: String(localized: "Manage the certificates you trust")
         }
     }
 
@@ -40,7 +40,7 @@ nonisolated enum TVTool: Hashable, CaseIterable {
         case .tunnel: "hammer.fill"
         case .purify: "drop.fill"
         case .routing: "arrow.triangle.branch"
-        case .trustedCertificates: "checkmark.seal.fill"
+        case .certificates: "checkmark.seal.fill"
         }
     }
 }

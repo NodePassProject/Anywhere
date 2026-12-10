@@ -123,7 +123,7 @@ class TVToolboxViewController: UIViewController, UICollectionViewDelegate {
             return TVToolStatus(AWCore.getProxyMode().title, .neutral)
         case .purify, .routing:
             return nil
-        case .trustedCertificates:
+        case .certificates:
             if AWCore.getAllowInsecure() {
                 return TVToolStatus(String(localized: "Allow Insecure On"), .warning)
             }
@@ -147,7 +147,7 @@ class TVToolboxViewController: UIViewController, UICollectionViewDelegate {
         case .tunnel: TVTunnelViewController(container: container)
         case .purify: TVPurifyViewController(container: container)
         case .routing: TVRoutingViewController(container: container)
-        case .trustedCertificates: TVTrustedCertificatesViewController(container: container)
+        case .certificates: TVCertificatesViewController(container: container)
         }
     }
 }

@@ -1,5 +1,5 @@
 //
-//  ScenarioModeView.swift
+//  ScenesView.swift
 //  Anywhere
 //
 //  Created by NodePassProject on 6/23/26.
@@ -16,7 +16,7 @@ private struct SSIDProxyModeDraft: Identifiable, Equatable {
     var proxyMode: ProxyMode
 }
 
-struct ScenarioModeView: View {
+struct ScenesView: View {
     @Environment(\.editMode) private var editMode
     @Environment(AppSettings.self) private var settings
 
@@ -95,7 +95,7 @@ struct ScenarioModeView: View {
                     Text("Switches to \(ProxyMode.strictDirect.title) when this device is connected to Anywhere Gateway.")
                 }
             }
-            .navigationTitle("Scenario Mode")
+            .navigationTitle("Scenes")
             .toolbar {
                 ToolbarItem {
                     EditButton()

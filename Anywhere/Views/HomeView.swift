@@ -54,10 +54,10 @@ struct HomeView: View {
                     }
 
                     Section("Security") {
-                        Label(Page.trustedCertificates.name, systemImage: Page.trustedCertificates.symbol)
-                            .tag(Page.trustedCertificates)
-                        Label(Page.scenarioMode.name, systemImage: Page.scenarioMode.symbol)
-                            .tag(Page.scenarioMode)
+                        Label(Page.certificates.name, systemImage: Page.certificates.symbol)
+                            .tag(Page.certificates)
+                        Label(Page.scenes.name, systemImage: Page.scenes.symbol)
+                            .tag(Page.scenes)
                     }
 
                     Section("More") {
@@ -91,10 +91,10 @@ struct HomeView: View {
                     MITMView()
                 case .modules:
                     ModulesView()
-                case .trustedCertificates:
-                    TrustedCertificatesView()
-                case .scenarioMode:
-                    ScenarioModeView()
+                case .certificates:
+                    CertificatesView()
+                case .scenes:
+                    ScenesView()
                 case .diagnosis:
                     DiagnosisView()
                 case .about:
@@ -151,11 +151,11 @@ struct HomeView: View {
                     .tabPlacement(.sidebarOnly)
                     
                     TabSection {
-                        Tab(Page.trustedCertificates.name, systemImage: Page.trustedCertificates.symbol, value: Page.trustedCertificates) {
-                            TrustedCertificatesView()
+                        Tab(Page.certificates.name, systemImage: Page.certificates.symbol, value: Page.certificates) {
+                            CertificatesView()
                         }
-                        Tab(Page.scenarioMode.name, systemImage: Page.scenarioMode.symbol, value: Page.scenarioMode) {
-                            ScenarioModeView()
+                        Tab(Page.scenes.name, systemImage: Page.scenes.symbol, value: Page.scenes) {
+                            ScenesView()
                         }
                     } header: {
                         Text("Security")

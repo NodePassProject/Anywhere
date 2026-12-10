@@ -1,5 +1,5 @@
 //
-//  TVTrustedCertificatesViewController.swift
+//  TVCertificatesViewController.swift
 //  Anywhere
 //
 //  Created by NodePassProject on 8/27/26.
@@ -9,7 +9,7 @@ import UIKit
 import AnywhereCore
 import AnywhereData
 
-class TVTrustedCertificatesViewController: TVSettingsViewController {
+class TVCertificatesViewController: TVSettingsViewController {
     private enum Fingerprint {
         static let edgeLength = 8
         static let groupLength = 4
@@ -21,7 +21,7 @@ class TVTrustedCertificatesViewController: TVSettingsViewController {
     init(container: AppContainer) {
         self.container = container
         super.init(nibName: nil, bundle: nil)
-        title = String(localized: "Trusted Certificates")
+        title = String(localized: "Certificates")
     }
 
     @available(*, unavailable)
@@ -45,7 +45,7 @@ class TVTrustedCertificatesViewController: TVSettingsViewController {
                     self?.requestAllowInsecure(newValue)
                 },
             ]),
-            TVSettingsSection(items: certificateItems + [
+            TVSettingsSection(String(localized: "Trusted Certificates"), items: certificateItems + [
                 .text(
                     String(localized: "Add Certificate"),
                     value: "",
