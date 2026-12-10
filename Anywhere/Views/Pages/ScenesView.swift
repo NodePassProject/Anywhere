@@ -17,8 +17,11 @@ private struct SSIDProxyModeDraft: Identifiable, Equatable {
 }
 
 struct ScenesView: View {
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.editMode) private var editMode
     @Environment(AppSettings.self) private var settings
+
+    var showsCloseButton = false
 
     @State private var ssidDrafts: [SSIDProxyModeDraft] = []
     @State private var currentSSID: String?
@@ -36,10 +39,24 @@ struct ScenesView: View {
             @Bindable var settings = settings
             Form {
                 Section {
+                    Picker(selection: $settings.proxyMode) {
+                        ForEach(ProxyMode.allCases, id: \.self) { mode in
+                            Label(mode.title, systemImage: mode.symbol).tag(mode)
+                        }
+                    } label: {
+                        TextWithColorfulIcon(title: "Mode", systemName: "gearshape.2.fill", foregroundStyle: .white, backgroundStyle: .purple.gradient)
+                    }
+                } footer: {
+                    if let summary = settings.proxyMode.summary {
+                        Text(summary)
+                    }
+                }
+
+                Section {
                     Picker("Cellular Data", selection: $settings.cellularProxyMode) {
                         Text("Default").tag(ProxyMode?.none)
                         ForEach(ProxyMode.allCases, id: \.self) { mode in
-                            Text(mode.title).tag(ProxyMode?.some(mode))
+                            Label(mode.title, systemImage: mode.symbol).tag(ProxyMode?.some(mode))
                         }
                     }
                 } footer: {
@@ -59,7 +76,7 @@ struct ScenesView: View {
                             } else {
                                 Picker(draft.ssid, selection: $draft.proxyMode) {
                                     ForEach(ProxyMode.allCases, id: \.self) { mode in
-                                        Text(mode.title).tag(mode)
+                                        Label(mode.title, systemImage: mode.symbol).tag(mode)
                                     }
                                 }
                             }
@@ -97,6 +114,15 @@ struct ScenesView: View {
             }
             .navigationTitle("Scenes")
             .toolbar {
+                if showsCloseButton {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button {
+                            dismiss()
+                        } label: {
+                            Label("Close", systemImage: "xmark")
+                        }
+                    }
+                }
                 ToolbarItem {
                     EditButton()
                 }

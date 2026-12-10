@@ -25,6 +25,7 @@ struct MainControlView: View {
     
     @State private var centerOffset: CGFloat = 0
     @State private var showingProxiesView = false
+    @State private var showingScenesView = false
     @State private var showingAddSheet = false
     @State private var showingManualAddSheet = false
 
@@ -86,8 +87,10 @@ struct MainControlView: View {
             HStack(spacing: 8) {
                 StatusCapsule(status: tunnelController.status)
                 if let mode = connectionStats.proxyMode {
-                    ModeIndicator(mode: mode)
-                        .transition(.scale.combined(with: .opacity))
+                    ModeIndicator(mode: mode) {
+                        showingScenesView = true
+                    }
+                    .transition(.scale.combined(with: .opacity))
                 }
             }
             .animation(connectionEffectsEnabled ? Animation.snappy : nil, value: tunnelController.status)
@@ -105,6 +108,9 @@ struct MainControlView: View {
                 .environment(chainStore)
                 .environment(groupStore)
                 .environment(subscriptionStore)
+        }
+        .sheet(isPresented: $showingScenesView) {
+            ScenesView(showsCloseButton: true)
         }
         .sheet(isPresented: $showingAddSheet) {
             DynamicSheet(animation: .snappy(duration: 0.3, extraBounce: 0)) {
@@ -270,19 +276,20 @@ private struct ModeIndicator: View {
     @Environment(AppSettings.self) private var settings
 
     let mode: ProxyMode
+    let action: () -> Void
 
     @ScaledMetric(relativeTo: .footnote) private var lineHeight: CGFloat = 16
 
     private var diameter: CGFloat { lineHeight + 14 }
 
     var body: some View {
-        Group {
+        Button(action: action) {
             if #available(iOS 27.0, *) {
                 label
-                    .glassEffect(.regular, in: .circle)
+                    .glassEffect(.regular.interactive(), in: .circle)
             } else if #available(iOS 26.0, *) {
                 label
-                    .glassEffect(.clear, in: .circle)
+                    .glassEffect(.clear.interactive(), in: .circle)
             } else {
                 label
                     .background(
@@ -291,7 +298,7 @@ private struct ModeIndicator: View {
                     )
             }
         }
-        .accessibilityElement()
+        .buttonStyle(.plain)
         .accessibilityLabel("Mode")
         .accessibilityValue(mode.title)
     }
@@ -301,6 +308,7 @@ private struct ModeIndicator: View {
             .font(.footnote.weight(.semibold))
             .contentTransition(.symbolEffect(.replace))
             .frame(width: diameter, height: diameter)
+            .contentShape(Circle())
     }
 
     private var background: Color {

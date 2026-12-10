@@ -42,20 +42,6 @@ struct TunnelView: View {
                         TextWithColorfulIcon(title: "DNS", systemName: "rectangle.and.text.magnifyingglass", foregroundStyle: .white, backgroundStyle: .blue.gradient)
                     }
                 }
-
-                Section {
-                    Picker(selection: $appSettings.proxyMode) {
-                        ForEach(ProxyMode.allCases, id: \.self) { mode in
-                            Text(mode.title).tag(mode)
-                        }
-                    } label: {
-                        TextWithColorfulIcon(title: "Mode", systemName: "gearshape.2.fill", foregroundStyle: .white, backgroundStyle: .purple.gradient)
-                    }
-                } footer: {
-                    if let summary = appSettings.proxyMode.summary {
-                        Text(summary)
-                    }
-                }
             }
             .navigationTitle("Tunnel")
         }
