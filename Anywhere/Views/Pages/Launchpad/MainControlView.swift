@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import WidgetKit
 import NetworkExtension
 import AnywhereCore
 import AnywhereData
@@ -20,6 +19,7 @@ struct MainControlView: View {
     @Environment(ChainStore.self) private var chainStore
     @Environment(GroupStore.self) private var groupStore
     @Environment(SubscriptionStore.self) private var subscriptionStore
+    @Environment(ConnectionStats.self) private var connectionStats
 
     let connectionEffectsEnabled: Bool
     
@@ -85,9 +85,13 @@ struct MainControlView: View {
         .overlay(alignment: .bottom) {
             HStack(spacing: 8) {
                 StatusCapsule(status: tunnelController.status)
-                ModeMenu()
+                if let mode = connectionStats.proxyMode {
+                    ModeIndicator(mode: mode)
+                        .transition(.scale.combined(with: .opacity))
+                }
             }
             .animation(connectionEffectsEnabled ? Animation.snappy : nil, value: tunnelController.status)
+            .animation(connectionEffectsEnabled ? Animation.snappy : nil, value: connectionStats.proxyMode)
             .padding(.bottom, 8)
         }
         .padding(.horizontal)
@@ -259,31 +263,26 @@ private struct StatusCapsule: View {
     }
 }
 
-// MARK: - Mode Menu
+// MARK: - Mode Indicator
 
-private struct ModeMenu: View {
+private struct ModeIndicator: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(AppSettings.self) private var settings
+
+    let mode: ProxyMode
 
     @ScaledMetric(relativeTo: .footnote) private var lineHeight: CGFloat = 16
 
     private var diameter: CGFloat { lineHeight + 14 }
 
     var body: some View {
-        @Bindable var settings = settings
-        Menu {
-            Picker("Mode", selection: $settings.proxyMode) {
-                ForEach(ProxyMode.allCases, id: \.self) { mode in
-                    Label(mode.title, systemImage: mode.symbol).tag(mode)
-                }
-            }
-        } label: {
+        Group {
             if #available(iOS 27.0, *) {
                 label
-                    .glassEffect(.regular.interactive(), in: .circle)
+                    .glassEffect(.regular, in: .circle)
             } else if #available(iOS 26.0, *) {
                 label
-                    .glassEffect(.clear.interactive(), in: .circle)
+                    .glassEffect(.clear, in: .circle)
             } else {
                 label
                     .background(
@@ -292,21 +291,16 @@ private struct ModeMenu: View {
                     )
             }
         }
-        .buttonStyle(.plain)
+        .accessibilityElement()
         .accessibilityLabel("Mode")
-        .accessibilityValue(settings.proxyMode.title)
-        .onChange(of: settings.proxyMode) {
-            ControlCenter.shared.reloadControls(ofKind: "com.argsment.Anywhere.Widget.GlobalModeToggle")
-            ControlCenter.shared.reloadControls(ofKind: "com.argsment.Anywhere.Widget.DirectModeToggle")
-        }
+        .accessibilityValue(mode.title)
     }
 
     private var label: some View {
-        Image(systemName: settings.proxyMode.symbol)
+        Image(systemName: mode.symbol)
             .font(.footnote.weight(.semibold))
             .contentTransition(.symbolEffect(.replace))
             .frame(width: diameter, height: diameter)
-            .contentShape(Circle())
     }
 
     private var background: Color {

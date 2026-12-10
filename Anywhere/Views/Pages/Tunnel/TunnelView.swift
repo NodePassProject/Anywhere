@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import WidgetKit
 import AnywhereCore
 import AnywhereData
 
@@ -51,10 +50,6 @@ struct TunnelView: View {
                         }
                     } label: {
                         TextWithColorfulIcon(title: "Mode", systemName: "gearshape.2.fill", foregroundStyle: .white, backgroundStyle: .purple.gradient)
-                    }
-                    .onChange(of: appSettings.proxyMode) {
-                        ControlCenter.shared.reloadControls(ofKind: "com.argsment.Anywhere.Widget.GlobalModeToggle")
-                        ControlCenter.shared.reloadControls(ofKind: "com.argsment.Anywhere.Widget.DirectModeToggle")
                     }
                 } footer: {
                     if let summary = appSettings.proxyMode.summary {

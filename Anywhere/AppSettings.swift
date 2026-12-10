@@ -7,6 +7,7 @@
 
 import Foundation
 import Observation
+import WidgetKit
 import AnywhereCore
 import AnywhereData
 
@@ -87,6 +88,8 @@ final class AppSettings {
         didSet {
             AWCore.setProxyMode(proxyMode)
             AWNotificationCenter.post(.tunnelSettings)
+            ControlCenter.shared.reloadControls(ofKind: "com.argsment.Anywhere.Widget.GlobalModeToggle")
+            ControlCenter.shared.reloadControls(ofKind: "com.argsment.Anywhere.Widget.DirectModeToggle")
         }
     }
     
