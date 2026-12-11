@@ -17,17 +17,15 @@ struct LogsView: View {
     var body: some View {
         let logs = logsModel.logs
         List(logs.reversed(), selection: $selection) { entry in
-            HStack(alignment: .top, spacing: 8) {
-                Image(systemName: entry.level.iconName)
-                    .foregroundStyle(entry.level.color)
-                    .frame(width: 16)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(entry.message)
-                        .font(.system(size: 10).monospaced())
-                        .lineLimit(3)
-                    Text(entry.timestamp, format: .dateTime.hour().minute().second())
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+            Group {
+                if entry.stack.isEmpty {
+                    LogRow(entry: entry)
+                } else {
+                    NavigationLink {
+                        LogDetailView(entry: entry)
+                    } label: {
+                        LogRow(entry: entry)
+                    }
                 }
             }
             .contextMenu {
@@ -82,6 +80,26 @@ struct LogsView: View {
     }
 }
 
+private struct LogRow: View {
+    let entry: LogsModel.LogEntry
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: entry.level.iconName)
+                .foregroundStyle(entry.level.color)
+                .frame(width: 16)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(entry.message)
+                    .font(.system(size: 10).monospaced())
+                    .lineLimit(3)
+                Text(entry.timestamp, format: .dateTime.hour().minute().second())
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
 extension LogsModel.LogEntry {
     var formatted: String {
         let time = timestamp.formatted(.dateTime.hour().minute().second())
@@ -90,7 +108,7 @@ extension LogsModel.LogEntry {
         case .warning: "WARN"
         case .error: "ERROR"
         }
-        return "\(time) [\(level)] \(message)"
+        return "\(time) [\(level)] \(report)"
     }
 }
 
