@@ -27,14 +27,6 @@ struct AboutView: View {
                 
                 Section {
                     NavigationLink {
-                        ThroughputTestView()
-                    } label: {
-                        TextWithColorfulIcon(title: "Throughput Test", systemName: "speedometer", foregroundStyle: .white, backgroundStyle: .blue.gradient)
-                    }
-                }
-
-                Section {
-                    NavigationLink {
                         AcknowledgementsView()
                     } label: {
                         TextWithColorfulIcon(title: "Acknowledgements", systemName: "doc.text.fill", foregroundStyle: .white, backgroundStyle: .gray.gradient)

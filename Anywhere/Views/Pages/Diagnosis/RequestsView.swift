@@ -10,19 +10,18 @@ import AnywhereCore
 import AnywhereData
 
 struct RequestsView: View {
-    @State private var requestsModel = RequestsModel()
+    let requests: [RequestsModel.Entry]
+    let searchText: String
+    @Binding var selection: Set<UUID>
+
     @Environment(Operations.self) private var operations
     @Environment(RoutingRuleSetStore.self) private var ruleSetStore
     @Environment(ConfigurationStore.self) private var configStore
     @Environment(ChainStore.self) private var chainStore
     @Environment(ProxySelection.self) private var proxySelection: ProxySelection?
-    @State private var selection = Set<UUID>()
-    @State private var editMode: EditMode = .inactive
-    @State private var searchText = ""
-    @State private var protocolFilter: ProtocolFilter = .all
 
     var body: some View {
-        let requests = requestsModel.requests.filter(matches)
+        let requests = requests.filter(matches)
         let active = requests
             .filter { $0.state != .closed }
             .sorted { $0.timestamp > $1.timestamp }
@@ -45,7 +44,6 @@ struct RequestsView: View {
                 }
             }
         }
-        .environment(\.editMode, $editMode)
         .animation(.default, value: requests)
         .overlay {
             if requests.isEmpty {
@@ -56,84 +54,11 @@ struct RequestsView: View {
                 }
             }
         }
-        .navigationTitle("Requests")
-        .searchable(text: $searchText)
-        .toolbar {
-            if editMode == .active {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(selection.isEmpty ? "Cancel" : "Copy (\(selection.count))") {
-                        if selection.isEmpty {
-                            editMode = .inactive
-                        } else {
-                            copySelected()
-                            selection.removeAll()
-                            editMode = .inactive
-                        }
-                    }
-                }
-            } else {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu("More", systemImage: "ellipsis") {
-                        Button("Select", systemImage: "checkmark.circle") {
-                            editMode = .active
-                        }
-                        Divider()
-                        Picker("Protocol", selection: $protocolFilter) {
-                            ForEach(ProtocolFilter.allCases, id: \.self) { filter in
-                                Text(filter.title).tag(filter)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        .task(id: editMode) {
-            guard editMode == .inactive else { return }
-            selection.removeAll()
-            while !Task.isCancelled {
-                await requestsModel.poll()
-                try? await Task.sleep(for: .seconds(1))
-            }
-        }
-    }
-
-    private func copySelected() {
-        let text = requestsModel.requests
-            .filter { selection.contains($0.id) }
-            .map(\.host)
-            .joined(separator: "\n")
-        UIPasteboard.general.string = text
     }
 
     // MARK: - Filtering
 
-    private enum ProtocolFilter: CaseIterable {
-        case all
-        case tcp
-        case udp
-        case quic
-
-        var title: LocalizedStringKey {
-            switch self {
-            case .all: "All"
-            case .tcp: "TCP"
-            case .udp: "UDP"
-            case .quic: "QUIC"
-            }
-        }
-
-        func matches(_ protocol: RequestsModel.Entry.`Protocol`) -> Bool {
-            switch self {
-            case .all: true
-            case .tcp: `protocol` == .tcp
-            case .udp: `protocol` == .udp
-            case .quic: `protocol` == .quic
-            }
-        }
-    }
-
     private func matches(_ entry: RequestsModel.Entry) -> Bool {
-        guard protocolFilter.matches(entry.protocol) else { return false }
         guard !searchText.isEmpty else { return true }
         return entry.host.localizedStandardContains(searchText)
             || entry.ruleSetName?.localizedStandardContains(searchText) == true

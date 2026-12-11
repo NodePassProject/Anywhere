@@ -13,15 +13,19 @@ struct DiagnosisView: View {
     var body: some View {
         NavigationStack {
             List {
-                NavigationLink {
-                    RequestsView()
-                } label: {
-                    TextWithColorfulIcon(title: "Requests", systemName: "mail.fill", foregroundStyle: .white, backgroundStyle: .blue.gradient)
+                Section {
+                    NavigationLink {
+                        ActivityMonitorView()
+                    } label: {
+                        TextWithColorfulIcon(title: "Activity Monitor", systemName: "waveform.path.ecg", foregroundStyle: .green.gradient, backgroundStyle: .black.gradient)
+                    }
                 }
-                NavigationLink {
-                    LogsView()
-                } label: {
-                    TextWithColorfulIcon(title: "Logs", systemName: "long.text.page.and.pencil.fill", foregroundStyle: .white, backgroundStyle: .blue.gradient)
+                Section {
+                    NavigationLink {
+                        ThroughputTestView()
+                    } label: {
+                        TextWithColorfulIcon(title: "Throughput Test", systemName: "speedometer", foregroundStyle: .white, backgroundStyle: .blue.gradient)
+                    }
                 }
             }
             .navigationTitle("Diagnosis")

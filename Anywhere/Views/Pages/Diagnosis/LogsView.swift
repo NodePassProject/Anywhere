@@ -10,12 +10,12 @@ import AnywhereCore
 import AnywhereData
 
 struct LogsView: View {
-    @State private var logsModel = LogsModel()
-    @State private var selection = Set<UUID>()
-    @State private var editMode: EditMode = .inactive
-    
+    let logs: [LogsModel.LogEntry]
+    let searchText: String
+    @Binding var selection: Set<UUID>
+
     var body: some View {
-        let logs = logsModel.logs
+        let logs = logs.filter(matches)
         List(logs.reversed(), selection: $selection) { entry in
             Group {
                 if entry.stack.isEmpty {
@@ -34,49 +34,22 @@ struct LogsView: View {
                 }
             }
         }
-        .environment(\.editMode, $editMode)
         .animation(.default, value: logs)
         .overlay {
             if logs.isEmpty {
-                ContentUnavailableView("No Recent Logs", systemImage: "checkmark.circle")
-            }
-        }
-        .navigationTitle("Logs")
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                if editMode == .active {
-                    Button(selection.isEmpty ? "Cancel" : "Copy (\(selection.count))") {
-                        if selection.isEmpty {
-                            editMode = .inactive
-                        } else {
-                            copySelected()
-                            selection.removeAll()
-                            editMode = .inactive
-                        }
-                    }
+                if searchText.isEmpty {
+                    ContentUnavailableView("No Recent Logs", systemImage: "checkmark.circle")
                 } else {
-                    Button("Select") {
-                        editMode = .active
-                    }
+                    ContentUnavailableView.search(text: searchText)
                 }
-            }
-        }
-        .task(id: editMode) {
-            guard editMode == .inactive else { return }
-            selection.removeAll()
-            while !Task.isCancelled {
-                await logsModel.poll()
-                try? await Task.sleep(for: .seconds(1))
             }
         }
     }
 
-    private func copySelected() {
-        let text = logsModel.logs
-            .filter { selection.contains($0.id) }
-            .map(\.formatted)
-            .joined(separator: "\n")
-        UIPasteboard.general.string = text
+    private func matches(_ entry: LogsModel.LogEntry) -> Bool {
+        guard !searchText.isEmpty else { return true }
+        return entry.headline.localizedStandardContains(searchText)
+            || entry.layer?.localizedStandardContains(searchText) == true
     }
 }
 
