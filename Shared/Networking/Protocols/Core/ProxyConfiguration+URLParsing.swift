@@ -290,6 +290,7 @@ nonisolated extension ProxyConfiguration {
             asciiMode: asciiMode,
             customTables: customTables,
             enablePureDownlink: enablePureDownlink,
+            packedUplink: (json["u"] as? Bool) ?? false,
             multiplex: SudokuMultiplex(normalized: (json["hx"] as? String) ?? ""),
             httpMask: httpMask
         )

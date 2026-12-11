@@ -190,6 +190,7 @@ extension ProxyConfiguration {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmedName.isEmpty { payload["n"] = trimmedName }
         if !configuration.customTables.isEmpty { payload["ts"] = configuration.customTables }
+        if configuration.packedUplink { payload["u"] = true }
         if configuration.httpMask.disable { payload["hd"] = true }
         if configuration.httpMask.mode != .legacy { payload["hm"] = configuration.httpMask.mode.rawValue }
         if configuration.httpMask.tls { payload["ht"] = true }

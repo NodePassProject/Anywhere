@@ -154,6 +154,9 @@ nonisolated struct SudokuConfiguration: Codable, Hashable {
     var asciiMode: SudokuASCIIMode
     var customTables: [String]
     var enablePureDownlink: Bool
+    /// Sends client-to-server traffic with the packed (bandwidth-optimized) layout, about a
+    /// third of the pure layout's bytes. Servers detect it, so only the client sets it.
+    var packedUplink: Bool
     var multiplex: SudokuMultiplex
     var httpMask: SudokuHTTPMaskConfiguration
 
@@ -165,6 +168,7 @@ nonisolated struct SudokuConfiguration: Codable, Hashable {
         asciiMode: SudokuASCIIMode = .preferEntropy,
         customTables: [String] = [],
         enablePureDownlink: Bool = true,
+        packedUplink: Bool = false,
         multiplex: SudokuMultiplex = .off,
         httpMask: SudokuHTTPMaskConfiguration = .init()
     ) {
@@ -175,6 +179,7 @@ nonisolated struct SudokuConfiguration: Codable, Hashable {
         self.asciiMode = asciiMode
         self.customTables = Self.normalizeCustomTables(customTables)
         self.enablePureDownlink = enablePureDownlink
+        self.packedUplink = packedUplink
         self.multiplex = multiplex
         self.httpMask = httpMask
     }
@@ -187,6 +192,7 @@ nonisolated struct SudokuConfiguration: Codable, Hashable {
         case asciiMode
         case customTables
         case enablePureDownlink
+        case packedUplink
         case multiplex
         case httpMask
     }
@@ -201,6 +207,7 @@ nonisolated struct SudokuConfiguration: Codable, Hashable {
             asciiMode: try container.decodeIfPresent(SudokuASCIIMode.self, forKey: .asciiMode) ?? .preferEntropy,
             customTables: try container.decodeIfPresent([String].self, forKey: .customTables) ?? [],
             enablePureDownlink: try container.decodeIfPresent(Bool.self, forKey: .enablePureDownlink) ?? true,
+            packedUplink: try container.decodeIfPresent(Bool.self, forKey: .packedUplink) ?? false,
             multiplex: try container.decodeIfPresent(SudokuMultiplex.self, forKey: .multiplex) ?? .off,
             httpMask: try container.decodeIfPresent(SudokuHTTPMaskConfiguration.self, forKey: .httpMask) ?? .init()
         )
@@ -215,6 +222,7 @@ nonisolated struct SudokuConfiguration: Codable, Hashable {
         try container.encode(asciiMode, forKey: .asciiMode)
         try container.encode(customTables, forKey: .customTables)
         try container.encode(enablePureDownlink, forKey: .enablePureDownlink)
+        if packedUplink { try container.encode(packedUplink, forKey: .packedUplink) }
         try container.encode(multiplex, forKey: .multiplex)
         try container.encode(httpMask, forKey: .httpMask)
     }

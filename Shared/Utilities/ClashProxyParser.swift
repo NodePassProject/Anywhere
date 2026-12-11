@@ -234,6 +234,7 @@ nonisolated enum ClashProxyParser {
         let paddingMin = node.int(forKey: "padding-min") ?? node.int(forKey: "padding_min") ?? 5
         let paddingMax = node.int(forKey: "padding-max") ?? node.int(forKey: "padding_max") ?? max(paddingMin, 15)
         let pureDownlink = node.bool(forKey: "enable-pure-downlink") ?? node.bool(forKey: "enable_pure_downlink") ?? true
+        let packedUplink = node.bool(forKey: "packed-uplink") ?? node.bool(forKey: "packed_uplink") ?? false
 
         let httpMaskNode = node["httpmask"]
         let httpMask = parseSudokuHTTPMask(httpMaskNode)
@@ -256,6 +257,7 @@ nonisolated enum ClashProxyParser {
                     asciiMode: asciiMode,
                     customTables: customTables,
                     enablePureDownlink: pureDownlink,
+                    packedUplink: packedUplink,
                     multiplex: multiplex,
                     httpMask: httpMask
                 )

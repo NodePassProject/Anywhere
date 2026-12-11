@@ -437,6 +437,12 @@ nonisolated final class SudokuTable: @unchecked Sendable {
     fileprivate let decodeGroup: UnsafePointer<UInt8>
     fileprivate let paddingPool: UnsafePointer<UInt8>
     fileprivate let permShifts: UnsafePointer<UInt8>
+    /// Wire byte of each 6-bit group in the packed layout.
+    fileprivate let encodeGroup: UnsafePointer<UInt8>
+    /// Padding bytes the packed encoder may emit: the pool without the pad marker, which
+    /// the decoder reads as the end of a residual group.
+    fileprivate let packedPaddingPool: UnsafePointer<UInt8>
+    fileprivate let packedPaddingCount: Int
 
     init(key: String, token: String, customPattern: String, hint: UInt32) throws {
         self.hint = hint
@@ -486,7 +492,14 @@ nonisolated final class SudokuTable: @unchecked Sendable {
         }
         puzzleStart[256] = UInt32(puzzles.count)
 
-        let sizes = [puzzleStart.count * 4, puzzles.count * 4, sets.count * 8, 256, 256, layout.paddingPool.count, sudokuPermShifts.count]
+        // A group carries `val` in its top two bits and `pos` in the low four, and is written
+        // as the hint byte of that cell.
+        var groups = [UInt8](repeating: 0, count: 64)
+        for group in 0..<64 { groups[group] = layout.encodeHint[group >> 4][group & 15] }
+        var packedPadding = layout.paddingPool.filter { $0 != layout.padMarker }
+        if packedPadding.isEmpty { packedPadding = [layout.padMarker] }
+
+        let sizes = [puzzleStart.count * 4, puzzles.count * 4, sets.count * 8, 256, 256, layout.paddingPool.count, sudokuPermShifts.count, 64, packedPadding.count]
         let offsets = sizes.reduce(into: [0]) { $0.append(($0.last! + $1 + 7) & ~7) }
         let base = UnsafeMutableRawPointer.allocate(byteCount: offsets.last!, alignment: 8)
         func place<T>(_ values: [T], _ slot: Int) -> UnsafePointer<T> {
@@ -502,6 +515,9 @@ nonisolated final class SudokuTable: @unchecked Sendable {
         decodeGroup = place(layout.decodeGroup, 4)
         paddingPool = place(layout.paddingPool, 5)
         permShifts = place(sudokuPermShifts, 6)
+        encodeGroup = place(groups, 7)
+        packedPaddingPool = place(packedPadding, 8)
+        packedPaddingCount = packedPadding.count
     }
 
     deinit { storage.deallocate() }
@@ -575,6 +591,130 @@ nonisolated final class SudokuTable: @unchecked Sendable {
                 if draw & 0xffff_ffff < paddingThreshold {
                     output[written] = paddingPool[Int(((draw >> 32) &* poolCount) >> 32)]
                     written += 1
+                }
+            }
+            return written
+        }
+        rng.state = state
+        return encoded
+    }
+
+    /// Encodes `data` with the packed layout: every three bytes become four 6-bit groups,
+    /// one wire byte each, with a padding byte possible before each group. A trailing one
+    /// or two bytes become a final group followed by the pad marker, so every call ends on
+    /// a byte boundary and the peer never waits for bits of a later call. The first bytes
+    /// of each call are interleaved with forced padding, as the reference encoder does.
+    func encodePacked(_ data: Data, rng: inout SudokuRandom, paddingThreshold: UInt64) -> Data {
+        guard !data.isEmpty else { return Data() }
+        // Each group may get one padding byte; the protected prefix adds up to 16 forced
+        // pads, and the tail adds a marker and one more padding byte.
+        let groupCount = (data.count * 4 + 2) / 3
+        let capacity = groupCount * (paddingThreshold == 0 ? 1 : 2) + 32
+        var state = rng.state
+        let encodeGroup = self.encodeGroup
+        let pool = packedPaddingPool
+        let poolCount = UInt64(packedPaddingCount)
+        let padMarker = layout.padMarker
+        let encoded = SudokuBufferPool.makeData(capacity: capacity) { rawOutput in
+            let output = rawOutput.baseAddress!.assumingMemoryBound(to: UInt8.self)
+            var written = 0
+            var bitBuffer: UInt32 = 0
+            var bitCount: UInt32 = 0
+
+            @inline(__always) func forcedPad() {
+                let draw = sudokuWyNext(&state)
+                output[written] = pool[Int(((draw >> 32) &* poolCount) >> 32)]
+                written += 1
+            }
+            @inline(__always) func group(_ value: UInt32) {
+                if paddingThreshold != 0 {
+                    let draw = sudokuWyNext(&state)
+                    if draw & 0xffff_ffff < paddingThreshold {
+                        output[written] = pool[Int(((draw >> 32) &* poolCount) >> 32)]
+                        written += 1
+                    }
+                }
+                output[written] = encodeGroup[Int(value & 63)]
+                written += 1
+            }
+            @inline(__always) func appendByte(_ byte: UInt8) {
+                bitBuffer = (bitBuffer << 8) | UInt32(byte)
+                bitCount += 8
+                while bitCount >= 6 {
+                    bitCount -= 6
+                    group(bitBuffer >> bitCount)
+                    bitBuffer &= (1 << bitCount) - 1
+                }
+            }
+            @inline(__always) func gap() -> Int { Int(sudokuWyNext(&state) & 1) + 1 }
+
+            data.withUnsafeBytes { rawInput in
+                let input = rawInput.bindMemory(to: UInt8.self)
+                let n = input.count
+                var i = 0
+
+                // Protected prefix: one or two pads up front, then a pad after every one
+                // or two bytes of the first 14.
+                let prefix = min(n, 14)
+                for _ in 0..<gap() { forcedPad() }
+                var nextGap = gap()
+                var sinceGap = 0
+                while i < prefix {
+                    appendByte(input[i])
+                    i += 1
+                    sinceGap += 1
+                    if sinceGap >= nextGap {
+                        forcedPad()
+                        sinceGap = 0
+                        nextGap = gap()
+                    }
+                }
+
+                // Realign to a group boundary, then encode whole three-byte blocks.
+                while bitCount > 0 && i < n {
+                    appendByte(input[i])
+                    i += 1
+                }
+                let end = i + (n - i) / 3 * 3
+                if paddingThreshold == 0 {
+                    while i < end {
+                        let b0 = UInt32(input[i]), b1 = UInt32(input[i + 1]), b2 = UInt32(input[i + 2])
+                        output[written] = encodeGroup[Int(b0 >> 2)]
+                        output[written + 1] = encodeGroup[Int((b0 & 3) << 4 | b1 >> 4)]
+                        output[written + 2] = encodeGroup[Int((b1 & 15) << 2 | b2 >> 6)]
+                        output[written + 3] = encodeGroup[Int(b2 & 63)]
+                        written += 4
+                        i += 3
+                    }
+                } else {
+                    while i < end {
+                        let b0 = UInt32(input[i]), b1 = UInt32(input[i + 1]), b2 = UInt32(input[i + 2])
+                        group(b0 >> 2)
+                        group((b0 & 3) << 4 | b1 >> 4)
+                        group((b1 & 15) << 2 | b2 >> 6)
+                        group(b2 & 63)
+                        i += 3
+                    }
+                }
+                while i < n {
+                    appendByte(input[i])
+                    i += 1
+                }
+
+                // Residual bits: a zero-filled final group, then the marker that ends it.
+                if bitCount > 0 {
+                    group(bitBuffer << (6 - bitCount))
+                    bitBuffer = 0
+                    bitCount = 0
+                    output[written] = padMarker
+                    written += 1
+                }
+                if paddingThreshold != 0 {
+                    let draw = sudokuWyNext(&state)
+                    if draw & 0xffff_ffff < paddingThreshold {
+                        output[written] = pool[Int(((draw >> 32) &* poolCount) >> 32)]
+                        written += 1
+                    }
                 }
             }
             return written

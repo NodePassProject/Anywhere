@@ -28,6 +28,7 @@ nonisolated final class SudokuObfsTransport: Sendable {
     private let tables: SudokuTables
     private let threshold: UInt64
     private let pureDownlink: Bool
+    private let packedUplink: Bool
     private struct SendState {
         var rng: SudokuRandom
     }
@@ -42,6 +43,7 @@ nonisolated final class SudokuObfsTransport: Sendable {
         self.wire = wire
         self.tables = tables
         self.pureDownlink = config.pureDownlink
+        self.packedUplink = config.packedUplink
         let seedBytes = [UInt8](try SudokuNativeCrypto.randomData(count: 8))
         let seed = Int64(bitPattern: seedBytes.reduce(UInt64(0)) { ($0 << 8) | UInt64($1) })
         var seeded = SudokuRandom(seed: seed)
@@ -52,7 +54,11 @@ nonisolated final class SudokuObfsTransport: Sendable {
 
     func send(_ data: Data) async throws {
         let encoded = sendState.withLock { sendState in
-            tables.withUplink { $0.encode(data, rng: &sendState.rng, paddingThreshold: threshold) }
+            tables.withUplink { table in
+                packedUplink
+                    ? table.encodePacked(data, rng: &sendState.rng, paddingThreshold: threshold)
+                    : table.encode(data, rng: &sendState.rng, paddingThreshold: threshold)
+            }
         }
         try await sendWire(encoded)
     }

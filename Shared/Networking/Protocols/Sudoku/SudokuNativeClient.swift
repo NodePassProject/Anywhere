@@ -148,7 +148,11 @@ nonisolated final class SudokuNativeClient {
         let seed = Int64(bitPattern: seedBytes.reduce(UInt64(0)) { ($0 << 8) | UInt64($1) })
         var rng = SudokuRandom(seed: seed)
         let threshold = rng.pickPaddingThreshold(min: config.paddingMin, max: config.paddingMax)
-        return tables.withUplink { $0.encode(data, rng: &rng, paddingThreshold: threshold) }
+        return tables.withUplink { table in
+            config.packedUplink
+                ? table.encodePacked(data, rng: &rng, paddingThreshold: threshold)
+                : table.encode(data, rng: &rng, paddingThreshold: threshold)
+        }
     }
 
     private func decodeEarlyObfs(_ data: Data) throws -> Data {

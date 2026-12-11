@@ -85,6 +85,7 @@ struct ProxyEditorView: View {
     @State private var sudokuASCIIMode: SudokuASCIIMode = .preferEntropy
     @State private var sudokuCustomTablesText = ""
     @State private var sudokuEnablePureDownlink = true
+    @State private var sudokuPackedUplink = false
     @State private var sudokuMultiplex: SudokuMultiplex = .off
     @State private var sudokuHTTPMaskEnabled = true
     @State private var sudokuHTTPMaskMode: SudokuHTTPMaskMode = .legacy
@@ -629,6 +630,9 @@ struct ProxyEditorView: View {
             Toggle(isOn: $sudokuEnablePureDownlink) {
                 TextWithColorfulIcon(title: "Pure Downlink", comment: "Pure Downlink for Sudoku protocol", systemName: "arrow.down.to.line.compact", foregroundStyle: .white, backgroundStyle: .blue.gradient)
             }
+            Toggle(isOn: $sudokuPackedUplink) {
+                TextWithColorfulIcon(title: "Packed Uplink", comment: "Packed Uplink for Sudoku protocol", systemName: "arrow.up.to.line.compact", foregroundStyle: .white, backgroundStyle: .orange.gradient)
+            }
             Picker(selection: $sudokuMultiplex) {
                 ForEach(SudokuMultiplex.allCases, id: \.self) { mode in
                     Text(mode.displayName).tag(mode)
@@ -1135,6 +1139,7 @@ struct ProxyEditorView: View {
             sudokuASCIIMode = configuration.asciiMode
             sudokuCustomTablesText = configuration.customTables.joined(separator: ",")
             sudokuEnablePureDownlink = configuration.enablePureDownlink
+            sudokuPackedUplink = configuration.packedUplink
             sudokuMultiplex = configuration.multiplex
             sudokuHTTPMaskEnabled = !configuration.httpMask.disable
             sudokuHTTPMaskMode = configuration.httpMask.mode
@@ -1372,6 +1377,7 @@ struct ProxyEditorView: View {
                         .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
                         .filter { !$0.isEmpty },
                     enablePureDownlink: sudokuEnablePureDownlink,
+                    packedUplink: sudokuPackedUplink,
                     multiplex: sudokuMultiplex,
                     httpMask: SudokuHTTPMaskConfiguration(
                         disable: !sudokuHTTPMaskEnabled,

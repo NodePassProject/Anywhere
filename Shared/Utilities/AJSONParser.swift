@@ -271,6 +271,7 @@ nonisolated enum AJSONParser {
             asciiMode: asciiMode,
             customTables: try proxy.strings("customTables") ?? [],
             enablePureDownlink: try proxy.bool("enablePureDownlink") ?? true,
+            packedUplink: try proxy.bool("packedUplink") ?? false,
             multiplex: try proxy.enumeration("multiplex") ?? .off,
             httpMask: httpMask
         )

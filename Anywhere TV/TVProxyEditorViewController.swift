@@ -86,6 +86,7 @@ class TVProxyEditorViewController: UITableViewController {
     private var sudokuASCIIMode: SudokuASCIIMode = .preferEntropy
     private var sudokuCustomTablesText = ""
     private var sudokuPureDownlinkEnabled = true
+    private var sudokuPackedUplinkEnabled = false
     private var sudokuMultiplex: SudokuMultiplex = .off
     private var sudokuHTTPMaskEnabled = true
     private var sudokuHTTPMaskMode: SudokuHTTPMaskMode = .legacy
@@ -171,7 +172,7 @@ class TVProxyEditorViewController: UITableViewController {
         case hysteriaSNI
         case sudokuKey, sudokuAEADMethod, sudokuPaddingMin, sudokuPaddingMax
         case sudokuASCIIMode, sudokuCustomTables
-        case sudokuPureDownlink
+        case sudokuPureDownlink, sudokuPackedUplink
         case sudokuHTTPMaskEnabled, sudokuHTTPMaskMode, sudokuHTTPMaskTLS
         case sudokuHTTPMaskHost, sudokuHTTPMaskPathRoot, sudokuMultiplex
         case trojanPassword, trojanSNI, trojanALPN, trojanECHEnabled, trojanECH, trojanFingerprint
@@ -337,6 +338,7 @@ class TVProxyEditorViewController: UITableViewController {
         } else if isSudoku {
             sections.append((nil, [
                 .toggle(label: String(localized: "Pure Downlink", comment: "Pure Downlink for Sudoku protocol"), isOn: sudokuPureDownlinkEnabled, key: .sudokuPureDownlink),
+                .toggle(label: String(localized: "Packed Uplink", comment: "Packed Uplink for Sudoku protocol"), isOn: sudokuPackedUplinkEnabled, key: .sudokuPackedUplink),
                 .selection(
                     label: String(localized: "Multiplex"),
                     value: sudokuMultiplex.displayName,
@@ -817,6 +819,7 @@ class TVProxyEditorViewController: UITableViewController {
             if let mode = SudokuASCIIMode(rawValue: value) { sudokuASCIIMode = mode }
         case .sudokuCustomTables: sudokuCustomTablesText = value
         case .sudokuPureDownlink: sudokuPureDownlinkEnabled = value == "true"
+        case .sudokuPackedUplink: sudokuPackedUplinkEnabled = value == "true"
         case .sudokuHTTPMaskEnabled: sudokuHTTPMaskEnabled = value == "true"
         case .sudokuHTTPMaskMode:
             if let mode = SudokuHTTPMaskMode(rawValue: value) { sudokuHTTPMaskMode = mode }
@@ -962,6 +965,7 @@ class TVProxyEditorViewController: UITableViewController {
             sudokuASCIIMode = sudoku.asciiMode
             sudokuCustomTablesText = sudoku.customTables.joined(separator: ",")
             sudokuPureDownlinkEnabled = sudoku.enablePureDownlink
+            sudokuPackedUplinkEnabled = sudoku.packedUplink
             sudokuMultiplex = sudoku.multiplex
             sudokuHTTPMaskEnabled = !sudoku.httpMask.disable
             sudokuHTTPMaskMode = sudoku.httpMask.mode
@@ -1186,6 +1190,7 @@ class TVProxyEditorViewController: UITableViewController {
                         .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
                         .filter { !$0.isEmpty },
                     enablePureDownlink: sudokuPureDownlinkEnabled,
+                    packedUplink: sudokuPackedUplinkEnabled,
                     multiplex: sudokuMultiplex,
                     httpMask: SudokuHTTPMaskConfiguration(
                         disable: !sudokuHTTPMaskEnabled,

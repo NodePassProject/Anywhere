@@ -21,6 +21,8 @@ nonisolated final class SudokuNativeConfig: Sendable {
     let selectedCustomTable: String
     let sendsTableHint: Bool
     let pureDownlink: Bool
+    /// Client-to-server traffic uses the packed layout; servers detect it on their own.
+    let packedUplink: Bool
     let multiplex: SudokuMultiplex
     let httpMask: SudokuHTTPMaskConfiguration
 
@@ -49,6 +51,7 @@ nonisolated final class SudokuNativeConfig: Sendable {
             self.sendsTableHint = sudoku.customTables.count > 1
         }
         self.pureDownlink = sudoku.enablePureDownlink
+        self.packedUplink = sudoku.packedUplink
         self.multiplex = sudoku.multiplex
         self.httpMask = sudoku.httpMask
 
