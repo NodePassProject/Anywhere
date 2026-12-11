@@ -59,5 +59,6 @@ struct LaunchpadView: View {
         .environment(container.chainStore)
         .environment(container.groupStore)
         .environment(container.subscriptionStore)
+        .environment(container.stats)
 }
 #endif

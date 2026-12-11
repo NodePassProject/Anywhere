@@ -19,6 +19,7 @@ struct MainControlView: View {
     @Environment(ChainStore.self) private var chainStore
     @Environment(GroupStore.self) private var groupStore
     @Environment(SubscriptionStore.self) private var subscriptionStore
+    @Environment(ConnectionStats.self) private var connectionStats
 
     let connectionEffectsEnabled: Bool
     
@@ -75,11 +76,19 @@ struct MainControlView: View {
                     if [.connecting, .disconnecting, .reasserting].contains(status) {
                         ProgressView()
                             .controlSize(.mini)
+                    } else if let proxyMode = connectionStats.proxyMode {
+                        Image(systemName: proxyMode.symbol)
+                            .font(.headline)
+                            .foregroundStyle(.secondary)
+                            .contentTransition(.symbolEffect(.replace))
+                            .transition(.scale.combined(with: .opacity))
+                            .accessibilityLabel(proxyMode.title)
                     }
                     Text(status.localizedText)
                         .font(.headline)
                         .foregroundStyle(.secondary)
                 }
+                .animation(connectionEffectsEnabled ? Animation.snappy : nil, value: connectionStats.proxyMode)
             }
 
             ConfigurationCapsule(
@@ -398,5 +407,6 @@ private struct ProminentGlassCircle<Content: View>: View {
         .environment(container.chainStore)
         .environment(container.groupStore)
         .environment(container.subscriptionStore)
+        .environment(container.stats)
 }
 #endif
