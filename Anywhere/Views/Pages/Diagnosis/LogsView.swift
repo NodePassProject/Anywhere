@@ -89,7 +89,7 @@ private struct LogRow: View {
                 .foregroundStyle(entry.level.color)
                 .frame(width: 16)
             VStack(alignment: .leading, spacing: 4) {
-                Text(entry.message)
+                Text(entry.headline)
                     .font(.system(size: 10).monospaced())
                     .lineLimit(3)
                 Text(entry.timestamp, format: .dateTime.hour().minute().second())

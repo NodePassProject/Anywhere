@@ -20,6 +20,9 @@ struct LogDetailView: View {
                         .foregroundStyle(entry.level.color)
                         .frame(width: 16)
                     VStack(alignment: .leading, spacing: 4) {
+                        if let layer = entry.layer {
+                            TagBadge(text: layer, color: entry.level.color)
+                        }
                         Text(entry.headline)
                             .font(.system(size: 12).monospaced())
                             .textSelection(.enabled)
@@ -30,10 +33,10 @@ struct LogDetailView: View {
                 }
             }
             Section("Stack Trace") {
-                ForEach(Array(entry.stack.enumerated()), id: \.offset) { index, frame in
+                ForEach(Array(entry.stack.enumerated()), id: \.offset) { _, frame in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 6) {
-                            TagBadge(text: frame.layer.rawValue, color: index == 0 ? entry.level.color : .gray)
+                            TagBadge(text: frame.layer.rawValue, color: .gray)
                             Text(frame.operation)
                                 .font(.system(size: 12).monospaced())
                         }
