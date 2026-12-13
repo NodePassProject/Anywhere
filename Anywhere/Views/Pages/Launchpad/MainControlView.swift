@@ -52,6 +52,7 @@ struct MainControlView: View {
             idealSpacingRatio: 0.12,
             maxSpacing: 100,
             minSpacing: 20,
+            indicatorTopPadding: 8,
             centerOffset: centerOffset
         ) {
             VStack(spacing: 20) {
@@ -76,19 +77,11 @@ struct MainControlView: View {
                     if [.connecting, .disconnecting, .reasserting].contains(status) {
                         ProgressView()
                             .controlSize(.mini)
-                    } else if let proxyMode = connectionStats.proxyMode {
-                        Image(systemName: proxyMode.symbol)
-                            .font(.headline)
-                            .foregroundStyle(.secondary)
-                            .contentTransition(.symbolEffect(.replace))
-                            .transition(.scale.combined(with: .opacity))
-                            .accessibilityLabel(proxyMode.title)
                     }
                     Text(status.localizedText)
                         .font(.headline)
                         .foregroundStyle(.secondary)
                 }
-                .animation(connectionEffectsEnabled ? Animation.snappy : nil, value: connectionStats.proxyMode)
             }
 
             ConfigurationCapsule(
@@ -97,6 +90,14 @@ struct MainControlView: View {
                 showingAddSheet: $showingAddSheet
             )
             .frame(maxWidth: 500)
+
+            ZStack {
+                if let proxyMode = connectionStats.proxyMode {
+                    ProxyModeIndicator(proxyMode: proxyMode)
+                        .transition(.scale(scale: 0.8).combined(with: .opacity))
+                }
+            }
+            .animation(connectionEffectsEnabled ? Animation.snappy : nil, value: connectionStats.proxyMode)
         }
         .onGeometryChange(for: CGFloat.self) { proxy in
             (proxy.safeAreaInsets.bottom - proxy.safeAreaInsets.top) / 2
@@ -135,6 +136,7 @@ private struct MainControlLayout: Layout {
     let idealSpacingRatio: CGFloat
     let maxSpacing: CGFloat
     let minSpacing: CGFloat
+    let indicatorTopPadding: CGFloat
     let centerOffset: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -148,23 +150,81 @@ private struct MainControlLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard let sizes = measure(subviews, width: bounds.width) else { return }
-        let group = sizes.group, capsule = sizes.capsule
+        let group = sizes.group, capsule = sizes.capsule, indicator = sizes.indicator
 
-        let room = bounds.height - group.height - capsule.height
+        let indicatorTop = bounds.minY + indicatorTopPadding
+        let contentMinY = indicator.height > 0 ? indicatorTop + indicator.height + minSpacing : bounds.minY
+        let room = bounds.maxY - contentMinY - group.height - capsule.height
         let idealSpacing = min(max(bounds.height * idealSpacingRatio, minSpacing), maxSpacing)
         let spacing = max(min(idealSpacing, room), minSpacing)
         let contentHeight = group.height + spacing + capsule.height
         let centeredTop = bounds.midY + centerOffset - contentHeight / 2
-        let top = max(bounds.minY, min(centeredTop, bounds.maxY - contentHeight))
+        let top = max(contentMinY, min(centeredTop, bounds.maxY - contentHeight))
 
         subviews[0].place(at: CGPoint(x: bounds.midX, y: top), anchor: .top, proposal: ProposedViewSize(group))
         subviews[1].place(at: CGPoint(x: bounds.midX, y: top + group.height + spacing), anchor: .top, proposal: ProposedViewSize(capsule))
+        subviews[2].place(at: CGPoint(x: bounds.midX, y: indicatorTop), anchor: .top, proposal: ProposedViewSize(indicator))
     }
 
-    private func measure(_ subviews: Subviews, width: CGFloat?) -> (group: CGSize, capsule: CGSize)? {
-        guard subviews.count == 2 else { return nil }
+    private func measure(_ subviews: Subviews, width: CGFloat?) -> (group: CGSize, capsule: CGSize, indicator: CGSize)? {
+        guard subviews.count == 3 else { return nil }
         let proposal = ProposedViewSize(width: width, height: nil)
-        return (subviews[0].sizeThatFits(proposal), subviews[1].sizeThatFits(proposal))
+        return (subviews[0].sizeThatFits(proposal), subviews[1].sizeThatFits(proposal), subviews[2].sizeThatFits(proposal))
+    }
+}
+
+// MARK: - Proxy Mode Indicator
+
+private struct ProxyModeIndicator: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(AppSettings.self) private var settings
+
+    let proxyMode: ProxyMode
+
+    var body: some View {
+        label
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Mode")
+            .accessibilityValue(proxyMode.title)
+    }
+
+    @ViewBuilder
+    private var label: some View {
+        if #available(iOS 27.0, *) {
+            content
+                .glassEffect(.regular, in: .capsule)
+        } else if #available(iOS 26.0, *) {
+            content
+                .glassEffect(.clear, in: .capsule)
+        } else {
+            content
+                .background(
+                    Capsule()
+                        .fill(background)
+                )
+        }
+    }
+
+    private var content: some View {
+        HStack(spacing: 6) {
+            Image(systemName: proxyMode.symbol)
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(.tint)
+                .contentTransition(.symbolEffect(.replace))
+            Text(proxyMode.title)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .contentTransition(.interpolate)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+    }
+
+    private var background: Color {
+        let data = colorScheme == .light
+            ? settings.statCardBackgroundLightData
+            : settings.statCardBackgroundDarkData
+        return data.flatMap(Color.init(archivedData:)) ?? .statCardBackground
     }
 }
 
