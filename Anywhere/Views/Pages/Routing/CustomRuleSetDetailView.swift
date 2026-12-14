@@ -102,7 +102,7 @@ struct CustomRuleSetDetailView: View {
                 subscriptionSection(url: subscriptionURL)
             }
 
-            if !rules.isEmpty {
+            if isEditing == true || !rules.isEmpty {
                 Section("Rules") {
                     ForEach(rules) { rule in
                         ruleRow(rule)
@@ -119,6 +119,13 @@ struct CustomRuleSetDetailView: View {
                             save()
                         }
                     })
+                    if isEditing == true {
+                        Button {
+                            showAddRuleSheet = true
+                        } label: {
+                            Label("Add", systemImage: "plus")
+                        }
+                    }
                 }
             }
         }
@@ -130,7 +137,7 @@ struct CustomRuleSetDetailView: View {
                     EditButton()
                 }
             }
-            if !isReadOnly || canRename {
+            if canRename {
                 if #available(iOS 27.0, *),
                    !ProcessInfo.processInfo.isiOSAppOnMac /* Workaround */ {
                     ToolbarOverflowMenu {
@@ -148,9 +155,6 @@ struct CustomRuleSetDetailView: View {
         .sheet(isPresented: $showAddRuleSheet) {
             AddRoutingRuleView { rule in
                 rules.append(rule)
-                if isEditing != true {
-                    save()
-                }
             }
         }
         .alert("Rename Rule Set", isPresented: $showRenameAlert) {
@@ -180,13 +184,6 @@ struct CustomRuleSetDetailView: View {
 
     @ViewBuilder
     private var menuItems: some View {
-        if !isReadOnly {
-            Button {
-                showAddRuleSheet = true
-            } label: {
-                Label("Add Rule", systemImage: "plus")
-            }
-        }
         if canRename {
             Button {
                 renameText = name ?? ""
